@@ -586,7 +586,7 @@ impl Editor {
         let st = l.ds.merge(&ds);
         let (dropped, kept) = l.ds.forget_deleted_on_server(gone);
         l.selection.retain(|&p| l.ds.is_live(p));
-        self.issues_for = None;
+        self.invalidate_issues();
         self.emit(Event::DataChanged);
         self.emit(Event::SelectionChanged);
         self.emit(Event::LayersChanged);
@@ -612,7 +612,7 @@ impl Editor {
                 }
             }
         }
-        self.issues_for = None;
+        self.invalidate_issues();
         self.emit(Event::DataChanged);
         self.emit(Event::LayersChanged);
         let kept = if st.conflicts > 0 { format!(", {} changed on the server since you edited them (kept yours)", st.conflicts) } else { String::new() };
@@ -626,7 +626,7 @@ impl Editor {
         let rels = ds.relation_indices().filter(|&r| whole(&ds.relation(r).meta.get())).count();
         let Some(l) = self.layer_mut() else { return Value::Null };
         let st = l.ds.merge(&ds);
-        self.issues_for = None;
+        self.invalidate_issues();
         self.emit(Event::DataChanged);
         self.emit(Event::LayersChanged);
         self.emit(Event::Message(format!("Downloaded {ways} ways and {rels} relations that use the selection ({} new here)", st.added)));
@@ -741,7 +741,7 @@ impl Editor {
                 self.references.clear();
                 self.ref_selection = None;
                 self.issues.clear();
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.conflicts.clear();
                 self.conflicts_layer = None;
                 self.clipboard = None;
@@ -1084,7 +1084,7 @@ impl Editor {
                 let done = mapache_packs::manage::install(p)?;
                 self.packs_changed();
                 if done.refresh {
-                    self.issues_for = None;
+                    self.invalidate_issues();
                     self.emit(Event::DataChanged);
                 }
                 Ok(done.value)
@@ -1092,14 +1092,14 @@ impl Editor {
             "pack.remove" => {
                 mapache_packs::manage::remove(str_param(p, "id")?, p.get("force").and_then(Value::as_bool).unwrap_or(false))?;
                 self.packs_changed();
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(Value::Null)
             }
             "pack.enable" => {
                 mapache_packs::manage::enable(str_param(p, "id")?, bool_param(p, "on")?)?;
                 self.packs_changed();
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(Value::Null)
             }
@@ -1114,7 +1114,7 @@ impl Editor {
                 };
                 self.packs_changed();
                 if done.refresh {
-                    self.issues_for = None;
+                    self.invalidate_issues();
                     self.emit(Event::DataChanged);
                 }
                 Ok(done.value)
@@ -1188,11 +1188,11 @@ impl Editor {
                             self.layers = all;
                             self.active = active.and_then(|uid| self.layers.iter().position(|l| l.uid == uid));
                             for (uid, mark) in &marks {
-                                if let Some(l) = self.layers.iter_mut().find(|l| l.uid == *uid) {
-                                    if l.history.len_done() > *mark {
-                                        l.history.go_to(&mut l.ds, *mark);
-                                        l.history.discard_redo();
-                                    }
+                                if let Some(l) = self.layers.iter_mut().find(|l| l.uid == *uid)
+                                    && l.history.len_done() > *mark
+                                {
+                                    l.history.go_to(&mut l.ds, *mark);
+                                    l.history.discard_redo();
                                 }
                             }
                             self.emit(Event::LayersChanged);
@@ -1291,17 +1291,17 @@ impl Editor {
                             *votes.entry(v.as_str()).or_default() += 1;
                         }
                     }
-                    if let Some((v, _)) = votes.into_iter().max_by_key(|x| x.1) {
-                        if ds.tag(wp, &key) != Some(v) {
-                            changes.push((wp, v.to_string()));
-                        }
+                    if let Some((v, _)) = votes.into_iter().max_by_key(|x| x.1)
+                        && ds.tag(wp, &key) != Some(v)
+                    {
+                        changes.push((wp, v.to_string()));
                     }
                 }
                 let n = changes.len();
                 let l = self.layer_mut().ok_or("no layer")?;
                 let mut cmd = Command::new(crate::trnf("Copy {key} to {n} way from a reference layer", "Copy {key} to {n} ways from a reference layer", n, &[("key", &key)]));
                 for (wp, v) in changes {
-                    let tags = l.ds.tags_with(wp, &[(key.as_str(), Some(v.as_str()))]);
+                    let tags = l.ds.tags_with(wp, [(key.as_str(), Some(v.as_str()))]);
                     cmd.push(Edit::Tags { prim: wp, tags });
                 }
                 Ok(json!({ "changed": n, "applied": self.commit(cmd, None) }))
@@ -1510,10 +1510,10 @@ impl Editor {
                 nodes.splice(1..1, between.into_iter().map(Value::String));
                 let tags = p.get("tags").cloned().unwrap_or_else(|| json!({ "building": "yes" }));
                 let r = self.dispatch("draw.way", &json!({ "nodes": nodes, "closed": true, "tags": tags }))?;
-                if put > 0 {
-                    if let Some(l) = self.layer_mut() {
-                        l.squash_history(mark, "Draw rectangle");
-                    }
+                if put > 0
+                    && let Some(l) = self.layer_mut()
+                {
+                    l.squash_history(mark, "Draw rectangle");
                 }
                 Ok(r)
             }
@@ -1929,13 +1929,13 @@ impl Editor {
                     }
                     _ => mapache_validator::set_check(str_param(p, "id")?, enabled, severity)?,
                 }
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(json!({ "done": true }))
             }
             "validator.discard_changes" => {
                 mapache_packs::manage::discard_changes(str_param(p, "pack")?)?;
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(json!({ "done": true }))
             }
@@ -1943,7 +1943,7 @@ impl Editor {
             "validator.set_my_rules" => {
                 let rules: Vec<mapache_packs::pack::Rule> = serde_json::from_value(p.get("rules").cloned().ok_or("missing \"rules\"")?).map_err(|e| format!("bad rules: {e}"))?;
                 let done = mapache_packs::manage::set_local_rules(rules)?;
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(done.value)
             }
@@ -1979,13 +1979,13 @@ impl Editor {
                     return Err("no rule Mapache's MapCSS reader understands".into());
                 }
                 let done = mapache_packs::manage::set_local_mapcss(file)?;
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(done.value)
             }
             "validator.get_josm_rules" => {
                 let (rules, mapcss, on) = crate::config::download_josm_rules()?;
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::DataChanged);
                 Ok(json!({ "pack": "josm", "rules": rules, "as_mapcss": mapcss, "enabled": on }))
             }
@@ -2249,7 +2249,7 @@ impl Editor {
                 let r = self.dispatch(&fix.action, &fix.params)?;
                 self.journal.push(ActionCall::new("selection.set", json!({ "ids": ids })));
                 self.journal.push(ActionCall::new(fix.action, fix.params));
-                self.issues_for = None;
+                self.invalidate_issues();
                 Ok(r)
             }
             "issue.ignore" => {
@@ -2262,7 +2262,7 @@ impl Editor {
                 let l = self.layer().ok_or("no layer")?;
                 let key = crate::issue_key(&l.ds, &issue, all);
                 self.ignored.insert(key.clone());
-                self.issues_for = None;
+                self.invalidate_issues();
                 self.emit(Event::Message(if all { format!("Ignoring every “{}”", issue.message) } else { format!("Ignoring “{}” here", issue.message) }));
                 Ok(json!({ "key": key }))
             }
@@ -2271,7 +2271,7 @@ impl Editor {
                     Some(k) => usize::from(self.ignored.remove(k)),
                     None => std::mem::take(&mut self.ignored).len(),
                 };
-                self.issues_for = None;
+                self.invalidate_issues();
                 Ok(json!({ "restored": n }))
             }
             "data.info" => {
@@ -2292,7 +2292,7 @@ impl Editor {
                 let cx = crate::module::ActionContext { ds: l.map(|l| &l.ds), selection: l.map_or(&[], |l| l.selection.as_slice()), presets: &self.presets, ignored: &self.ignored, references: &self.references, meshes: Some(&meshes) };
                 let out = self.modules[i].0.run_action(id, p, &cx)?;
                 if out.refresh {
-                    self.issues_for = None;
+                    self.invalidate_issues();
                     self.emit(Event::DataChanged);
                 }
                 if out.show {
@@ -2360,8 +2360,8 @@ impl Editor {
                 other => {
                     let ll = latlon(other)?;
                     let l = self.layer_mut().ok_or("no layer")?;
-                    let n = cmd.add_node(&mut l.ds, ll);
-                    n
+
+                    cmd.add_node(&mut l.ds, ll)
                 }
             };
             out.push(n);
@@ -3565,6 +3565,24 @@ mod tests {
     }
 
     #[test]
+    fn one_objects_issues_follow_its_edits() {
+        let mut e = Editor::new();
+        e.run_id("file.new", json!({})).unwrap();
+        e.run_id("draw.way", json!({"nodes": [[0.0, 0.0], [0.0, 0.001]]})).unwrap();
+        let p = e.selection()[0];
+        let codes = |e: &Editor| e.object_issues(p).iter().map(|i| i.code).collect::<Vec<_>>();
+        assert!(codes(&e).contains(&"untagged_way"), "{:?}", codes(&e));
+        let found = e.validate(mapache_validator::Scope::Changes).to_vec();
+        let i = found.iter().position(|x| x.code == "untagged_way").unwrap();
+        e.run_id("issue.ignore", json!({"index": i})).unwrap();
+        assert!(!codes(&e).contains(&"untagged_way"));
+        e.run_id("issue.unignore", json!({})).unwrap();
+        assert!(codes(&e).contains(&"untagged_way"));
+        e.run_id("edit.set_tags", json!({"tags": {"highway": "residential"}})).unwrap();
+        assert!(!codes(&e).contains(&"untagged_way"));
+    }
+
+    #[test]
     fn a_gps_trace_becomes_ways_and_points() {
         let dir = std::env::temp_dir().join(format!("mapache-gpx-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -3845,8 +3863,7 @@ fn new_way(ds: &mut DataSet, cmd: &mut Command, pts: &[LatLon], closed: bool) ->
     let mut nodes: Vec<mapache_core::NodeIdx> = pts
         .iter()
         .map(|&at| {
-            let n = cmd.add_node(ds, at);
-            n
+            cmd.add_node(ds, at)
         })
         .collect();
     if closed {

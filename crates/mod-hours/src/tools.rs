@@ -59,7 +59,7 @@ impl Tool for SetHours {
             if ds.tag(p, key) == value.as_deref() {
                 continue;
             }
-            let tags = ds.tags_with(p, &[(key, value.as_deref())]);
+            let tags = ds.tags_with(p, [(key, value.as_deref())]);
             cmd.push(Edit::Tags { prim: p, tags });
         }
         Ok(Output { command: cmd, select: None })

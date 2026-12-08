@@ -93,7 +93,8 @@ sección para invertirlo solo en el mapa (con dos dedos, rueda o
 
 ¿Vienes de JOSM? En **Ajustes → Teclado y ratón → Atajos al estilo de
 JOSM** puedes asignar las teclas de JOSM a los comandos que comparten
-ambos editores.
+ambos editores. Consulta la referencia completa en
+[Atajos de teclado](shortcuts.md).
 
 ## Dibujar
 
@@ -249,12 +250,13 @@ Al seleccionar una relación, sus miembros aparecen en el panel derecho:
   pasar el puntero por cualquier extremo de un hueco se dibuja una línea
   roja discontinua en el mapa; al hacer clic en un aviso sobre la lista
   saltas al siguiente problema.
-- **Ordenar e invertir**: pulsa **Ordenar miembros** para ordenar toda
-  la relación, o haz clic derecho en un miembro para **Ordenar desde
-  aquí** (mantiene fijos los anteriores y ordena el resto, útil cuando
-  una ruta se cruza consigo misma). **Invertir**, junto a **Ordenar**,
-  da la vuelta al orden manteniendo las paradas delante y conservando
-  los roles.
+- **Ordenar e invertir**: el icono **Ordenar** de la cabecera de
+  Miembros ordena toda la relación, o haz clic derecho en un miembro
+  para **Ordenar desde aquí** (mantiene fijos los anteriores y ordena el
+  resto, útil cuando una ruta se cruza consigo misma). El icono
+  **Invertir**, a su lado, da la vuelta al orden manteniendo las paradas
+  delante y conservando los roles. Si faltan miembros por descargar, un
+  icono de descarga amarillo con su número los descarga.
 - **Editar varios miembros**: selecciona varios en la lista con `Mayús`
   (rango) o `Ctrl` / `⌘` (añadir o quitar); se resaltan en ámbar sobre
   el mapa. La barra superior permite subirlos o bajarlos, llevarlos al

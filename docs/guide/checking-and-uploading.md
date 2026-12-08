@@ -25,6 +25,16 @@ individual items later. Multiple instances of the same problem fold into
 a group showing the count and source module or pack, with a button to
 select them all.
 
+An issue about one key also shows under that key's field and tag in the
+properties panel when the object is selected, with its fix as a button:
+a value that doesn't fit its field (a website or email that isn't an
+address), an invalid phone number or opening hours, a module's check on
+a tag, a pack's rule. The key comes from the rule itself: the key its
+fix changes, the key it says is missing, or the key it checks. The
+field is outlined in the issue's color: yellow for a warning, red for an
+error, grey for a note. A warning or an error also hides its **Open**
+link. This shows for any object you select, edited or not.
+
 ![The Issues tab with an outdated tag, its Fix button beside it](images/issues.jpg)
 
 ## Review & Upload
@@ -103,8 +113,9 @@ toggle each one on or off:
 
 - **Default packs**: four packs are installed and kept up to date
   automatically by Mapache:
-  - **Mapache**: built-in tag checks and links for `url` and
-    `contact:email`.
+  - **Mapache**: built-in tag checks (color values; phone numbers not
+    separated by `;`, or an email or a website in a phone key) and links
+    for `url` and `contact:email`.
   - **iD's presets**: object presets, form fields, and deprecated tags.
   - **Mapache for iD's presets**: multi-value and numbered-key
     extensions on top of iD's presets (runs iD's presets inside it; if

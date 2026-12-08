@@ -484,7 +484,7 @@ mod tests {
         assert_eq!((here.behind.clone(), here.step), (vec![b], 1));
         let there = g.at(LatLon::from_degrees(40.43, -3.69)).unwrap();
         assert_eq!((there.value, there.step, there.behind.clone()), (1.0, 4, vec![d]));
-        let issue = mapache_validator::issue(Severity::Warning, "x", &String::new(), String::new(), vec![a], None);
+        let issue = mapache_validator::issue(Severity::Warning, "x", "", String::new(), vec![a], None);
         let g = grid(&ds, &objs, 16, Measure::Problems, &[], &[issue], |_| false).unwrap();
         assert_eq!(g.at(LatLon::from_degrees(40.4168, -3.7038)).unwrap().behind, vec![a]);
         let strict = mapache_mod_ontology::Pack::parse(r#"{"format":"mapache-ontology/1","id":"s","name":"S","classes":[{"id":"shop","match":["shop"],"properties":{"name":{"need":"required"}}}]}"#).unwrap();
@@ -515,7 +515,7 @@ mod tests {
         let mut g = LiveGrid::new(&ds, Area::All, 16, Measure::Incomplete { pack: None, class: None }, &packs, Vec::new(), |_| false).unwrap();
         assert!(g.grid().cells.iter().all(|c| c.value == 1.0));
         assert!(!g.update(&ds, &packs, |_| false).unwrap(), "nothing changed");
-        let tags = ds.tags_with(a, &[("name", Some("Pan"))]);
+        let tags = ds.tags_with(a, [("name", Some("Pan"))]);
         let mut cmd = Command::new("name");
         cmd.push(Edit::Tags { prim: a, tags });
         ds.apply_all(cmd.edits);
@@ -534,7 +534,7 @@ mod tests {
         let mut g = LiveGrid::new(&ds, Area::All, 16, Measure::Problems, &packs, issues, |_| false).unwrap();
         let cell = |g: &LiveGrid| g.grid().at(LatLon::from_degrees(40.42, -3.70)).map(|c| c.behind.clone()).unwrap_or_default();
         assert_eq!(cell(&g), vec![w], "untagged");
-        let tags = ds.tags_with(w, &[("highway", Some("footway"))]);
+        let tags = ds.tags_with(w, [("highway", Some("footway"))]);
         let mut cmd = Command::new("tag");
         cmd.push(Edit::Tags { prim: w, tags });
         ds.apply_all(cmd.edits);

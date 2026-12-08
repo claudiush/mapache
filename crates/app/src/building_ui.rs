@@ -308,17 +308,17 @@ fn direction(ui: &mut egui::Ui, f: &BuildingForm, out: &mut Vec<ActionCall>, set
             let dir = Vec2::new(a.sin(), -a.cos());
             ui.painter().arrow(c - dir * (radius * 0.55), dir * (radius * 1.2), Stroke::new(2.0, v.selection.bg_fill));
         }
-        if r.drag_stopped() || r.clicked() {
-            if let Some(deg) = pointed.filter(|d| Some(*d) != current) {
-                out.push(set("roof:direction", Some(format!("{}", deg as i64))));
-            }
+        if (r.drag_stopped() || r.clicked())
+            && let Some(deg) = pointed.filter(|d| Some(*d) != current)
+        {
+            out.push(set("roof:direction", Some(format!("{}", deg as i64))));
         }
         r.on_hover_text(crate::i18n::trf("Where the roof's main slope faces. Click or drag ({shift} for small steps)", &[("shift", &crate::icons::shortcut("Shift"))]));
         text(ui, f, "roof:direction", 46.0, Some("—"), out, set);
-        if current.is_some() {
-            if crate::theme::icon_button(ui, "x").on_hover_text(tr("Remove the direction (the ridge goes along the long side)")).clicked() {
-                out.push(set("roof:direction", None));
-            }
+        if current.is_some()
+            && crate::theme::icon_button(ui, "x").on_hover_text(tr("Remove the direction (the ridge goes along the long side)")).clicked()
+        {
+            out.push(set("roof:direction", None));
         }
     });
 }

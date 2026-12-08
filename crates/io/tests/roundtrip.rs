@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const OSM: &str = r#"<?xml version='1.0' encoding='UTF-8'?>
 <osm version="0.6" generator="test">
@@ -28,7 +28,7 @@ fn temp(name: &str) -> PathBuf {
     d.join(name)
 }
 
-fn save(path: &PathBuf) -> String {
+fn save(path: &Path) -> String {
     let (ds, _) = mapache_io::read_file(path).unwrap();
     let mut out = Vec::new();
     mapache_io::osm_xml::write(&ds, &mut out).unwrap();

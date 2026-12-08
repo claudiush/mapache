@@ -204,16 +204,16 @@ impl ShapesWindow {
     }
 
     fn finish(&mut self) {
-        if let Some((s, r)) = self.drawing.take() {
-            if self.design.shapes.get(s).and_then(|sh| sh.rings.get(r)).is_some_and(|ring| ring.pts.len() < 3) {
-                if r == 0 {
-                    self.design.shapes.remove(s);
-                } else {
-                    self.design.shapes[s].rings.remove(r);
-                }
-                self.sel.clear();
-                self.active = self.active.min(self.design.shapes.len().saturating_sub(1));
+        if let Some((s, r)) = self.drawing.take()
+            && self.design.shapes.get(s).and_then(|sh| sh.rings.get(r)).is_some_and(|ring| ring.pts.len() < 3)
+        {
+            if r == 0 {
+                self.design.shapes.remove(s);
+            } else {
+                self.design.shapes[s].rings.remove(r);
             }
+            self.sel.clear();
+            self.active = self.active.min(self.design.shapes.len().saturating_sub(1));
         }
     }
 
@@ -225,10 +225,10 @@ impl ShapesWindow {
         let sel: Vec<Vertex> = all.iter().rev().copied().collect();
         self.change(|w| {
             for v in sel {
-                if let Some(ring) = w.design.shapes.get_mut(v.shape).and_then(|s| s.rings.get_mut(v.ring)) {
-                    if ring.pts.len() > 3 && v.i < ring.pts.len() {
-                        ring.remove(v.i);
-                    }
+                if let Some(ring) = w.design.shapes.get_mut(v.shape).and_then(|s| s.rings.get_mut(v.ring))
+                    && ring.pts.len() > 3 && v.i < ring.pts.len()
+                {
+                    ring.remove(v.i);
                 }
             }
             w.sel.clear();
@@ -367,12 +367,9 @@ impl ShapesWindow {
         }
         let mut open = true;
         let id = egui::Id::unique("shapes_window");
-        let max = self.maximized && self.room.is_positive();
-        let w = if max { egui::Window::new(tr("Precision shapes")).id(id.with("max")).frame(crate::theme::window_frame(&ctx.global_style())) } else { crate::theme::plain_window(ctx, tr("Precision shapes"), id) }.title_bar(false);
-        let w = if max { w.fixed_rect(self.room) } else { w.default_size([980.0, 640.0]).resizable(true) };
         let was = self.maximized;
-        let shown = w.show(ctx, |ui| {
-            crate::theme::window_bar(ui, &icons::with("drafting-compass", tr("Precision shapes")), &mut self.maximized, &mut open);
+        let mut maximized = self.maximized;
+        let shown = crate::ui::maximizable_window(ctx, id, tr("Precision shapes"), &icons::with("drafting-compass", tr("Precision shapes")), self.room, [980.0, 640.0], &mut maximized, &mut open, |ui| {
             self.toolbar(ui);
             ui.separator();
             ui.horizontal_top(|ui| {
@@ -383,10 +380,11 @@ impl ShapesWindow {
                 self.canvas(ui, rect, &resp, imagery);
                 ui.vertical(|ui| {
                     ui.set_width(side_w);
-                    egui::ScrollArea::vertical().id_salt("shapes_side").show(ui, |ui| self.side(ui, map_middle, &mut out));
+                    crate::ui::Scroll::vertical().id_salt("shapes_side").auto_shrink([false, false]).show(ui, |ui| self.side(ui, map_middle, &mut out));
                 });
             });
         });
+        self.maximized = maximized;
         self.shown_at = shown.map(|s| s.response.rect);
         if self.maximized != was {
             self.fit = true;
@@ -649,19 +647,18 @@ impl ShapesWindow {
                 }
             }
         }
-        if resp.double_clicked() && self.drawing.is_none() && hover_v.is_none() {
-            if let Some((v, at)) = pointer.and_then(|p| near_side(p, &self.design)) {
-                let at = self.snapped(at);
-                let mirror = self.axis();
-                self.change(|w| {
-                    let added = ops::insert_symmetric(&mut w.design, v, at, mirror);
-                    w.sel = added.into_iter().collect();
-                });
-            }
+        if resp.double_clicked() && self.drawing.is_none() && hover_v.is_none()
+            && let Some((v, at)) = pointer.and_then(|p| near_side(p, &self.design))
+        {
+            let at = self.snapped(at);
+            let mirror = self.axis();
+            self.change(|w| {
+                let added = ops::insert_symmetric(&mut w.design, v, at, mirror);
+                w.sel = added.into_iter().collect();
+            });
         }
 
-        let dark = ui.visuals().dark_mode;
-        painter.rect_filled(rect, 0.0, if dark { Color32::from_gray(24) } else { Color32::from_gray(246) });
+        painter.rect_filled(rect, 0.0, crate::ui::diagram::canvas_bg(ui));
         if self.bg_imagery {
             self.draw_imagery(&painter, rect, &to_plane, &to_screen, imagery);
         }
@@ -678,10 +675,10 @@ impl ShapesWindow {
             painter.add(egui::Shape::mesh(m));
         }
         let under = self.bg_imagery || self.photo.is_some();
-        let (minor, major) = match (under, dark) {
-            (true, _) => (Color32::from_black_alpha(40), Color32::from_black_alpha(90)),
-            (false, true) => (Color32::from_gray(40), Color32::from_gray(62)),
-            (false, false) => (Color32::from_gray(228), Color32::from_gray(200)),
+        let (minor, major) = if under {
+            crate::ui::diagram::grid_over_imagery(ui)
+        } else {
+            (crate::ui::diagram::grid_minor(ui), crate::ui::diagram::grid_major(ui))
         };
         let mut step = self.grid;
         while step * self.zoom < 6.0 {
@@ -707,7 +704,7 @@ impl ShapesWindow {
         painter.line_segment([Pos2::new(o.x, rect.top()), Pos2::new(o.x, rect.bottom())], Stroke::new(1.5, Color32::from_rgb(0x5a, 0xa8, 0x6a)));
 
         let ink = ui.visuals().text_color();
-        let accent = Color32::from_rgb(0x4d, 0x9d, 0xff);
+        let accent = crate::ui::diagram::info_accent(ui);
         let small = egui::FontId::proportional(size::SMALL);
         for (s, shape) in self.design.shapes.iter().enumerate() {
             let on = s == self.active;
@@ -761,7 +758,7 @@ impl ShapesWindow {
             self.draw_dims(&painter, &to_screen, ink, accent);
         }
         if let Some((a, b)) = self.calib {
-            let mark = Color32::from_rgb(0xff, 0x9f, 0x1c);
+            let mark = crate::ui::diagram::highlight_amber(ui);
             let b = b.or_else(|| a.and(pointer.map(to_plane)));
             if let (Some(a), Some(b)) = (a, b) {
                 let (sa, sb) = (to_screen(a), to_screen(b));
@@ -825,7 +822,12 @@ impl ShapesWindow {
         }
         let credits = imagery.credits();
         if !credits.is_empty() {
-            painter.text(rect.right_bottom() + Vec2::new(-8.0, -8.0), egui::Align2::RIGHT_BOTTOM, credits, egui::FontId::proportional(size::SMALL), Color32::from_gray(230));
+            let ink = crate::ui::diagram::overlay_pill_ink();
+            let g = painter.layout_no_wrap(credits, egui::FontId::proportional(size::SMALL), ink);
+            let pos = rect.right_bottom() - g.size() - Vec2::new(8.0, 8.0);
+            let pill = Rect::from_min_size(pos, g.size()).expand2(Vec2::new(4.0, 2.0));
+            painter.rect_filled(pill, crate::ui::radius::S, crate::ui::diagram::overlay_pill_bg());
+            painter.galley(pos, g, ink);
         }
     }
 
@@ -875,10 +877,10 @@ impl ShapesWindow {
         if let Some(path) = std::env::var_os("MAPACHE_SHAPES_PHOTO").filter(|_| self.photo.is_none() && self.photo_error.is_none()) {
             self.load_photo(ui.ctx(), std::path::Path::new(&path));
         }
-        if ui.button(icons::with("image", tr("Photo…"))).on_hover_text(tr("A PNG or JPEG picture of yours under the design (a plan to trace)")).clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter(tr("Pictures"), &["png", "jpg", "jpeg"]).pick_file() {
-                self.load_photo(ui.ctx(), &path);
-            }
+        if ui.button(icons::with("image", tr("Photo…"))).on_hover_text(tr("A PNG or JPEG picture of yours under the design (a plan to trace)")).clicked()
+            && let Some(path) = rfd::FileDialog::new().add_filter(tr("Pictures"), &["png", "jpg", "jpeg"]).pick_file()
+        {
+            self.load_photo(ui.ctx(), &path);
         }
         if let Some(e) = &self.photo_error {
             ui.label(crate::theme::hint(e));
@@ -1143,10 +1145,10 @@ impl ShapesWindow {
             ui.add(crate::theme::Number::new(&mut self.rotation).range(-360.0..=360.0).speed(0.5).fixed_decimals(1).suffix("°")).on_hover_text(tr("Degrees clockwise"));
         });
         let ok = problem.is_none();
-        if let (Some((at, rotation)), true) = (self.bg_frame, self.bg_imagery) {
-            if ui.add_enabled(ok, egui::Button::new(icons::with("layers", tr("Place over the imagery")))).on_hover_text(tr("Where it lies on the imagery under it here")).clicked() {
-                out.push(ActionCall::new("tool.shape_place", json!({ "design": self.design, "at": [at.lat(), at.lon()], "rotation": rotation })));
-            }
+        if let (Some((at, rotation)), true) = (self.bg_frame, self.bg_imagery)
+            && ui.add_enabled(ok, egui::Button::new(icons::with("layers", tr("Place over the imagery")))).on_hover_text(tr("Where it lies on the imagery under it here")).clicked()
+        {
+            out.push(ActionCall::new("tool.shape_place", json!({ "design": self.design, "at": [at.lat(), at.lon()], "rotation": rotation })));
         }
         let r = ui.add_enabled(ok, egui::Button::new(icons::with("mouse-pointer-click", tr("Place with a click on the map"))));
         if r.on_hover_text(tr("Its middle goes where you click (Esc gives up). Without tags, choose its type after")).clicked() {
@@ -1271,10 +1273,10 @@ impl ShapesWindow {
                 let (a, b) = (ring[v.i], ring[(v.i + 1) % ring.len()]);
                 Some(-(b[1] - a[1]).atan2(b[0] - a[0]).to_degrees())
             });
-            if ui.add_enabled(level.is_some(), egui::Button::new(icons::with("move-horizontal", tr("Side along x")))).on_hover_text(tr("Turn the axes so x runs along the side after the selected vertex")).clicked() {
-                if let Some(d) = level {
-                    self.turn_plane(d);
-                }
+            if ui.add_enabled(level.is_some(), egui::Button::new(icons::with("move-horizontal", tr("Side along x")))).on_hover_text(tr("Turn the axes so x runs along the side after the selected vertex")).clicked()
+                && let Some(d) = level
+            {
+                self.turn_plane(d);
             }
         });
         ui.add_space(space::M);

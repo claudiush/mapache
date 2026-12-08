@@ -8,7 +8,7 @@ use crate::icons;
 use crate::sidewalk_diagram::Focus;
 
 fn surface_label(s: &str) -> String {
-    tr(&s.replace(':', " ").replace('_', " ")).to_string()
+    tr(&s.replace([':', '_'], " ")).to_string()
 }
 
 use crate::theme::rgb;
@@ -71,7 +71,7 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
     let small = egui::FontId::proportional(crate::theme::size::SMALL);
     let icon_font = egui::FontId::proportional(14.0);
     let road_resp = ui.interact(road, ui.scope_id().with("road"), Sense::click()).on_hover_text(tr("Both sides"));
-    painter.rect_filled(road, 2.0, Color32::from_gray(58));
+    painter.rect_filled(road, 2.0, crate::ui::diagram::asphalt(ui));
     let lanes = p.lanes.unwrap_or(if p.oneway == 0 { 2 } else { 1 }).clamp(1, 6);
     for i in 1..lanes {
         let x = road.left() + road.width() * i as f32 / lanes as f32;
@@ -93,28 +93,32 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
     let name = crate::theme::ellipsize(&p.label, 26);
     painter.text(egui::pos2(road.center().x, road.bottom() - 14.0), egui::Align2::CENTER_CENTER, name, small.clone(), Color32::from_gray(225));
     if pick == 2 || road_resp.hovered() {
-        painter.rect_stroke(road, 2.0, Stroke::new(if pick == 2 { 2.0 } else { 1.0 }, sel), egui::StrokeKind::Inside);
+        painter.rect_stroke(road, 2.0, Stroke::new(if pick == 2 { 2.0 } else { 1.0 }, crate::ui::diagram::selection_on_dark()), egui::StrokeKind::Inside);
     }
     if road_resp.clicked() {
         pick = 2;
     }
     for x in [left.right() + kerb / 2.0, right.left() - kerb / 2.0] {
-        painter.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())], Stroke::new(kerb, Color32::from_gray(150)));
+        painter.line_segment([egui::pos2(x, rect.top()), egui::pos2(x, rect.bottom())], Stroke::new(kerb, crate::ui::diagram::curb(ui)));
     }
     for (i, r) in [(0usize, left), (1usize, right)] {
         let s = &p.sides[i];
         let resp = ui.interact(r, ui.scope_id().with(("side", i)), Sense::click()).on_hover_text(if i == 0 { tr("Left side") } else { tr("Right side") });
         let weak = ui.visuals().weak_text_color();
+        let mut side_sel = sel;
         match s.presence.as_str() {
             "yes" => {
                 let c = rgb(mapache_mod_sidewalks::surface_color(s.surface.as_deref()));
-                painter.rect_filled(r, 2.0, c.gamma_multiply(0.85));
+                let fill = c.gamma_multiply(0.85);
+                let ink = crate::theme::ink_on(fill);
+                side_sel = ink;
+                painter.rect_filled(r, 2.0, fill);
                 let text = s.surface.as_deref().map(surface_label).unwrap_or_else(|| tr("sidewalk").to_string());
                 let w_txt = s.width.as_deref().map(|w| format!("\n{w} m")).unwrap_or_default();
-                let mut job = egui::text::LayoutJob::simple(format!("{text}{w_txt}"), small.clone(), Color32::from_gray(25), r.width() - 8.0);
+                let mut job = egui::text::LayoutJob::simple(format!("{text}{w_txt}"), small.clone(), ink, r.width() - 8.0);
                 job.halign = egui::Align::Center;
                 let g = painter.layout_job(job);
-                painter.galley(egui::pos2(r.center().x, r.center().y - g.size().y / 2.0), g, Color32::from_gray(25));
+                painter.galley(egui::pos2(r.center().x, r.center().y - g.size().y / 2.0), g, ink);
             }
             "no" => {
                 painter.rect_filled(r, 2.0, ui.visuals().extreme_bg_color);
@@ -132,7 +136,7 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
             }
         }
         if pick == i || resp.hovered() {
-            painter.rect_stroke(r, 2.0, Stroke::new(if pick == i { 2.0 } else { 1.0 }, sel), egui::StrokeKind::Inside);
+            painter.rect_stroke(r, 2.0, Stroke::new(if pick == i { 2.0 } else { 1.0 }, side_sel), egui::StrokeKind::Inside);
         }
         if resp.clicked() {
             pick = i;
@@ -165,13 +169,9 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
         },
         crate::theme::size::SECTION,
     ));
-    ui.horizontal_wrapped(|ui| {
-        for (v, label) in [("yes", tr("Sidewalk")), ("no", tr("None")), ("separate", tr("Drawn apart")), ("", tr("Unknown"))] {
-            if ui.add(egui::Button::selectable(shown.presence == v, label)).clicked() && shown.presence != v {
-                out.push(call(side_name, "presence", (!v.is_empty()).then_some(v)));
-            }
-        }
-    });
+    if let Some(v) = crate::ui::segmented_pick(ui, shown.presence.as_str(), &[("yes", tr("Sidewalk")), ("no", tr("None")), ("separate", tr("Drawn apart")), ("", tr("Unknown"))]) {
+        out.push(call(side_name, "presence", (!v.is_empty()).then_some(v)));
+    }
     if shown.presence != "separate" && (pick < 2 && p.sides[pick].separate_nearby || pick == 2 && shown.separate_nearby) {
         ui.horizontal_wrapped(|ui| {
             ui.label(crate::theme::hint(icons::with("info", tr("A sidewalk drawn as its own way runs along here"))));
@@ -257,8 +257,8 @@ pub fn show(ui: &mut egui::Ui, p: &StreetProfile, ds: &mapache_core::DataSet, on
                 hot = true;
             }
         };
-        number(ui, &tr("Distance from street"), &tr("From the street's axis to the sidewalk's (drag, or type)"), &mut dist, p.default_offset, &tr("Back to half the street's width + 1.5 m"), 1.0..=40.0, Focus::Beyond);
-        number(ui, &tr("Distance from buildings"), &tr("Where a building stands closer, the sidewalk moves toward the street"), &mut c.buildings, 0.5, &trf("Back to {v} m", &[("v", &"0.5")]), 0.0..=10.0, Focus::Buildings);
+        number(ui, tr("Distance from street"), tr("From the street's axis to the sidewalk's (drag, or type)"), &mut dist, p.default_offset, tr("Back to half the street's width + 1.5 m"), 1.0..=40.0, Focus::Beyond);
+        number(ui, tr("Distance from buildings"), tr("Where a building stands closer, the sidewalk moves toward the street"), &mut c.buildings, 0.5, &trf("Back to {v} m", &[("v", &"0.5")]), 0.0..=10.0, Focus::Buildings);
     });
     crate::theme::set_pref(GENERATE_KEY, &c);
     let cb = ui.checkbox(&mut with_crossings, tr("With crossings over the streets")).on_hover_text(tr("So its pieces join across those streets (their kind left to review)"));
@@ -358,11 +358,11 @@ pub fn show_generate(ui: &mut egui::Ui, g: &mapache_editor::module::GenerateForm
         let mut hot = false;
         let label_w = label_width(ui, [tr("Distance from curb"), tr("Distance from buildings"), tr("Sides with no sidewalk info")]);
         egui::Grid::new("sidewalks_generate").num_columns(2).min_col_width(label_w).spacing(Vec2::new(crate::theme::space::M, crate::theme::space::XS)).show(ui, |ui| {
-            if meters_cell(ui, &tr("Distance from curb"), &tr("From each street's curb (half its width, from width, lanes or else its kind) to the sidewalk's axis"), &mut c.beyond, 1.5, &trf("Back to {v} m", &[("v", &"1.5")]), 0.3..=20.0) {
+            if meters_cell(ui, tr("Distance from curb"), tr("From each street's curb (half its width, from width, lanes or else its kind) to the sidewalk's axis"), &mut c.beyond, 1.5, &trf("Back to {v} m", &[("v", &"1.5")]), 0.3..=20.0) {
                 focus = Focus::Beyond;
                 hot = true;
             }
-            if meters_cell(ui, &tr("Distance from buildings"), &tr("Where a building stands closer, the sidewalk moves toward the street"), &mut c.buildings, 0.5, &trf("Back to {v} m", &[("v", &"0.5")]), 0.0..=10.0) {
+            if meters_cell(ui, tr("Distance from buildings"), tr("Where a building stands closer, the sidewalk moves toward the street"), &mut c.buildings, 0.5, &trf("Back to {v} m", &[("v", &"0.5")]), 0.0..=10.0) {
                 focus = Focus::Buildings;
                 hot = true;
             }

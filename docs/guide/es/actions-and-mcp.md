@@ -7,8 +7,9 @@ Todo lo que hace Mapache es una acción: los menús, los atajos,
 exactamente las mismas acciones. Esta página reúne las herramientas MCP
 que ve un agente de IA y todas las acciones de la aplicación. Ejecuta
 `mapache-cli describe <acción>` para ver sus parámetros al detalle. En
-[Automatización](automation.md) se explica cómo conectar un agente o
-ejecutar acciones.
+[Agentes de IA (MCP)](ai-agents.md) encontrarás el tutorial paso a paso
+para Linux, Windows y macOS, y en [Automatización](automation.md) cómo
+usar macros y scripts.
 
 `Ctrl+K` / `⌘K` y los atajos de teclado omiten las acciones pensadas
 solo para scripts: consultas que devuelven datos ya visibles en la

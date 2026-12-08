@@ -49,7 +49,17 @@ fn state_color(ui: &egui::Ui, s: TurnState) -> Color32 {
         TurnState::No => RED,
         TurnState::Only => BLUE,
         TurnState::NotOnly => RED.gamma_multiply(0.55),
-        TurnState::Impossible => ui.visuals().weak_text_color().gamma_multiply(0.6),
+        TurnState::Impossible => Color32::from_gray(if ui.visuals().dark_mode { 130 } else { 145 }),
+    }
+}
+
+fn state_ink(ui: &egui::Ui, s: TurnState) -> Color32 {
+    match s {
+        TurnState::Allowed => crate::ui::good(ui),
+        TurnState::No => crate::ui::error(ui),
+        TurnState::Only => crate::ui::diagram::info_accent(ui),
+        TurnState::NotOnly => crate::ui::error(ui).gamma_multiply(0.65),
+        TurnState::Impossible => ui.visuals().weak_text_color(),
     }
 }
 
@@ -83,8 +93,8 @@ pub(crate) fn arms<'a>(ui: &mut egui::Ui, max_h: f32, road_w: f32, arms: impl It
     let p = ui.painter_at(rect);
     let c = rect.center();
     let r = (h / 2.0 - 24.0).min(w / 2.0 - 40.0).max(40.0);
-    let road = ui.visuals().widgets.inactive.bg_fill;
-    let edge = ui.visuals().widgets.inactive.bg_stroke.color;
+    let road = crate::ui::diagram::asphalt(ui);
+    let edge = crate::ui::diagram::asphalt_edge(ui);
     for (bearing, _) in arms.clone() {
         let end = c + dir(bearing) * r;
         p.line_segment([c, end], Stroke::new(road_w + 2.0, edge));
@@ -131,8 +141,7 @@ pub fn show(ui: &mut egui::Ui, j: &Junction, out: &mut Vec<ActionCall>, hover: &
     let mut from = ui.data(|d| d.get_temp::<usize>(key)).filter(|&i| i < j.arms.len() && j.arms[i].enter).or_else(|| j.arms.iter().position(|a| a.enter));
     ui.label(crate::theme::hint(tr("Pick where traffic comes from, then click a turn to cycle it through allowed → forbidden → the only one.")));
     let Arms { p, c, r } = arms(ui, 260.0, 12.0, j.arms.iter().map(|a| (a.bearing, a.label.as_str())));
-    let edge = ui.visuals().widgets.inactive.bg_stroke.color;
-    let ink = ui.visuals().text_color();
+    let edge = crate::ui::diagram::asphalt_edge(ui);
     let icon_font = egui::FontId::new(13.0, egui::FontFamily::Proportional);
     for (i, a) in j.arms.iter().enumerate() {
         if !a.enter {
@@ -145,9 +154,16 @@ pub fn show(ui: &mut egui::Ui, j: &Junction, out: &mut Vec<ActionCall>, hover: &
         if resp.hovered() {
             *hover = a.prims.clone();
         }
-        p.circle(at, 8.0, if on { ui.visuals().selection.bg_fill } else { ui.visuals().extreme_bg_color }, Stroke::new(1.5, if on || resp.hovered() { crate::theme::emphasis(ui) } else { edge }));
+        let ring = if on {
+            ui.visuals().selection.stroke.color
+        } else if resp.hovered() {
+            crate::theme::emphasis(ui)
+        } else {
+            edge
+        };
+        p.circle(at, 8.0, if on { ui.visuals().selection.bg_fill } else { ui.visuals().extreme_bg_color }, Stroke::new(1.5, ring));
         if on {
-            rotated_icon(&p, at, "arrow-up", icon_font.clone(), ink, (a.bearing + 180.0).to_radians());
+            rotated_icon(&p, at, "arrow-up", icon_font.clone(), ui.visuals().selection.stroke.color, (a.bearing + 180.0).to_radians());
         }
         if resp.clicked() {
             from = Some(i);
@@ -185,11 +201,11 @@ pub fn show(ui: &mut egui::Ui, j: &Junction, out: &mut Vec<ActionCall>, hover: &
         let fill = if resp.hovered() && t.next.is_some() { color } else { color.gamma_multiply(0.9) };
         p.circle(at, 10.0, fill, Stroke::new(if resp.hovered() { 2.0 } else { 1.0 }, ui.visuals().extreme_bg_color));
         let angle = if matches!(t.state, TurnState::Allowed | TurnState::Only) { (j.arms[fi].bearing + 180.0).to_radians() } else { 0.0 };
-        rotated_icon(&p, at, state_icon(t), icon_font.clone(), Color32::WHITE, angle);
-        if resp.clicked() {
-            if let Some(b) = &t.next {
-                out.push(ActionCall::new(&b.action, b.params.clone()));
-            }
+        rotated_icon(&p, at, state_icon(t), icon_font.clone(), crate::theme::ink_on(fill), angle);
+        if resp.clicked()
+            && let Some(b) = &t.next
+        {
+            out.push(ActionCall::new(&b.action, b.params.clone()));
         }
     }
     ui.add_space(crate::theme::space::S);
@@ -198,7 +214,7 @@ pub fn show(ui: &mut egui::Ui, j: &Junction, out: &mut Vec<ActionCall>, hover: &
     let order = |k: &str| ["left", "straight", "right", "u"].iter().position(|x| *x == k).unwrap_or(4);
     sorted.sort_by_key(|t| order(t.kind));
     for t in sorted {
-        let color = state_color(ui, t.state);
+        let color = state_ink(ui, t.state);
         let wrow = ui.available_width();
         ui.allocate_ui_with_layout(Vec2::new(wrow, crate::theme::ROW), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = crate::theme::space::M;

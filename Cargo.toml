@@ -5,6 +5,9 @@ members = ["crates/*"]
 [workspace.package]
 version = "2026.12.7"
 edition = "2024"
+# The oldest Rust that builds it (egui needs 1.95): Cargo says so plainly
+# with an older one.
+rust-version = "1.95"
 license = "GPL-3.0-or-later"
 # Not on crates.io: Mapache is an application (and cargo-about leaves its
 # own crates out of the third-party licenses).
@@ -32,6 +35,7 @@ mapache-mod-ontology = { path = "crates/mod-ontology" }
 mapache-mod-analysis = { path = "crates/mod-analysis" }
 mapache-mod-view3d = { path = "crates/mod-view3d" }
 mapache-mod-geofiction = { path = "crates/mod-geofiction" }
+mapache-mod-phone = { path = "crates/mod-phone" }
 mapache-mcp = { path = "crates/mcp" }
 mapache-modules = { path = "crates/modules" }
 rustc-hash = "2"

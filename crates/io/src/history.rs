@@ -62,7 +62,7 @@ pub fn parse(xml: &str, kind: OsmType) -> Result<Vec<Version>, String> {
             version: m.version,
             changeset: m.changeset as u64,
             user: ds.str(m.user).to_string(),
-            timestamp: m.timestamp as i64,
+            timestamp: m.timestamp,
             visible: !m.is_deleted(),
             tags: ds.tag_vec(p).into_iter().collect(),
             geometry,

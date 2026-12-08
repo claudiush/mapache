@@ -3,6 +3,7 @@ name = "mapache-modules"
 description = "Every module of Mapache, for the front ends to register"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
@@ -20,3 +21,4 @@ mapache-mod-analysis.workspace = true
 mapache-mod-view3d.workspace = true
 mapache-mod-shapes.workspace = true
 mapache-mod-geofiction.workspace = true
+mapache-mod-phone.workspace = true

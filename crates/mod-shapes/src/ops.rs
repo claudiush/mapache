@@ -129,10 +129,10 @@ pub fn follow(design: &mut Design, pairs: &[(Vertex, Vertex)], axis: Axis, at: f
             if let Some(q) = design.point_mut(v) {
                 q[k] = at;
             }
-        } else if !moved.contains(&u) {
-            if let Some(q) = design.point_mut(u) {
-                *q = reflect(p, axis, at);
-            }
+        } else if !moved.contains(&u)
+            && let Some(q) = design.point_mut(u)
+        {
+            *q = reflect(p, axis, at);
         }
     }
 }
@@ -172,17 +172,17 @@ pub fn insert_symmetric(design: &mut Design, v: Vertex, p: [f64; 2], mirror: Opt
                 let (first, second) = if d(p) <= d(m) { (p, m) } else { (m, p) };
                 adds = vec![(v.shape, v.ring, v.i + 1, second), (v.shape, v.ring, v.i + 1, first)];
             }
-        } else if let (Some(a), Some(b)) = (pa, pb) {
-            if a.shape == b.shape && a.ring == b.ring {
-                let len = design.shapes[a.shape].rings[a.ring].pts.len();
-                let at_i = if b.i == (a.i + 1) % len { Some(a.i + 1) } else if a.i == (b.i + 1) % len { Some(b.i + 1) } else { None };
-                if let Some(i) = at_i {
-                    adds.push((a.shape, a.ring, i, m));
-                }
+        } else if let (Some(a), Some(b)) = (pa, pb)
+            && a.shape == b.shape && a.ring == b.ring
+        {
+            let len = design.shapes[a.shape].rings[a.ring].pts.len();
+            let at_i = if b.i == (a.i + 1) % len { Some(a.i + 1) } else if a.i == (b.i + 1) % len { Some(b.i + 1) } else { None };
+            if let Some(i) = at_i {
+                adds.push((a.shape, a.ring, i, m));
             }
         }
     }
-    adds.sort_by(|x, y| (y.0, y.1, y.2).cmp(&(x.0, x.1, x.2)));
+    adds.sort_by_key(|x| std::cmp::Reverse((x.0, x.1, x.2)));
     let mut out = Vec::new();
     for (s, r, i, q) in &adds {
         design.shapes[*s].rings[*r].insert(*i, *q);
@@ -341,8 +341,12 @@ mod tests {
         assert_eq!(partner(&d, v(2), Axis::Vertical, 5.0), Some(v(4)));
         assert_eq!(partner(&d, v(3), Axis::Vertical, 5.0), Some(v(3)), "on the axis: itself");
         let pairs = [(v(2), v(4)), (v(3), v(3))];
-        d.point_mut(v(2)).map(|p| *p = [11.0, 5.0]);
-        d.point_mut(v(3)).map(|p| *p = [5.6, 8.0]);
+        if let Some(p) = d.point_mut(v(2)) {
+            *p = [11.0, 5.0];
+        }
+        if let Some(p) = d.point_mut(v(3)) {
+            *p = [5.6, 8.0];
+        }
         follow(&mut d, &pairs, Axis::Vertical, 5.0);
         assert_eq!(d.point(v(4)), Some([-1.0, 5.0]));
         assert_eq!(d.point(v(3)), Some([5.0, 8.0]), "kept on the axis");

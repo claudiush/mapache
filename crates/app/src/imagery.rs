@@ -169,12 +169,12 @@ impl Source {
     pub fn tile_url(&self, z: u8, x: u32, y: u32) -> String {
         let n = 1u32 << z;
         let mut u = self.url.clone();
-        if let Some(i) = u.find("{switch:") {
-            if let Some(j) = u[i..].find('}') {
-                let opts: Vec<&str> = u[i + 8..i + j].split(',').collect();
-                let pick = opts[((x + y) as usize) % opts.len().max(1)].to_string();
-                u.replace_range(i..i + j + 1, &pick);
-            }
+        if let Some(i) = u.find("{switch:")
+            && let Some(j) = u[i..].find('}')
+        {
+            let opts: Vec<&str> = u[i + 8..i + j].split(',').collect();
+            let pick = opts[((x + y) as usize) % opts.len().max(1)].to_string();
+            u.replace_range(i..i + j + 1, &pick);
         }
         match self.kind {
             SourceKind::Tms | SourceKind::Bing => u
@@ -522,12 +522,11 @@ fn load_catalog() -> Result<Vec<Source>, String> {
 fn load_index() -> Result<Vec<Source>, String> {
     let path = cache_dir().map(|d| d.join("imagery.geojson"));
     let fresh = path.as_deref().and_then(mapache_io::atomic::age).is_some_and(|age| age.as_secs() < 7 * 86400);
-    if let (true, Some(p)) = (fresh, &path) {
-        if let Ok(s) = std::fs::read_to_string(p) {
-            if let Ok(v) = parse_catalog(&s) {
-                return Ok(v);
-            }
-        }
+    if let (true, Some(p)) = (fresh, &path)
+        && let Ok(s) = std::fs::read_to_string(p)
+        && let Ok(v) = parse_catalog(&s)
+    {
+        return Ok(v);
     }
     let downloaded = mapache_io::http::get_text_with(mapache_io::http::agent(), CATALOG_URL, 64 << 20, "imagery catalog");
     match downloaded {
@@ -774,11 +773,11 @@ impl Imagery {
     }
 
     pub fn catalog(&mut self, ctx: &egui::Context) -> Option<&CatalogResult> {
-        if let Some(rx) = &self.catalog_rx {
-            if let Some(r) = rx.take() {
-                self.catalog = Some(r);
-                self.catalog_rx = None;
-            }
+        if let Some(rx) = &self.catalog_rx
+            && let Some(r) = rx.take()
+        {
+            self.catalog = Some(r);
+            self.catalog_rx = None;
         }
         if self.catalog.is_none() && self.catalog_rx.is_none() {
             self.catalog_rx = Some(crate::loader::Pending::spawn(ctx, || load_catalog().map(|v| Arc::new(v.into_iter().map(Arc::new).collect::<Vec<_>>()))));
@@ -1002,6 +1001,7 @@ impl Imagery {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn paint_all(
         &mut self,
         painter: &egui::Painter,
@@ -1214,7 +1214,7 @@ impl Imagery {
         let mut add = None;
         crate::theme::window(ctx, tr("Imagery for this area"), egui::Id::unique("imagery_browser_window")).open(&mut open).default_size([480.0, 520.0]).collapsible(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.browser.search).hint_text(crate::icons::with("search", tr("Search"))).desired_width(180.0));
+                crate::ui::search_field(ui, &mut self.browser.search, tr("Search"), 180.0);
                 for (label, icon, _) in CATEGORIES {
                     let on = self.browser.category == Some(*label);
                     if ui.add(egui::Button::new(crate::icons::with(icon, label)).selected(on)).clicked() {
@@ -1250,7 +1250,7 @@ impl Imagery {
             if let Some(n) = &self.browser.note {
                 ui.label(RichText::new(n).color(crate::theme::warning(ui)).size(crate::theme::size::SMALL));
             }
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, here.len(), |ui, range| {
+            crate::ui::Scroll::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, here.len(), |ui, range| {
                 for s in &here[range] {
                     ui.horizontal(|ui| {
                         ui.set_min_height(26.0);
@@ -1311,7 +1311,7 @@ impl Imagery {
                     if mine.is_empty() {
                         ui.label(RichText::new(tr("No offsets for this imagery here.")).weak());
                     }
-                    egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                    crate::ui::Scroll::vertical().max_height(360.0).auto_shrink([false, false]).show(ui, |ui| {
                         for o in mine {
                             let (e, n) = o.meters();
                             ui.horizontal(|ui| {
@@ -1513,7 +1513,7 @@ mod tests {
     #[ignore]
     fn live_imagery_headers() {
         let url = "https://proxy.nakarte.me/https/content-a.strava.com/identified/globalheat/all/hot/12/919/1822.png?px=256";
-        let e = fetch(&mapache_io::http::timed(CONNECT_TIMEOUT, TILE_TIMEOUT), url, &[], None, None).err().expect("refused without the header");
+        let e = fetch(&mapache_io::http::timed(CONNECT_TIMEOUT, TILE_TIMEOUT), url, &[], None, None).expect_err("refused without the header");
         assert!(e.contains("Referer"), "{e}");
         let img = fetch(&mapache_io::http::timed(CONNECT_TIMEOUT, TILE_TIMEOUT), url, &[("referer".into(), "https://nakarte.me/".into())], None, None).unwrap();
         assert_eq!(img.size, [256, 256]);

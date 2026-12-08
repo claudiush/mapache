@@ -45,12 +45,12 @@ fn first_cross(a: &[P], b: &[P]) -> Option<(f64, f64, P)> {
         let mut sb = 0.0;
         for wb in b.windows(2) {
             let lb = len(sub(wb[1], wb[0]));
-            if let Some((t, u)) = mapache_core::plane::line_crossing(wa[0], wa[1], wb[0], wb[1]) {
-                if (-1e-9..=1.0 + 1e-9).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u) {
-                    let at = sa + t * la;
-                    if best.is_none_or(|x| at < x.0) {
-                        best = Some((at, sb + u * lb, add(wa[0], mul(va, t))));
-                    }
+            if let Some((t, u)) = mapache_core::plane::line_crossing(wa[0], wa[1], wb[0], wb[1])
+                && (-1e-9..=1.0 + 1e-9).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u)
+            {
+                let at = sa + t * la;
+                if best.is_none_or(|x| at < x.0) {
+                    best = Some((at, sb + u * lb, add(wa[0], mul(va, t))));
                 }
             }
             sb += lb;
@@ -224,10 +224,9 @@ pub fn shape(arms: &[Arm]) -> Shape {
         out.rims.push(rim);
     }
     let mut outline: Vec<P> = Vec::new();
-    for k in 0..m {
+    for (k, rim) in out.rims.iter().enumerate() {
         outline.push(ends(first_of(k)).0);
         outline.push(ends(last_of(k)).1);
-        let rim = &out.rims[k];
         if rim.len() > 2 {
             outline.extend_from_slice(&rim[1..rim.len() - 1]);
         }

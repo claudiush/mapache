@@ -295,10 +295,10 @@ pub fn read_gpx(s: &str) -> Result<VectorLayer, String> {
                 "wpt" => {
                     props.clear();
                     point = latlon(&e);
-                    if empty {
-                        if let Some(p) = point.take() {
-                            layer.features.push(Feature { parts: vec![Geometry::Point(p)], properties: Vec::new() });
-                        }
+                    if empty
+                        && let Some(p) = point.take()
+                    {
+                        layer.features.push(Feature { parts: vec![Geometry::Point(p)], properties: Vec::new() });
                     }
                 }
                 _ => {}
@@ -611,7 +611,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mapache-shp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shp = dir.join("zona.shp");
-        let (e, n) = (486_017.3309, 2_148_700.2198);
+        let (e, n) = (486017.3309, 2148700.2198);
         let ring = vec![
             shapefile::Point::new(e, n),
             shapefile::Point::new(e, n + 100.0),

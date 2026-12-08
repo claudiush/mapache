@@ -1,3 +1,4 @@
+pub mod checks;
 pub mod syntax;
 pub mod tools;
 
@@ -63,7 +64,8 @@ pub fn inspect(ds: &DataSet, sel: &[Prim]) -> Option<Inspector> {
                 }
             };
             let seasons = hours.as_ref().map(|h| h.seasons.iter().map(|(m, w)| HoursSeason { months: syntax::period_label(m), week: w.to_vec() }).collect()).unwrap_or_default();
-            HoursField { key, value, mixed, week: hours.map(|h| h.base.to_vec()), seasons }
+            let unreadable = value.as_deref().is_some_and(|v| !v.trim().is_empty() && checks::unreadable_at(v).is_some());
+            HoursField { key, value, mixed, week: hours.map(|h| h.base.to_vec()), unreadable, seasons }
         })
         .collect();
     Some(Inspector {
@@ -85,6 +87,14 @@ impl Module for Hours {
 
     fn inspect(&self, ds: &DataSet, sel: &[Prim]) -> Option<Inspector> {
         inspect(ds, sel)
+    }
+
+    fn checks(&self) -> Vec<mapache_validator::Check> {
+        vec![checks::check]
+    }
+
+    fn check_catalog(&self) -> Vec<(&'static str, &'static str)> {
+        checks::CATALOG.to_vec()
     }
 }
 
@@ -124,6 +134,9 @@ mod tests {
         let f = inspect(&ds, &[a, b]).unwrap().hours.unwrap();
         assert!(f.fields[0].mixed && f.fields[0].week.is_none() && f.count == 2);
         let f = inspect(&ds, &[c]).unwrap().hours.unwrap();
-        assert!(!f.fields[0].mixed && f.fields[0].week.is_none());
+        assert!(!f.fields[0].mixed && f.fields[0].week.is_none() && !f.fields[0].unreadable);
+        let d = node(&mut ds, &[("shop", "bakery"), ("opening_hours", "asdad")]);
+        let f = inspect(&ds, &[d]).unwrap().hours.unwrap();
+        assert!(f.fields[0].week.is_none() && f.fields[0].unreadable);
     }
 }

@@ -97,7 +97,7 @@ impl ChangesetsWindow {
         }
         crate::theme::window(ctx, tr("Your changesets"), egui::Id::unique("changesets_window")).open(&mut open).default_width(460.0).default_height(520.0).show(ctx, |ui| {
             let Some(account) = account else {
-                ui.label(RichText::new(tr("Sign in (Review & Upload) to see your changesets.")).weak());
+                crate::ui::empty_state(ui, tr("Sign in (Review & Upload) to see your changesets."));
                 return;
             };
             ui.horizontal(|ui| {
@@ -121,16 +121,16 @@ impl ChangesetsWindow {
             let list = match &self.list {
                 Some((_, Ok(v))) => v.clone(),
                 Some((_, Err(e))) => {
-                    crate::theme::problem(ui, e);
+                    crate::ui::notice(ui, crate::ui::Status::Warning, e);
                     return;
                 }
                 None => return,
             };
             if list.is_empty() && self.list_rx.is_none() {
-                ui.label(RichText::new(tr("No changesets yet.")).weak());
+                crate::ui::empty_state(ui, tr("No changesets yet."));
                 return;
             }
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 for c in &list {
                     let comment = c.tag("comment").unwrap_or("").to_string();
                     let unfolded = self.shown == Some(c.id);
@@ -157,10 +157,10 @@ impl ChangesetsWindow {
                             self.fetch_detail(editor, ctx, c.id);
                         }
                     }
-                    if self.shown == Some(c.id) {
-                        if let Some(a) = self.detail(editor, ui, server, account, c) {
-                            ask = Some(a);
-                        }
+                    if self.shown == Some(c.id)
+                        && let Some(a) = self.detail(editor, ui, server, account, c)
+                    {
+                        ask = Some(a);
                     }
                     ui.add_space(crate::theme::space::XS);
                 }
@@ -189,10 +189,10 @@ impl ChangesetsWindow {
             ui.add_space(crate::theme::space::S);
             ui.horizontal_wrapped(|ui| {
                 ui.hyperlink_to(icons::with("external-link", tr("On the website")), mapache_io::url::changeset_page(&server.web, c.id));
-                if let Some(b) = c.bbox {
-                    if ui.small_button(icons::with("scan", tr("Frame"))).on_hover_text(tr("Show where its edits are")).clicked() {
-                        ask = Some(Ask::Frame(b));
-                    }
+                if let Some(b) = c.bbox
+                    && ui.small_button(icons::with("scan", tr("Frame"))).on_hover_text(tr("Show where its edits are")).clicked()
+                {
+                    ask = Some(Ask::Frame(b));
                 }
                 if c.open {
                     if ui.small_button(icons::with("cloud-upload", tr("Upload into it"))).on_hover_text(tr("The next upload adds to this changeset (Review & Upload)")).clicked() {
@@ -211,19 +211,14 @@ impl ChangesetsWindow {
                     ui.spinner();
                 }
                 Some(Err(e)) => {
-                    crate::theme::problem(ui, e);
+                    crate::ui::notice(ui, crate::ui::Status::Warning, e);
                 }
                 Some(Ok((_, comments))) => {
                     if comments.is_empty() {
-                        ui.label(RichText::new(tr("No comments.")).weak());
+                        crate::ui::empty_state(ui, tr("No comments."));
                     }
                     for m in comments {
-                        ui.horizontal(|ui| {
-                            crate::theme::user_link(ui, &server.web, &m.user);
-                            ui.label(crate::theme::hint(m.date.as_str()));
-                        });
-                        ui.label(&m.text);
-                        ui.add_space(crate::theme::space::XS);
+                        crate::ui::comment_row(ui, &server.web, &m.user, m.date.as_str(), &m.text);
                     }
                 }
             }

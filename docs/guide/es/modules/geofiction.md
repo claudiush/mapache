@@ -40,6 +40,8 @@ subidas. Elige de nuevo el servidor de desarrollo u openstreetmap.org en
 **Ajustes → Servicios** (o desactiva el módulo) para volver al modo
 normal con una sesión nueva.
 
+![Modo OpenGeofiction activo: insignia en la barra superior, imágenes de OpenGeofiction Carto y aviso en la ventana de inicio](../images/geofiction.jpg)
+
 ## Imágenes y enlaces de control remoto
 
 - **Mapas de fondo**: OpenGeofiction Carto (por defecto) y

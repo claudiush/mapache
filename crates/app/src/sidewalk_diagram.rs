@@ -39,9 +39,10 @@ pub fn show(ui: &mut egui::Ui, p: &Params, focus: Focus) {
 
     let v = ui.visuals();
     let ground = v.faint_bg_color;
-    let asphalt = Color32::from_gray(if v.dark_mode { 62 } else { 150 });
-    let kerb = Color32::from_gray(if v.dark_mode { 150 } else { 95 });
-    let walk = Color32::from_rgb(0xe8, 0xd9, 0xb8);
+    let asphalt = crate::ui::diagram::asphalt(ui);
+    let kerb = crate::ui::diagram::curb(ui);
+    let walk = crate::ui::diagram::sidewalk_path(ui);
+    let on_asphalt_hot = crate::ui::diagram::focus_on_dark();
     let building = if v.dark_mode { Color32::from_rgb(0x5a, 0x50, 0x48) } else { Color32::from_rgb(0xc9, 0xb8, 0xa6) };
     let weak = v.weak_text_color();
     let hot = v.strong_text_color();
@@ -73,16 +74,16 @@ pub fn show(ui: &mut egui::Ui, p: &Params, focus: Focus) {
         painter.add(egui::Shape::line(line, Stroke::new(1.5, kerb)));
     }
     for pts in [[at(-far - 1.0, 0.0), at(reach + 1.0, 0.0)], [at(0.0, -far - 1.0), at(0.0, reach + 1.0)]] {
-        painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_gray(if v.dark_mode { 110 } else { 200 })), 6.0, 5.0));
+        painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, Color32::from_gray(if v.dark_mode { 110 } else { 170 })), 6.0, 5.0));
     }
-    painter.text(at(reach - 0.5, -hw / 2.0), egui::Align2::RIGHT_CENTER, format!("{:.1} m", p.road), small.clone(), Color32::from_gray(225));
+    painter.text(at(reach - 0.5, -hw / 2.0), egui::Align2::RIGHT_CENTER, format!("{:.1} m", p.road), small.clone(), Color32::from_gray(235));
 
     let b0 = s + p.buildings;
     let b_rect = egui::Rect::from_two_pos(at(b0 + r * 0.3, b0 + r * 0.3), at(reach + 2.0, reach + 2.0));
     painter.rect_filled(b_rect, 0.0, building);
 
     if p.crossings {
-        let stripe = if focus == Focus::Setback || focus == Focus::Crossings { hot } else { Color32::from_gray(230) };
+        let stripe = if focus == Focus::Setback || focus == Focus::Crossings { on_asphalt_hot } else { crate::ui::diagram::marking_white() };
         for (along_x, sign) in [(false, 1.0f32), (false, -1.0), (true, 1.0), (true, -1.0)] {
             let pos = |a: f32, b: f32| if along_x { at(sign * b, a) } else { at(a, sign * b) };
             let mut x = -hw + 0.6;
@@ -154,7 +155,7 @@ pub fn show(ui: &mut egui::Ui, p: &Params, focus: Focus) {
         let on_arc = at(s + r - r * t.sin(), s + r - r * t.cos());
         dim(center, on_arc, String::new(), Focus::Corner, egui::Align2::LEFT_CENTER);
     }
-    let col = if focus == Focus::Corner { hot } else { v.text_color() };
+    let col = if focus == Focus::Corner { on_asphalt_hot } else { crate::ui::diagram::marking_white() };
     let label = if r > 0.05 { format!("r {r:.1} m") } else { "90°".to_string() };
     let t = std::f32::consts::FRAC_PI_4;
     let tip = at(s + r - r * t.sin(), s + r - r * t.cos()) + Vec2::new(-4.0, 4.0);

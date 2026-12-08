@@ -158,7 +158,7 @@ impl ObjectWindow {
                         }
                     } else {
                         let ok = !ids.is_empty() && bad.is_empty() && self.waiting.is_none();
-                        let go = ui.add_enabled(ok, egui::Button::new(icons::with("cloud-download", tr("Download")))).on_hover_text(trf("{keys} in the field", &[("keys", &icons::shortcut("Cmd+Enter"))])).clicked();
+                        let go = crate::ui::primary_button_if(ui, ok, icons::with("cloud-download", tr("Download"))).on_hover_text(trf("{keys} in the field", &[("keys", &icons::shortcut("Cmd+Enter"))])).clicked();
                         let enter = ok && r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.command);
                         if go || enter || (ok && std::mem::take(&mut self.press)) {
                             ask = Some(Ask::Download(Run { ids: ids.clone(), new_layer: self.new_layer, members: self.members, levels: if self.members { self.levels } else { 0 }, referrers: self.referrers }));
@@ -191,7 +191,7 @@ fn outcome_ui(ui: &mut egui::Ui, o: &Outcome, server: &str) -> Option<OsmId> {
                 }
                 ui.label(text);
             };
-            egui::ScrollArea::vertical().max_height(180.0).auto_shrink([false, true]).show(ui, |ui| {
+            crate::ui::Scroll::vertical().max_height(180.0).show(ui, |ui| {
                 if !downloaded.is_empty() {
                     let mut list = downloaded.iter().take(8).map(ToString::to_string).collect::<Vec<_>>().join(", ");
                     if downloaded.len() > 8 {

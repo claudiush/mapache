@@ -4,9 +4,10 @@ This page covers building Mapache from source. If you just want to use
 it, download a prebuilt release instead — see
 [Getting started](guide/getting-started.md).
 
-Mapache is built with Cargo and requires **Rust 1.85 or later** (Rust
-edition 2024). All assets (fonts, icons, presets, styles) are embedded
-into the binary, so the editor is a single executable.
+Mapache is built with Cargo and requires **Rust 1.95 or later** (Rust
+edition 2024; the libraries it uses need 1.95). All assets (fonts,
+icons, presets, styles) are embedded into the binary, so the editor is
+a single executable.
 
 ## Run
 

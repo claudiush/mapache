@@ -529,21 +529,21 @@ fn build_segs(ds: &DataSet, look: &Look, origin: EastNorth, ways: &[u32]) -> Seg
         ordered |= st.order != 0.0;
         line_order[l].resize(per_layer[l].len(), st.order);
         casing_order[l].resize(casings[l].len(), st.order);
-        if way.is_ring() {
-            if let Some(fill) = fill_color {
-                let nodes = way.ring();
-                if nodes.iter().all(|&n| ds.node(n).meta.is_live()) {
-                    ring.clear();
-                    ring.extend(nodes.iter().map(|&n| local(n).map(f64::from)));
-                    let tris = mapache_core::plane::triangulate(&[&ring]);
-                    if !tris.is_empty() {
-                        let (verts, idx) = &mut fills[st.layer as usize];
-                        let base = verts.len() as u32;
-                        for &n in nodes {
-                            verts.push(FillVert { p: local(n), color: fill });
-                        }
-                        idx.extend(tris.iter().map(|&t| base + t));
+        if way.is_ring()
+            && let Some(fill) = fill_color
+        {
+            let nodes = way.ring();
+            if nodes.iter().all(|&n| ds.node(n).meta.is_live()) {
+                ring.clear();
+                ring.extend(nodes.iter().map(|&n| local(n).map(f64::from)));
+                let tris = mapache_core::plane::triangulate(&[&ring]);
+                if !tris.is_empty() {
+                    let (verts, idx) = &mut fills[st.layer as usize];
+                    let base = verts.len() as u32;
+                    for &n in nodes {
+                        verts.push(FillVert { p: local(n), color: fill });
                     }
+                    idx.extend(tris.iter().map(|&t| base + t));
                 }
             }
         }

@@ -3,6 +3,7 @@ name = "mapache-editor"
 description = "Editing session and action registry: the API shared by UI, CLI and scripts"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

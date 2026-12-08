@@ -231,6 +231,200 @@ mod tests {
             crate::pictures::write_png(std::path::Path::new(&path), w, h, &px).unwrap();
         }
     }
+
+    #[test]
+    fn all_referenced_icons_exist_in_font() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+        let mut files = Vec::new();
+        collect_rs(&root.join("crates"), &mut files);
+        files.sort();
+        let mut checked = 0usize;
+        let mut missing = Vec::new();
+        for path in &files {
+            let src = std::fs::read_to_string(path).unwrap();
+            let rel = path.strip_prefix(&root).unwrap().display().to_string();
+            for (line, name) in extract_icon_names(&src) {
+                checked += 1;
+                if !super::table().contains_key(name.as_str()) {
+                    missing.push(format!("{rel}:{line}: unknown icon \"{name}\""));
+                }
+            }
+        }
+        assert!(checked > 100, "expected to validate > 100 icon sites, got {checked}");
+        assert!(missing.is_empty(), "unknown Lucide icons ({}):\n{}", missing.len(), missing.join("\n"));
+    }
+
+    fn collect_rs(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect_rs(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    fn extract_icon_names(src: &str) -> Vec<(usize, String)> {
+        let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+        let bytes = code.as_bytes();
+        let len = bytes.len();
+        let mut out = Vec::new();
+        let mut i = 0;
+        let mut line = 1usize;
+
+        let calls: &[(&str, usize)] = &[
+            ("icons::icon(", 0),
+            ("icons::with(", 0),
+            ("theme::icon_button(", 1),
+            ("theme::icon_button_if(", 2),
+            ("theme::row_icon_button_if(", 2),
+            ("theme::dialog_title(", 1),
+            ("theme::confirm(", 2),
+            ("Row::new(", 0),
+        ];
+
+        while i < len {
+            if bytes[i] == b'/' && i + 1 < len && bytes[i + 1] == b'/' {
+                while i < len && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            if bytes[i] == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+                i += 2;
+                let mut depth = 1usize;
+                while i + 1 < len && depth > 0 {
+                    if bytes[i] == b'\n' {
+                        line += 1;
+                    }
+                    if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                        depth += 1;
+                        i += 2;
+                    } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                        depth -= 1;
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                }
+                continue;
+            }
+            if bytes[i] == b'"' {
+                i = skip_string(bytes, i, &mut line);
+                continue;
+            }
+            if bytes[i] == b'\n' {
+                line += 1;
+                i += 1;
+                continue;
+            }
+            if bytes[i..].starts_with(b"icon:") && (i == 0 || !is_ident(bytes[i - 1])) {
+                let mut j = i + 5;
+                while j < len && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                if j < len && bytes[j] == b'"'
+                    && let Some((name, _)) = read_string(bytes, j)
+                    && !name.is_empty()
+                {
+                    out.push((line, name));
+                }
+                i += 5;
+                continue;
+            }
+            let mut matched = false;
+            for &(pat, arg_idx) in calls {
+                if bytes[i..].starts_with(pat.as_bytes()) && (i == 0 || !is_ident(bytes[i - 1])) {
+                    if let Some(name) = read_arg_string(bytes, i + pat.len(), arg_idx)
+                        && !name.is_empty()
+                    {
+                        out.push((line, name));
+                    }
+                    i += pat.len();
+                    matched = true;
+                    break;
+                }
+            }
+            if !matched {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    fn is_ident(b: u8) -> bool {
+        b.is_ascii_alphanumeric() || b == b'_'
+    }
+
+    fn skip_string(bytes: &[u8], start: usize, line: &mut usize) -> usize {
+        let mut i = start + 1;
+        while i < bytes.len() {
+            if bytes[i] == b'\\' {
+                i += 2;
+                continue;
+            }
+            if bytes[i] == b'\n' {
+                *line += 1;
+            }
+            if bytes[i] == b'"' {
+                return i + 1;
+            }
+            i += 1;
+        }
+        bytes.len()
+    }
+
+    fn read_string(bytes: &[u8], start: usize) -> Option<(String, usize)> {
+        if bytes.get(start) != Some(&b'"') {
+            return None;
+        }
+        let mut s = String::new();
+        let mut i = start + 1;
+        while i < bytes.len() {
+            if bytes[i] == b'\\' {
+                return None;
+            }
+            if bytes[i] == b'"' {
+                return Some((s, i + 1));
+            }
+            s.push(bytes[i] as char);
+            i += 1;
+        }
+        None
+    }
+
+    fn read_arg_string(bytes: &[u8], mut i: usize, arg_idx: usize) -> Option<String> {
+        let mut depth = 0usize;
+        let mut cur = 0usize;
+        while i < bytes.len() {
+            while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if cur == arg_idx && depth == 0 {
+                return read_string(bytes, i).map(|(s, _)| s);
+            }
+            let b = bytes[i];
+            if b == b'"' {
+                let mut dummy = 0;
+                i = skip_string(bytes, i, &mut dummy);
+                continue;
+            }
+            match b {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => {
+                    if depth == 0 {
+                        return None;
+                    }
+                    depth -= 1;
+                }
+                b',' if depth == 0 => cur += 1,
+                _ => {}
+            }
+            i += 1;
+        }
+        None
+    }
 }
 
 #[cfg(test)]

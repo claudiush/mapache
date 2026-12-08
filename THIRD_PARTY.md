@@ -5,7 +5,9 @@ Mapache's own code is under the GNU GPL, version 3 or later (see
 their own licenses.
 
 What is shipped from others is under permissive licenses: copyleft code
-and material whose license limits its use are only fetched on request. Every build handed
+and material whose license limits its use are only fetched on request.
+The exception is rules ported into Mapache's own code from a project
+under the same license as Mapache (below). Every build handed
 out carries `THIRD-PARTY-LICENSES.txt` with the full texts (made by
 `scripts/third-party-licenses.sh` with cargo-about, which also refuses a
 crate under a license `about.toml` doesn't accept), and the app shows it (Help → Third-party
@@ -26,10 +28,17 @@ licenses; on macOS, in the Mapache menu).
 | tag2link (where tags' values are seen on other sites: the link under a value) | `crates/packs/data/tag2link/`, `packs/tag2link/` | ISC — © 2020 Simon Legner (`tag2link/LICENSE`) |
 | Packs of `packs/` (catalog, default packs, examples) | compiled into the app | each one's own (its `catalog.json` entry and README); only licences that allow redistribution |
 | OpenSidewalkMap's pathway ontology (`pathways_oswm.owl`) | `packs/oswm/`, compiled into the app | MIT — © 2023 Kauê de Moraes Vestena (`packs/oswm/LICENSE`) |
+| libphonenumber's metadata (which phone numbers exist in each country, their types and formats) | built into the `phonenumber` crate | Apache-2.0 — © The Libphonenumber Authors (in `THIRD-PARTY-LICENSES.txt` with the crate) |
 | Rust crates (egui, wgpu, resvg, …) | linked into the binaries | their own licenses, all permissive (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode…); each one's text in `THIRD-PARTY-LICENSES.txt` |
 
 The point icon atlas is built by `scripts/make-poi-icons.sh` and lists its
 sources in `crates/app/assets/poi/LICENSES.md`.
+
+## Ported into Mapache's code
+
+| What | Where | License |
+| --- | --- | --- |
+| phone-report's rules for phone numbers (country tables, fixes for common slips, its test cases), rewritten in Rust | `crates/mod-phone/` | GPL-3.0-or-later, as Mapache — © confusedbuffalo and contributors, https://github.com/confusedbuffalo/phone-report |
 
 ## Fetched on request, not shipped
 

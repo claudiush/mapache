@@ -16,10 +16,10 @@ pub fn remove_nodes_from_way(nodes: &[NodeIdx], removed: &dyn Fn(NodeIdx) -> boo
     let mut v: Vec<NodeIdx> = nodes.iter().copied().filter(|&n| !removed(n)).collect();
     v.dedup();
     if closed {
-        if v.first() != v.last() {
-            if let Some(&f) = v.first() {
-                v.push(f);
-            }
+        if v.first() != v.last()
+            && let Some(&f) = v.first()
+        {
+            v.push(f);
         }
         if v.len() < 4 {
             return None;
@@ -310,10 +310,10 @@ impl DataSet {
         for c in changes {
             let (k, val) = c.change();
             v.retain(|(kk, _)| kk != k);
-            if let Some(val) = val {
-                if !k.is_empty() && !val.is_empty() {
-                    v.push((k.to_string(), val.to_string()));
-                }
+            if let Some(val) = val
+                && !k.is_empty() && !val.is_empty()
+            {
+                v.push((k.to_string(), val.to_string()));
             }
         }
         self.make_tags(v.iter())
@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn tags_with_changes() {
         let (mut ds, _, _, w) = sample();
-        let t = ds.tags_with(Prim::Way(w), &[("name", Some("Main Street")), ("highway", None)]);
+        let t = ds.tags_with(Prim::Way(w), [("name", Some("Main Street")), ("highway", None)]);
         ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w), tags: t }]);
         assert_eq!(ds.tag(Prim::Way(w), "name"), Some("Main Street"));
         assert_eq!(ds.tag(Prim::Way(w), "highway"), None);

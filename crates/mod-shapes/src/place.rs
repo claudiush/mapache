@@ -34,8 +34,8 @@ pub fn new_ring(ds: &mut DataSet, cmd: &mut Command, pts: &[[f64; 2]], at: LatLo
         nodes.push(n);
     }
     nodes.push(nodes[0]);
-    let w = cmd.add_way(ds, nodes);
-    w
+
+    cmd.add_way(ds, nodes)
 }
 
 pub fn to_map(at: LatLon, rotation: f64, p: [f64; 2]) -> LatLon {

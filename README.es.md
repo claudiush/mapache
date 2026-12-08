@@ -87,7 +87,7 @@ comunidad.
   seleccionada tiene huecos, qué falla en este cruce o qué tiendas de la
   pantalla no tienen horario, para revisarlas en tu próximo paseo. Si
   edita algo, nunca lo sube. Tú lo revisas todo y decides. [Cómo
-  conectar uno](https://oxcar.github.io/mapache/guide/es/automation#agentes-de-ia-mcp).
+  conectar uno](https://oxcar.github.io/mapache/guide/es/ai-agents).
 
 > [!IMPORTANT]
 > **Con la automatización es fácil hacer cambios grandes, y OpenStreetMap

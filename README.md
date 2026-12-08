@@ -81,7 +81,7 @@ make good data that follows the community's practices.
   with this junction, or which shops on screen have no opening hours, to
   check on your next walk. If it edits, it never uploads. You
   review everything and decide. [How to connect
-  one](https://oxcar.github.io/mapache/guide/automation#ai-agents-mcp).
+  one](https://oxcar.github.io/mapache/guide/ai-agents).
 
 > [!IMPORTANT]
 > **Automation makes big changes easy, and OpenStreetMap has rules for

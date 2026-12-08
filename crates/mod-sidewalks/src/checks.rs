@@ -27,7 +27,7 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
     if let Some(v) = ds.tag(p, "crossing") {
         let node_ok = matches!(p, Prim::Node(_)) && (ds.tag(p, "highway") == Some("crossing") || ds.tag(p, "railway").is_some_and(|r| r.ends_with("crossing")) || ds.tag(p, "highway") == Some("traffic_signals"));
         if !node_ok && !is_crossing_way {
-            out.push(issue(Severity::Warning, "sw_crossing_key", "crossing=* on something that isn't a crossing", "use it alongside highway=crossing or footway=crossing".into(), vec![p], None));
+            out.push(issue(Severity::Warning, "sw_crossing_key", "crossing=* on something that isn't a crossing", "use it alongside highway=crossing or footway=crossing".into(), vec![p], None).on_key("crossing"));
         }
         if v == "zebra" {
             out.push(issue(Severity::Warning, "sw_zebra", "Outdated crossing=zebra", "now crossing=marked (+ crossing:markings=zebra)".into(), vec![p], set_tags(json!({ "crossing": "marked", "crossing:markings": "zebra" }), "Use crossing=marked")));
@@ -39,11 +39,11 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
         out.push(issue(Severity::Warning, "sw_kerb_on_way", "Curb tagged on a way", "curbs are points, barrier=kerb nodes where it meets the curb".into(), vec![p], set_tags(json!({ "kerb": null }), "Remove kerb=*")));
     }
     if pedestrian && ds.tag(p, "surface").is_none() {
-        out.push(issue(Severity::Info, "sw_surface", "Sidewalk or crossing without surface", "surface=* tells how accessible it is".into(), vec![p], None));
+        out.push(issue(Severity::Info, "sw_surface", "Sidewalk or crossing without surface", "surface=* tells how accessible it is".into(), vec![p], None).on_key("surface"));
     }
     if is_crossing_way {
         if mapache_core::highway::crossing_kind(ds, p).is_none() {
-            out.push(issue(Severity::Warning, "sw_crossing_kind", "Crossing of unknown kind", "say whether it is marked, unmarked or has traffic lights".into(), vec![p], None));
+            out.push(issue(Severity::Warning, "sw_crossing_kind", "Crossing of unknown kind", "say whether it is marked, unmarked or has traffic lights".into(), vec![p], None).on_key("crossing"));
         }
         loose_ends(ds, w, out);
         let kerbs = ds.way(w).nodes.iter().filter(|&&n| ds.tag(Prim::Node(n), "barrier") == Some("kerb")).count();

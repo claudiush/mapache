@@ -260,8 +260,8 @@ impl Tool for CreateCircle {
                 Some(n) => n,
                 None => {
                     let a = base + step * k as f64;
-                    let nn = cmd.add_node(ds, l.ll(EastNorth::new(c.x + r * a.cos(), c.y + r * a.sin())));
-                    nn
+
+                    cmd.add_node(ds, l.ll(EastNorth::new(c.x + r * a.cos(), c.y + r * a.sin())))
                 }
             };
             ring.push(n);

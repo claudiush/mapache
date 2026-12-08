@@ -218,7 +218,7 @@ impl Agents {
                 Consent::Allowed(g) => s.queue.pop_front().map(|c| (s, g, c)),
                 _ => None,
             });
-            let Some((s, g, c)) = next else { return None };
+            let (s, g, c) = next?;
             self.ran += 1;
             if c.action == "app.subscribe" {
                 s.subscribed = c.params["on"] != false;

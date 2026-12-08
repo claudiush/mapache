@@ -18,6 +18,7 @@ but are still actively evolving.
 | [Buildings](buildings.md) | 3D building tags, building parts, and side-view elevation preview |
 | [Lanes](lanes.md) | lane counts, turn arrows, parking, and roads drawn lane by lane |
 | [Opening hours](opening-hours.md) | edit `opening_hours` as a visual weekly schedule |
+| [Phone numbers](phone-numbers.md) | check phone, mobile, fax, and WhatsApp numbers for the country they are in |
 | [Precision shapes](precision-shapes.md) | design exact shapes on a meter grid and place them on the map |
 | [Sidewalks](sidewalks.md) | sidewalks, crossings, and curbs, drawn separately or as street tags |
 | [Turn restrictions](turn-restrictions.md) | view and edit allowed, forbidden, and mandatory turns at junctions |

@@ -167,9 +167,30 @@ fn code(src: &str) -> String {
     out
 }
 
+fn collect_rs(dir: &Path, skip_i18n: bool, skip_tests: bool, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            if skip_i18n && path.file_name().is_some_and(|n| n == "i18n") {
+                continue;
+            }
+            collect_rs(&path, skip_i18n, skip_tests, out);
+        } else if path.extension().is_some_and(|x| x == "rs") {
+            if skip_i18n && path.ends_with("i18n.rs") {
+                continue;
+            }
+            if skip_tests && path.ends_with("tests.rs") {
+                continue;
+            }
+            out.push(path);
+        }
+    }
+}
+
 fn app_calls(c: &mut Collector) {
     let dir = root().join("crates/app/src");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "rs") && !p.ends_with("i18n.rs")).collect();
+    let mut files = Vec::new();
+    collect_rs(&dir, true, false, &mut files);
     files.sort();
     for path in files {
         let file = rel(&path);
@@ -371,9 +392,10 @@ fn module_texts(c: &mut Collector) {
     let files = ["lib.rs", "checks.rs", "tools.rs", "panel.rs", "edit.rs", "routing.rs", "others.rs", "master.rs"].map(|f| ("mod-transit", f)).into_iter().chain(["lib.rs", "checks.rs", "tools.rs", "junction.rs"].map(|f| ("mod-turns", f))).chain(["lib.rs", "tools.rs", "tags.rs", "crossings.rs", "draw.rs", "generate.rs", "checks.rs", "shift.rs", "facades.rs"].map(|f| ("mod-sidewalks", f)))
         .chain(["lib.rs", "tools.rs", "checks.rs", "draw.rs", "parts.rs"].map(|f| ("mod-buildings", f)))
         .chain(["lib.rs", "tools.rs", "checks.rs", "connectivity.rs"].map(|f| ("mod-lanes", f)))
-        .chain(["lib.rs", "tools.rs"].map(|f| ("mod-hours", f)))
+        .chain(["lib.rs", "tools.rs", "checks.rs"].map(|f| ("mod-hours", f)))
         .chain(["lib.rs", "tools.rs", "checks.rs"].map(|f| ("mod-brands", f)))
         .chain(["lib.rs", "checks.rs"].map(|f| ("mod-ontology", f)))
+        .chain(["lib.rs", "checks.rs"].map(|f| ("mod-phone", f)))
         .chain(["checks.rs"].map(|f| ("packs", f)))
         .chain(["lib.rs"].map(|f| ("mod-analysis", f)))
         .chain(["lib.rs"].map(|f| ("mod-view3d", f)))
@@ -449,7 +471,8 @@ impl LiteralIndex {
         let mut dirs: Vec<PathBuf> = std::fs::read_dir(&crates).unwrap().map(|e| e.unwrap().path().join("src")).filter(|p| p.is_dir()).collect();
         dirs.sort();
         for dir in dirs {
-            let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "rs") && !p.ends_with("tests.rs")).collect();
+            let mut files = Vec::new();
+            collect_rs(&dir, false, true, &mut files);
             files.sort();
             for path in files {
                 let src = read_src(&path);

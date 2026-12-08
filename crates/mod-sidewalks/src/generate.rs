@@ -233,10 +233,10 @@ pub(crate) fn join_pedestrian(ds: &mut DataSet, all: &mut Command, steps: &mut V
             .map(Prim::Way),
     );
     let Some(join) = mapache_tools::builtin().into_iter().find(|t| t.info().id == "join_crossings") else { return };
-    if pedestrian.len() > 1 {
-        if let Ok(out) = join.run(ds, &pedestrian, &Value::Null) {
-            apply(ds, all, steps, out.command);
-        }
+    if pedestrian.len() > 1
+        && let Ok(out) = join.run(ds, &pedestrian, &Value::Null)
+    {
+        apply(ds, all, steps, out.command);
     }
     let past: Vec<WayIdx> = ds
         .ways_in(&b)
@@ -255,10 +255,10 @@ pub(crate) fn join_pedestrian(ds: &mut DataSet, all: &mut Command, steps: &mut V
     for &m in made {
         let Some(mb) = ds.way_bbox(m).filter(|_| ds.is_live(Prim::Way(m))) else { continue };
         for &o in &past {
-            if ds.way_bbox(o).is_some_and(|ob| ob.intersects(&mb)) {
-                if let Ok(out) = join.run(ds, &[Prim::Way(m), Prim::Way(o)], &Value::Null) {
-                    apply(ds, all, steps, out.command);
-                }
+            if ds.way_bbox(o).is_some_and(|ob| ob.intersects(&mb))
+                && let Ok(out) = join.run(ds, &[Prim::Way(m), Prim::Way(o)], &Value::Null)
+            {
+                apply(ds, all, steps, out.command);
             }
         }
     }
@@ -372,7 +372,7 @@ pub(crate) fn join_corners(ds: &mut DataSet, cmd: &mut Command, j: NodeIdx, shap
         nodes.push(b.1);
         let w = cmd.add_way(ds, nodes);
         let surface = ds.tag(Prim::Way(a.2), "surface").filter(|s| ds.tag(Prim::Way(b.2), "surface") == Some(*s)).map(str::to_string);
-        let t = ds.tags_with(Prim::Way(w), &[("highway", Some("footway")), ("footway", Some("sidewalk")), ("surface", surface.as_deref())]);
+        let t = ds.tags_with(Prim::Way(w), [("highway", Some("footway")), ("footway", Some("sidewalk")), ("surface", surface.as_deref())]);
         cmd.push(Edit::Tags { prim: Prim::Way(w), tags: t });
         made.push(w);
     }

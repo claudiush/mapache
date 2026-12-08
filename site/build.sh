@@ -28,12 +28,16 @@ people=$(jq -r '.contributors[] | (.avatar_url + (if (.avatar_url | contains("?"
 # How much of the interface each translation has, as the app counts it
 # (i18n.rs): a text is translated when not fuzzy and every form has its
 # translation; the percent rounded down. Named as the app names them
-# (NAMES in i18n.rs); the most complete first, then by name.
+# (NAMES in i18n.rs); English first (the texts' own), then the most
+# complete first, then by name.
 names=$(sed -nE 's/^[[:space:]]*\("([A-Za-z-]+)", "([^"]+)"\),.*/\1\t\2/p' crates/app/src/i18n.rs)
-langs=$(for po in crates/app/locales/*.po; do
+langs=$({ printf '%s\t%s\n' 100 "$(printf '%s\n' "$names" | awk -F '\t' '$1 == "en" { print $2 }')"
+for po in crates/app/locales/*.po; do
     code=$(basename "$po" .po)
+    # English is the texts' own, listed above.
+    [ "$code" = en ] && continue
     name=$(printf '%s\n' "$names" | awk -F '\t' -v c="$code" '$1 == c { print $2 }')
-    awk '
+    NAME=${name:-$code} awk '
         function unq(l) { sub(/^[^"]*"/, "", l); sub(/"[[:space:]]*$/, "", l); return l }
         function flush(   k, ok) {
             if (seen && id != "") {
@@ -54,9 +58,9 @@ langs=$(for po in crates/app/locales/*.po; do
         /^msgid / { seen = 1; cur = "id"; id = unq($0); next }
         /^msgstr/ { cur = "str"; k = n++; len[k] = length(unq($0)); next }
         /^"/ { s = unq($0); if (cur == "id") id = id s; else if (cur == "str") len[k] += length(s) }
-        END { flush(); printf "%d\t%s\n", total ? int(done * 100 / total) : 0, "'"${name:-$code}"'" }
+        END { flush(); printf "%d\t%s\n", total ? int(done * 100 / total) : 0, ENVIRON["NAME"] }
     ' "$po"
-done | sort -t "$(printf '\t')" -k1,1nr -k2,2f | awk -F '\t' '{
+done | sort -t "$(printf '\t')" -k1,1nr -k2,2f; } | awk -F '\t' '{
     gsub(/&/, "\\&amp;", $2); gsub(/</, "\\&lt;", $2)
     printf "<li><span>%s</span><span class=\"bar\"><i style=\"width: %d%%\"></i></span><span>%d%%</span></li>\n", $2, $1, $1
 }')

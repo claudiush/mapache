@@ -61,12 +61,11 @@ impl TracesWindow {
         let mut open = self.open;
         crate::theme::window(ctx, tr("Your GPS traces"), egui::Id::unique("traces_window")).open(&mut open).default_width(520.0).default_height(460.0).show(ctx, |ui| {
             let Some(a) = account else {
-                ui.label(crate::theme::hint(tr("Sign in (Settings → Services) to see your GPS traces.")));
+                crate::ui::empty_state(ui, tr("Sign in (Settings → Services) to see your GPS traces."));
                 return;
             };
             if !a.can("allow_read_gpx") {
-                ui.label(crate::theme::hint(tr("Mapache isn't allowed to read your GPS traces yet. Signing in again asks the server for it, keeping what you already allowed.")));
-                if ui.button(icons::with("log-in", tr("Sign in to read your traces…"))).clicked() {
+                if crate::ui::sign_in_prompt(ui, tr("Mapache isn't allowed to read your GPS traces yet. Signing in again asks the server for it, keeping what you already allowed."), tr("Sign in to read your traces…")) {
                     out.push(Out::SignIn);
                 }
                 return;
@@ -79,31 +78,28 @@ impl TracesWindow {
                 }));
             }
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tr("Filter by name, description or tag")).desired_width(ui.available_width() - 40.0));
+                crate::ui::search_field(ui, &mut self.filter, tr("Filter by name, description or tag"), ui.available_width() - 40.0);
                 if ui.add_enabled(self.list_rx.is_none(), egui::Button::new(icons::icon("refresh-cw"))).on_hover_text(tr("Load the list again")).clicked() {
                     self.list = None;
                 }
             });
             ui.add_space(crate::theme::space::S);
             if self.list_rx.is_some() {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(tr("Loading your traces…"));
-                });
+                crate::ui::loading_row(ui, tr("Loading your traces…"));
                 return;
             }
             match self.list.as_ref().map(|l| &l.1) {
                 Some(Err(e)) => {
-                    crate::theme::problem(ui, &crate::i18n::tr_msg(e));
+                    crate::ui::notice(ui, crate::ui::Status::Warning, e);
                 }
                 Some(Ok(rows)) if rows.is_empty() => {
-                    ui.label(crate::theme::hint(tr("You have no GPS traces on this server.")));
+                    crate::ui::empty_state(ui, tr("You have no GPS traces on this server."));
                 }
                 Some(Ok(rows)) => {
                     let f = crate::i18n::Search::new(&self.filter);
                     let shown: Vec<&Row> = rows.iter().filter(|r| f.is_empty() || f.finds(&r.name) || f.finds(&r.description) || f.finds(&r.tags)).collect();
                     ui.label(crate::theme::hint(trf("{n} of {total}", &[("n", &shown.len()), ("total", &rows.len())])));
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         for r in shown {
                             ui.horizontal(|ui| {
                                 ui.vertical(|ui| {

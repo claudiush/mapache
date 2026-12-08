@@ -10,6 +10,19 @@ from Monday to Sunday plus public holidays (`PH`) appears as a 24-hour
 bar, and additional `opening_hours:*` keys (`kitchen`, `drive_through`,
 etc.) get their own tabs.
 
+The clock button beside the **Hours** field (or another hours field) in
+**Fields** unfolds the editor and scrolls to it.
+
+The module also checks the hours: a value the OSM wiki's syntax can't
+read (`asdad`, `Mo-Fr 9-17`) is an **Invalid opening hours** warning in
+the **Issues** tab, and its field is outlined with the warning under it.
+The detail says where the reading stops. `collection_times` and
+`service_times`, written in the same syntax, are checked the same way
+(times on their own, as in `Mo-Fr 09:00,17:00`, are valid there); the
+editor is for opening hours only. Values richer than a week
+(school holidays, sunrise, comments) are valid: the editor shows them as
+text, and the check accepts them.
+
 ## Editing a week
 
 - **Select days**: click a day to select it (`⇧` for a range, `Ctrl` /

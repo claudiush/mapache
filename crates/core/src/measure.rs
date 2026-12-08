@@ -135,10 +135,10 @@ pub fn measure(ds: &DataSet, prims: &[Prim]) -> Measure {
             }
             Prim::Relation(r) => {
                 for mm in &ds.relation(r).members {
-                    if let Prim::Way(w) = mm.prim {
-                        if ds.is_live(mm.prim) {
-                            m.length += path_length(ds, &ds.way(w).nodes);
-                        }
+                    if let Prim::Way(w) = mm.prim
+                        && ds.is_live(mm.prim)
+                    {
+                        m.length += path_length(ds, &ds.way(w).nodes);
                     }
                 }
             }

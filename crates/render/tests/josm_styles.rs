@@ -23,7 +23,7 @@ fn josm_styles_load() {
                                 None => why.push((1, w)),
                             }
                         }
-                        why.sort_by(|a, b| b.0.cmp(&a.0));
+                        why.sort_by_key(|a| std::cmp::Reverse(a.0));
                         for (n, w) in why.iter().take(8) {
                             eprintln!("    {n:4} × {w}");
                         }

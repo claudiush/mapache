@@ -80,10 +80,10 @@ fn first_hit(ds: &DataSet, from: EastNorth, to: EastNorth, skip: WayIdx, end: No
             if s[0] == end || s[1] == end {
                 continue;
             }
-            if let Some((t, _, p)) = seg_intersection(from, to, en(ds, s[0]), en(ds, s[1])) {
-                if t > 1e-9 && t <= 1.0 && best.is_none_or(|b| t < b.3) {
-                    best = Some((o, s[0], s[1], t, p));
-                }
+            if let Some((t, _, p)) = seg_intersection(from, to, en(ds, s[0]), en(ds, s[1]))
+                && t > 1e-9 && t <= 1.0 && best.is_none_or(|b| t < b.3)
+            {
+                best = Some((o, s[0], s[1], t, p));
             }
         }
     }
@@ -139,10 +139,10 @@ impl Tool for JoinCrossings {
                     if s.iter().any(|n| q.contains(n)) {
                         continue;
                     }
-                    if let Some((t, u, p)) = seg_intersection(en(ds, s[0]), en(ds, s[1]), en(ds, q[0]), en(ds, q[1])) {
-                        if (0.0..=1.0).contains(&t) {
-                            crosses.push(Cross { p, on: [(w, i, t), (o, j, u)] });
-                        }
+                    if let Some((t, u, p)) = seg_intersection(en(ds, s[0]), en(ds, s[1]), en(ds, q[0]), en(ds, q[1]))
+                        && (0.0..=1.0).contains(&t)
+                    {
+                        crosses.push(Cross { p, on: [(w, i, t), (o, j, u)] });
                     }
                 }
             }
@@ -161,8 +161,7 @@ impl Tool for JoinCrossings {
             let node = match existing {
                 Some(v) => v,
                 None => {
-                    let n = cmd.add_node(ds, to_ll(c.p));
-                    n
+                    cmd.add_node(ds, to_ll(c.p))
                 }
             };
             joined.push(Prim::Node(node));
@@ -180,7 +179,7 @@ impl Tool for JoinCrossings {
         let mut changed: Vec<_> = by_way.into_iter().collect();
         changed.sort_unstable_by_key(|(w, _)| *w);
         for (w, mut segs) in changed {
-            segs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+            segs.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
             let mut list = ds.way(w).nodes.clone();
             for (i, mut v) in segs {
                 v.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -315,11 +314,11 @@ impl Tool for Trim {
             let k_end = list.len() - 1;
             for k in (1..=k_end).rev() {
                 let (p, q) = (en(ds, list[k]), en(ds, list[k - 1]));
-                if let Some((o, a, b, t, at)) = first_hit(ds, p, q, w, list[k]) {
-                    if walked + t * dist(p, q) <= reach && !(list[k - 1] == a || list[k - 1] == b) {
-                        cut = Some((k, o, a, b, at));
-                        break;
-                    }
+                if let Some((o, a, b, t, at)) = first_hit(ds, p, q, w, list[k])
+                    && walked + t * dist(p, q) <= reach && !(list[k - 1] == a || list[k - 1] == b)
+                {
+                    cut = Some((k, o, a, b, at));
+                    break;
                 }
                 walked += dist(p, q);
                 if walked > reach {

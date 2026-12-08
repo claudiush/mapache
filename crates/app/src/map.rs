@@ -500,12 +500,12 @@ impl MapView {
             self.placing_note = false;
             return true;
         }
-        if response.clicked() {
-            if let Some(p) = response.interact_pointer_pos() {
-                self.note_placed = Some(LatLon::from_en(self.to_world(p)));
-                self.placing_note = false;
-                return true;
-            }
+        if response.clicked()
+            && let Some(p) = response.interact_pointer_pos()
+        {
+            self.note_placed = Some(LatLon::from_en(self.to_world(p)));
+            self.placing_note = false;
+            return true;
         }
         false
     }
@@ -521,12 +521,12 @@ impl MapView {
             self.placing_shape = false;
             return true;
         }
-        if response.clicked() {
-            if let Some(p) = response.interact_pointer_pos() {
-                self.shape_placed = Some(LatLon::from_en(self.to_world(p)));
-                self.placing_shape = false;
-                return true;
-            }
+        if response.clicked()
+            && let Some(p) = response.interact_pointer_pos()
+        {
+            self.shape_placed = Some(LatLon::from_en(self.to_world(p)));
+            self.placing_shape = false;
+            return true;
         }
         false
     }
@@ -779,10 +779,10 @@ impl MapView {
         let (response, painter) = ui.allocate_painter(ui.available_size(), Sense::click_and_drag());
         let first_frame = self.rect == Rect::NOTHING;
         self.rect = response.rect;
-        if first_frame {
-            if let Some(l) = editor.layer() {
-                self.zoom_to(l.ds.focus_bbox());
-            }
+        if first_frame
+            && let Some(l) = editor.layer()
+        {
+            self.zoom_to(l.ds.focus_bbox());
         }
         painter.rect_filled(self.rect, 0.0, c32(self.look.style.palette.background));
         let ppp = ui.ctx().pixels_per_point();
@@ -825,10 +825,10 @@ impl MapView {
         }
 
         if let Some(l) = editor.layer().filter(|l| l.visible) {
-            if self.lanes_drawn(editor) {
-                if let Some(format) = format {
-                    self.draw_lanes_gpu(&painter, l.uid, &l.ds, &l.selection, format);
-                }
+            if self.lanes_drawn(editor)
+                && let Some(format) = format
+            {
+                self.draw_lanes_gpu(&painter, l.uid, &l.ds, &l.selection, format);
             }
             if editor.modules().any(|(m, on)| on && m.id == "sidewalks") {
                 self.draw_sidewalk_tags(&painter, &l.ds);
@@ -919,10 +919,10 @@ impl MapView {
         }
         self.draw_markers(&painter);
         self.draw_mode_help(&painter, scale_rect);
-        if self.placing_note {
-            if let Some(p) = response.hover_pos() {
-                self.draw_note_cursor(&painter, p);
-            }
+        if self.placing_note
+            && let Some(p) = response.hover_pos()
+        {
+            self.draw_note_cursor(&painter, p);
         }
         let mut lit = false;
         if let Some((r, _)) = &corner.info {
@@ -973,13 +973,13 @@ impl MapView {
                 ui.ctx().set_cursor_icon(CursorIcon::ZoomIn);
             }
             if response.drag_started_by(egui::PointerButton::Primary) {
-                self.gesture = Gesture::Box(press_pos(ui, &response).unwrap_or_default());
+                self.gesture = Gesture::Box(press_pos(ui, response).unwrap_or_default());
             }
             if response.drag_stopped() {
-                if let (Gesture::Box(start), Some(end)) = (std::mem::replace(&mut self.gesture, Gesture::Idle), response.interact_pointer_pos()) {
-                    if start.distance(end) > 4.0 {
-                        self.zoom_to(self.screen_bbox(start, end));
-                    }
+                if let (Gesture::Box(start), Some(end)) = (std::mem::replace(&mut self.gesture, Gesture::Idle), response.interact_pointer_pos())
+                    && start.distance(end) > 4.0
+                {
+                    self.zoom_to(self.screen_bbox(start, end));
                 }
                 self.zooming_area = false;
             }
@@ -990,7 +990,7 @@ impl MapView {
                 ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
             }
             if response.drag_started_by(egui::PointerButton::Primary) {
-                self.gesture = Gesture::Box(press_pos(ui, &response).unwrap_or_default());
+                self.gesture = Gesture::Box(press_pos(ui, response).unwrap_or_default());
             }
             if response.drag_stopped() {
                 if let (Gesture::Box(start), Some(end)) = (std::mem::replace(&mut self.gesture, Gesture::Idle), response.interact_pointer_pos()) {
@@ -1004,12 +1004,11 @@ impl MapView {
             return;
         }
         if self.pending_area.is_some() {
-            if response.drag_started_by(egui::PointerButton::Primary) {
-                if let Some(press) = press_pos(ui, &response) {
-                    if let (Some(h), Some(orig)) = (self.area_handle(press), self.pending_area) {
-                        self.gesture = Gesture::AreaEdit { handle: h, orig, from: self.to_world(press) };
-                    }
-                }
+            if response.drag_started_by(egui::PointerButton::Primary)
+                && let Some(press) = press_pos(ui, response)
+                && let (Some(h), Some(orig)) = (self.area_handle(press), self.pending_area)
+            {
+                self.gesture = Gesture::AreaEdit { handle: h, orig, from: self.to_world(press) };
             }
             if let Gesture::AreaEdit { handle, orig, from } = self.gesture {
                 ui.ctx().set_cursor_icon(handle.cursor());
@@ -1036,10 +1035,10 @@ impl MapView {
             if response.drag_started_by(egui::PointerButton::Primary) {
                 self.start_pan(ui, response);
             }
-            if let (true, Some(p)) = (response.clicked(), response.interact_pointer_pos()) {
-                if !self.marker_click(p) {
-                    out.push(self.reference_click(editor, p));
-                }
+            if let (true, Some(p)) = (response.clicked(), response.interact_pointer_pos())
+                && !self.marker_click(p)
+            {
+                out.push(self.reference_click(editor, p));
             }
             self.hover_ll = response.hover_pos().map(|p| LatLon::from_en(self.to_world(p)));
             return;
@@ -1111,20 +1110,19 @@ impl MapView {
                 }
             } else if enter {
                 self.finish_drawing(ds, out);
-            } else if back {
-                if let Some(d) = &mut self.drawing {
-                    if d.length.pop().is_none() {
-                        d.nodes.pop();
-                    }
-                }
+            } else if back
+                && let Some(d) = &mut self.drawing
+                && d.length.pop().is_none()
+            {
+                d.nodes.pop();
             }
         }
 
         if response.secondary_clicked() {
-            if let Some(h) = self.hover {
-                if !l.selection.contains(&h.prim()) {
-                    out.push(select(ds, &[h.prim()]));
-                }
+            if let Some(h) = self.hover
+                && !l.selection.contains(&h.prim())
+            {
+                out.push(select(ds, &[h.prim()]));
             }
             self.radial_at = pointer.or(response.interact_pointer_pos());
         }
@@ -1134,7 +1132,7 @@ impl MapView {
             return;
         }
         if response.drag_started_by(egui::PointerButton::Primary) && self.drawing.is_none() {
-            let press = press_pos(ui, &response).unwrap_or_default();
+            let press = press_pos(ui, response).unwrap_or_default();
             let hit = self.pick_data(ds, press, &FxHashSet::default());
             let alt = ui.input(|i| i.modifiers.alt);
             if self.grid_cell_at(press).is_some() {
@@ -1174,10 +1172,10 @@ impl MapView {
                     }
                 }
                 Gesture::Lasso(pts) => {
-                    if let Some(p) = response.interact_pointer_pos() {
-                        if pts.last().is_none_or(|q| q.distance(p) > 3.0) {
-                            pts.push(p);
-                        }
+                    if let Some(p) = response.interact_pointer_pos()
+                        && pts.last().is_none_or(|q| q.distance(p) > 3.0)
+                    {
+                        pts.push(p);
                     }
                 }
                 Gesture::Move { nodes, moving, from, delta, snap, slide, partners } => {
@@ -1352,47 +1350,47 @@ impl MapView {
                     self.rect_nodes.clear();
                 }
             }
-        } else if response.clicked() {
-            if let Some(p) = click_pos {
-                if self.drawing.is_some() {
-                    let forced = self.draw_target(ds, p, shift).filter(|(_, h)| h.is_none() && (shift || self.drawing.as_ref().is_some_and(|d| !d.length.is_empty()))).map(|(q, _)| q);
-                    self.on_draw_click_at(ds, p, forced, out);
-                } else {
-                    if !shift && self.marker_click(p) {
-                        return;
-                    }
-                    if let Some(q) = &self.quick {
-                        match q {
-                            QuickEdit::Remove { way, node, result: Ok(_) } => {
-                                let (wid, nid) = (ds.osm_id(Prim::Way(*way)).to_string(), ds.osm_id(Prim::Node(*node)).to_string());
-                                out.push(ActionCall::new("edit.remove_node", json!({ "way": wid, "node": nid })));
-                            }
-                            QuickEdit::Remove { .. } => {}
-                            QuickEdit::Add { way, index, at } => {
-                                let (wid, ll) = (ds.osm_id(Prim::Way(*way)).to_string(), LatLon::from_en(*at));
-                                out.push(ActionCall::new("edit.insert_node", json!({ "way": wid, "index": index, "lat": ll.lat(), "lon": ll.lon() })));
-                                out.push(ActionCall::new("selection.set", json!({ "ids": [wid] })));
-                            }
+        } else if response.clicked()
+            && let Some(p) = click_pos
+        {
+            if self.drawing.is_some() {
+                let forced = self.draw_target(ds, p, shift).filter(|(_, h)| h.is_none() && (shift || self.drawing.as_ref().is_some_and(|d| !d.length.is_empty()))).map(|(q, _)| q);
+                self.on_draw_click_at(ds, p, forced, out);
+            } else {
+                if !shift && self.marker_click(p) {
+                    return;
+                }
+                if let Some(q) = &self.quick {
+                    match q {
+                        QuickEdit::Remove { way, node, result: Ok(_) } => {
+                            let (wid, nid) = (ds.osm_id(Prim::Way(*way)).to_string(), ds.osm_id(Prim::Node(*node)).to_string());
+                            out.push(ActionCall::new("edit.remove_node", json!({ "way": wid, "node": nid })));
                         }
-                        return;
-                    }
-                    if let Some(c) = self.grid_cell_at(p) {
-                        let mut all = if shift { l.selection.clone() } else { Vec::new() };
-                        all.extend(c.behind.iter().filter(|p| !all.contains(p)).copied().collect::<Vec<_>>());
-                        out.push(if all.is_empty() { ActionCall::new("selection.clear", Value::Null) } else { select(ds, &all) });
-                        return;
-                    }
-                    let data_hit = self.pick(ds, p, &FxHashSet::default());
-                    match data_hit {
-                        Some(h) if shift => out.push(ActionCall::new("selection.toggle", json!({ "ids": [ds.osm_id(h.prim()).to_string()] }))),
-                        Some(h) => out.push(select(ds, &[h.prim()])),
-                        None if shift => {}
-                        None => {
-                            if !l.selection.is_empty() {
-                                out.push(ActionCall::new("selection.clear", Value::Null));
-                            }
-                            out.push(self.reference_click(editor, p));
+                        QuickEdit::Remove { .. } => {}
+                        QuickEdit::Add { way, index, at } => {
+                            let (wid, ll) = (ds.osm_id(Prim::Way(*way)).to_string(), LatLon::from_en(*at));
+                            out.push(ActionCall::new("edit.insert_node", json!({ "way": wid, "index": index, "lat": ll.lat(), "lon": ll.lon() })));
+                            out.push(ActionCall::new("selection.set", json!({ "ids": [wid] })));
                         }
+                    }
+                    return;
+                }
+                if let Some(c) = self.grid_cell_at(p) {
+                    let mut all = if shift { l.selection.clone() } else { Vec::new() };
+                    all.extend(c.behind.iter().filter(|p| !all.contains(p)).copied().collect::<Vec<_>>());
+                    out.push(if all.is_empty() { ActionCall::new("selection.clear", Value::Null) } else { select(ds, &all) });
+                    return;
+                }
+                let data_hit = self.pick(ds, p, &FxHashSet::default());
+                match data_hit {
+                    Some(h) if shift => out.push(ActionCall::new("selection.toggle", json!({ "ids": [ds.osm_id(h.prim()).to_string()] }))),
+                    Some(h) => out.push(select(ds, &[h.prim()])),
+                    None if shift => {}
+                    None => {
+                        if !l.selection.is_empty() {
+                            out.push(ActionCall::new("selection.clear", Value::Null));
+                        }
+                        out.push(self.reference_click(editor, p));
                     }
                 }
             }
@@ -1594,10 +1592,10 @@ impl MapView {
                         Geometry::Point(q) => shapes.push(Shape::circle_stroke(self.to_screen(q.project()), 5.0, stroke)),
                         Geometry::Line(l) => shapes.push(Shape::line(self.decimated(l), stroke)),
                         Geometry::Polygon(rings) => {
-                            if selected {
-                                if let Some(mesh) = self.fill_mesh(rings, Color32::from_rgba_unmultiplied(232, 96, 232, 40)) {
-                                    shapes.push(Shape::mesh(mesh));
-                                }
+                            if selected
+                                && let Some(mesh) = self.fill_mesh(rings, Color32::from_rgba_unmultiplied(232, 96, 232, 40))
+                            {
+                                shapes.push(Shape::mesh(mesh));
                             }
                             for r in rings {
                                 shapes.push(Shape::closed_line(self.decimated(r), stroke));
@@ -1890,16 +1888,16 @@ impl MapView {
     fn draw_target(&self, ds: &DataSet, cursor: Pos2, shift: bool) -> Option<(EastNorth, Option<Hit>)> {
         let d = self.drawing.as_ref()?;
         let length: Option<f64> = d.length.parse().ok().filter(|m: &f64| *m > 0.0);
-        if !shift && length.is_none() {
-            if let Some(h) = self.hover {
-                return Some((
-                    match h {
-                        Hit::Node(n) => ds.coord(n).project(),
-                        Hit::Way(_, _, q) => q,
-                    },
-                    Some(h),
-                ));
-            }
+        if !shift && length.is_none()
+            && let Some(h) = self.hover
+        {
+            return Some((
+                match h {
+                    Hit::Node(n) => ds.coord(n).project(),
+                    Hit::Way(_, _, q) => q,
+                },
+                Some(h),
+            ));
         }
         let p = self.to_world(cursor);
         let pts = self.drawn_points(ds);
@@ -2149,7 +2147,7 @@ impl MapView {
         }
         let want = ground * 100.0;
         let exp = 10f64.powf(want.log10().floor());
-        let nice = [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * exp).filter(|&m| m <= want * 1.4).last().unwrap_or(exp);
+        let nice = [1.0, 2.0, 5.0, 10.0].into_iter().map(|m| m * exp).rfind(|&m| m <= want * 1.4).unwrap_or(exp);
         let text = if nice >= 1000.0 {
             format!("{} km", nice / 1000.0)
         } else if nice >= 1.0 {
@@ -2733,10 +2731,7 @@ impl MapView {
         let key = path.trim_start_matches("./");
         let bytes = match self.look.style.images.get(key) {
             Some(b) => b.clone(),
-            None if key.starts_with("http://") || key.starts_with("https://") => match self.remote_image(ctx, key) {
-                Some(b) => b,
-                None => return None,
-            },
+            None if key.starts_with("http://") || key.starts_with("https://") => self.remote_image(ctx, key)?,
             None => Vec::new(),
         };
         let image = if key.to_ascii_lowercase().ends_with(".svg") { render_svg(&bytes, 36) } else { crate::pictures::texture_image(&bytes, crate::pictures::max_side(ctx)).ok() };
@@ -3392,10 +3387,10 @@ impl MapView {
                 }
             }
         }
-        if let Some(h) = self.hover {
-            if !selection.contains(&h.prim()) && matches!(self.gesture, Gesture::Idle) {
-                self.outline(&mut shapes, ds, h.prim(), c32(self.look.style.palette.hover), 2.0);
-            }
+        if let Some(h) = self.hover
+            && !selection.contains(&h.prim()) && matches!(self.gesture, Gesture::Idle)
+        {
+            self.outline(&mut shapes, ds, h.prim(), c32(self.look.style.palette.hover), 2.0);
         }
         if let Some(q) = &self.quick {
             self.draw_quick(&mut shapes, painter, ds, q);
@@ -3411,11 +3406,11 @@ impl MapView {
                 .collect();
             self.ghost(&mut shapes, ds, &moved, &FxHashMap::default(), Color32::from_rgb(90, 220, 255));
         }
-        if let Gesture::Move { slide: Some((a, b)), .. } = &self.gesture {
-            if painter.ctx().input(|i| i.modifiers.shift) {
-                let (pa, pb) = (self.to_screen(*a), self.to_screen(*b));
-                shapes.extend(Shape::dashed_line(&[pa, pb], Stroke::new(1.5, Color32::from_rgb(90, 220, 255)), 6.0, 4.0));
-            }
+        if let Gesture::Move { slide: Some((a, b)), .. } = &self.gesture
+            && painter.ctx().input(|i| i.modifiers.shift)
+        {
+            let (pa, pb) = (self.to_screen(*a), self.to_screen(*b));
+            shapes.extend(Shape::dashed_line(&[pa, pb], Stroke::new(1.5, Color32::from_rgb(90, 220, 255)), 6.0, 4.0));
         }
         if let Gesture::Move { snap: Some(h), .. } = &self.gesture {
             let green = Color32::from_rgb(120, 230, 140);
@@ -3440,12 +3435,12 @@ impl MapView {
             shapes.push(Shape::rect_filled(r, 0.0, Color32::from_rgba_unmultiplied(120, 170, 255, 30)));
             shapes.push(Shape::rect_stroke(r, 0.0, Stroke::new(1.0, Color32::from_rgb(120, 170, 255)), egui::StrokeKind::Inside));
         }
-        if let Gesture::Lasso(pts) = &self.gesture {
-            if pts.len() >= 2 {
-                let mut ring = pts.clone();
-                ring.push(pts[0]);
-                shapes.push(Shape::line(ring, Stroke::new(1.5, Color32::from_rgb(120, 170, 255))));
-            }
+        if let Gesture::Lasso(pts) = &self.gesture
+            && pts.len() >= 2
+        {
+            let mut ring = pts.clone();
+            ring.push(pts[0]);
+            shapes.push(Shape::line(ring, Stroke::new(1.5, Color32::from_rgb(120, 170, 255))));
         }
         if let (Some((action, ..)), Some(cur)) = (&self.click_action, painter.ctx().pointer_latest_pos().filter(|p| self.rect.contains(*p)))
             && action == "tool.aim_direction"
@@ -3657,10 +3652,10 @@ fn slide_line(ds: &DataSet, n: NodeIdx, toward: EastNorth) -> Option<(EastNorth,
             let prev = if i > 0 { Some(ns[i - 1]) } else if closed { Some(ns[len - 1]) } else { None };
             let next = if i + 1 < len { Some(ns[i + 1]) } else if closed { Some(ns[0]) } else { None };
             neighbors.extend(prev.into_iter().chain(next).filter(|&m| m != n));
-            if let (Some(p), Some(q)) = (prev, next) {
-                if p != q {
-                    chords.push((p, q));
-                }
+            if let (Some(p), Some(q)) = (prev, next)
+                && p != q
+            {
+                chords.push((p, q));
             }
         }
     }
@@ -4057,8 +4052,7 @@ mod slide_tests {
     fn drawing_stops_when_the_extended_way_is_undone() {
         let (mut ds, [_, n, _, _]) = data();
         let w = ds.find_way(11).unwrap();
-        let mut m = MapView::default();
-        m.drawing = Some(Drawing { extend: Some((w, false)), nodes: vec![DrawNode::New(EastNorth::new(0.0, 0.0))], length: String::new() });
+        let mut m = MapView { drawing: Some(Drawing { extend: Some((w, false)), nodes: vec![DrawNode::New(EastNorth::new(0.0, 0.0))], length: String::new() }), ..Default::default() };
         m.drop_stale_drawing(&ds);
         assert!(m.drawing.is_some());
         ds.apply_all(vec![Edit::WayNodes { way: w, nodes: vec![] }]);

@@ -1193,7 +1193,7 @@ impl DataSet {
             ("spatial index", self.index.heap_bytes()),
             ("id index (out of order)", (self.node_ids.extra.capacity() + self.way_ids.extra.capacity() + self.rel_ids.extra.capacity()) * 13),
         ];
-        v.sort_by(|a, b| b.1.cmp(&a.1));
+        v.sort_by_key(|a| std::cmp::Reverse(a.1));
         v
     }
 
@@ -1485,7 +1485,7 @@ mod tests {
             let mut cmd = Command::new("rename");
             for &n in &nodes {
                 let name = format!("bench {round}");
-                let new = ds.tags_with(Prim::Node(n), &[("name", Some(name.as_str()))]);
+                let new = ds.tags_with(Prim::Node(n), [("name", Some(name.as_str()))]);
                 cmd.push(Edit::Tags { prim: Prim::Node(n), tags: new });
             }
             h.commit(&mut ds, cmd);

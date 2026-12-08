@@ -59,15 +59,15 @@ pub fn fetch(api: &str, objects: &[(OsmType, i64, u32)]) -> Result<Fetched, Stri
         if server_version <= local {
             continue;
         }
-        if local > 0 {
-            if let Some(xml) = get(&format!("{api}/{}/{id}/{local}", t.name()))? {
-                merge_xml(&mut base, &xml)?;
-            }
+        if local > 0
+            && let Some(xml) = get(&format!("{api}/{}/{id}/{local}", t.name()))?
+        {
+            merge_xml(&mut base, &xml)?;
         }
-        if t == OsmType::Way && !current.meta(sp).is_deleted() {
-            if let Some(xml) = get(&format!("{api}/way/{id}/full"))? {
-                merge_xml(&mut current, &xml)?;
-            }
+        if t == OsmType::Way && !current.meta(sp).is_deleted()
+            && let Some(xml) = get(&format!("{api}/way/{id}/full"))?
+        {
+            merge_xml(&mut current, &xml)?;
         }
     }
     base.finish_load();

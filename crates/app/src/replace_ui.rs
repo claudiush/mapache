@@ -85,7 +85,7 @@ impl ReplaceWindow {
                     let tags = v["tags"].as_u64().unwrap_or(0);
                     ready = objects > 0;
                     ui.label(crate::theme::strong(trnf("{n} tag in {objects}", "{n} tags in {objects}", tags as usize, &[("objects", &trn("{n} object", "{n} objects", objects as usize))]), crate::theme::size::SECTION));
-                    egui::ScrollArea::vertical().max_height(220.0).auto_shrink([false, true]).show(ui, |ui| {
+                    crate::ui::Scroll::vertical().max_height(220.0).show(ui, |ui| {
                         for c in v["changes"].as_array().into_iter().flatten().take(200) {
                             let id = c["id"].as_str().unwrap_or("");
                             let from = c["from"].as_str().unwrap_or("");

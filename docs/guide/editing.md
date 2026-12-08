@@ -87,6 +87,7 @@ pinching is never inverted).
 
 Coming from JOSM? Open **Settings → Keyboard and mouse → Shortcuts like
 JOSM** to apply JOSM's key bindings to commands shared by both editors.
+See [Keyboard shortcuts](shortcuts.md) for the complete reference.
 
 ## Drawing
 
@@ -232,11 +233,13 @@ Selecting a relation lists its members in the right panel:
   a route continues onto an unsplit way, with a button to split it
   there). Hovering either side of a gap draws a dashed red line on the
   map; clicking a warning above the list jumps to the next issue.
-- **Sort and reverse**: click **Sort members** to order the whole
-  relation, or right-click a member for **Sort from here** (keeps
-  earlier members fixed and orders the rest — useful when a route
-  crosses itself). **Reverse**, next to **Sort**, flips the member order
-  while keeping route stops at the front and preserving roles.
+- **Sort and reverse**: the **Sort** icon in the Members header orders
+  the whole relation, or right-click a member for **Sort from here**
+  (keeps earlier members fixed and orders the rest — useful when a route
+  crosses itself). The **Reverse** icon beside it flips the member order
+  while keeping route stops at the front and preserving roles. When
+  members aren't downloaded, a yellow download icon with their number
+  fetches them.
 - **Multi-member editing**: click members with `⇧` (range) or
   `Ctrl` / `⌘` (toggle); selected members highlight in amber on the map.
   The toolbar above the list moves them up/down or to the top/bottom,

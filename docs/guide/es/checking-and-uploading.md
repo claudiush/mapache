@@ -26,6 +26,17 @@ que has ignorado y volver a mostrar cada aviso. Cuando un mismo problema
 se repite varias veces, se agrupa con su recuento y el módulo o pack de
 origen, junto con un botón para seleccionarlos todos.
 
+Un problema que afecta a una sola clave también aparece bajo su campo y
+su etiqueta en el panel de propiedades al seleccionar el objeto, con su
+corrección como botón: un valor que no encaja con su campo (una web o un
+correo que no son una dirección), un teléfono o un horario no válidos,
+la comprobación de un módulo sobre una etiqueta o la regla de un pack.
+La clave sale de la propia regla: la que cambia su corrección, la que
+dice que falta o la que revisa. El campo se resalta con el color del problema: amarillo si es un aviso,
+rojo si es un error y gris si es una nota. Con un aviso o un error
+también deja de mostrar su enlace **Abrir**. Ahí se muestra en
+cualquier objeto que selecciones, lo hayas editado o no.
+
 ![La pestaña Problemas con una etiqueta obsoleta y, a su lado, el botón Corregir](images/issues.jpg)
 
 ## Revisar y subir
@@ -105,8 +116,9 @@ Packs** activando o desactivando cada uno:
 
 - **Packs por defecto**: Mapache instala y mantiene actualizados cuatro
   packs automáticamente:
-  - **Mapache**: comprobaciones propias de etiquetas y enlaces para
-    `url` y `contact:email`.
+  - **Mapache**: comprobaciones propias de etiquetas (valores de color;
+    teléfonos no separados por `;`, o un correo o una web en una clave
+    de teléfono) y enlaces para `url` y `contact:email`.
   - **Preajustes de iD**: tipos de objeto, formularios y etiquetas
     obsoletas.
   - **Mapache para los preajustes de iD**: ampliaciones de claves

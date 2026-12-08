@@ -143,9 +143,9 @@ fn continuity_of(ds: &DataSet, members: &[Member], rings: bool) -> Vec<Link> {
                     side_until = until;
                     continue;
                 }
-                for j in k..i {
-                    links[j].branch = true;
-                    links[j].pass = pos > 0;
+                for l in &mut links[k..i] {
+                    l.branch = true;
+                    l.pass = pos > 0;
                 }
                 links[k].branch_out = at;
                 links[k].fix = Some(Fix::Remove((k..i).collect()));
@@ -275,8 +275,8 @@ pub fn cell(ui: &mut egui::Ui, ds: &DataSet, members: &[Member], links: &[Link],
     let p = ui.painter();
     let ink = ui.visuals().text_color().gamma_multiply(0.7);
     let stroke = Stroke::new(1.5, ink);
-    let orange = crate::theme::WARNING;
-    let red = crate::theme::ERROR;
+    let orange = crate::theme::warning(ui);
+    let red = crate::theme::error(ui);
     let (x0, x1, mid) = (rect.left() + 6.0, rect.left() + 16.0, rect.center().y);
     let reach = ui.spacing().item_spacing.y / 2.0 + 0.5;
     let (top, bottom) = (rect.top() - reach, rect.bottom() + reach);
@@ -349,26 +349,19 @@ pub fn cell(ui: &mut egui::Ui, ds: &DataSet, members: &[Member], links: &[Link],
         ui.set_max_width(260.0);
         ui.label(&text);
         ui.add_space(crate::theme::space::S);
-        if ui.button(crate::icons::with("scan-search", &tr("Zoom here"))).clicked() {
+        if ui.button(crate::icons::with("scan-search", tr("Zoom here"))).clicked() {
             out.focus = Some(prims.clone());
         }
-        match &l.fix {
-            Some(Fix::Remove(ix)) => {
-                if ui.button(crate::icons::with("x", &trn("Remove this way from the relation", "Remove these {n} ways from the relation", ix.len()))).clicked() {
-                    out.fix = l.fix.clone();
-                }
-            }
-            Some(Fix::MoveHere(m)) => {
-                if ui.button(crate::icons::with("arrow-up", &trf("Move {name} here", &[("name", &name(*m))]))).clicked() {
-                    out.fix = l.fix.clone();
-                }
-            }
-            Some(Fix::Split { way, .. }) => {
-                if ui.button(crate::icons::with("scissors", &trf("Split {name} here", &[("name", &name(*way))]))).clicked() {
-                    out.fix = l.fix.clone();
-                }
-            }
-            None => {}
+        let fix = match &l.fix {
+            Some(Fix::Remove(ix)) => Some(crate::icons::with("x", &trn("Remove this way from the relation", "Remove these {n} ways from the relation", ix.len()))),
+            Some(Fix::MoveHere(m)) => Some(crate::icons::with("arrow-up", &trf("Move {name} here", &[("name", &name(*m))]))),
+            Some(Fix::Split { way, .. }) => Some(crate::icons::with("scissors", &trf("Split {name} here", &[("name", &name(*way))]))),
+            None => None,
+        };
+        if let Some(label) = fix
+            && ui.button(label).clicked()
+        {
+            out.fix = l.fix.clone();
         }
         if matches!(l.brk, Break::Gap { .. }) && can_fill && ui.button(crate::icons::with("wand-sparkles", tr("Fill this gap (shortest path)"))).clicked() {
             out.fill = true;

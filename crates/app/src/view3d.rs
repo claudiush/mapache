@@ -316,10 +316,10 @@ impl View3d {
         self.place_target(t, 0.0);
         self.eye = [t[0], t[1], self.ground_h + EYE];
         (self.yaw, self.pitch, self.dist) = (0.6, 0.55, 350.0);
-        if let Ok(v) = std::env::var("MAPACHE_3D_CAMERA") {
-            if let Some([yaw, pitch, dist]) = crate::debug::numbers::<f32, 3>(&v) {
-                (self.yaw, self.pitch, self.dist) = (yaw, pitch, dist);
-            }
+        if let Ok(v) = std::env::var("MAPACHE_3D_CAMERA")
+            && let Some([yaw, pitch, dist]) = crate::debug::numbers::<f32, 3>(&v)
+        {
+            (self.yaw, self.pitch, self.dist) = (yaw, pitch, dist);
         }
     }
 
@@ -922,14 +922,12 @@ impl View3d {
         } else {
             self.window_start = None;
             let mut open = true;
+            let mut maximized = self.maximized;
             let id = egui::Id::unique("view3d");
-            let max = self.maximized && self.room.is_positive();
-            let w = if max { egui::Window::new(tr("3D view")).id(id.with("max")).frame(crate::theme::window_frame(&ctx.global_style())) } else { crate::theme::plain_window(ctx, tr("3D view"), id) }.title_bar(false).collapsible(false);
-            let w = if max { w.fixed_rect(self.room) } else { w.default_size([1000.0, 640.0]) };
-            w.show(ctx, |ui| {
-                crate::theme::window_bar(ui, &crate::icons::with("box", tr("3D view")), &mut self.maximized, &mut open);
+            crate::ui::maximizable_window(ctx, id, tr("3D view"), &crate::icons::with("box", tr("3D view")), self.room, [1000.0, 640.0], &mut maximized, &mut open, |ui| {
                 self.contents(ui, &layers, l, rs, imagery, &mut out);
             });
+            self.maximized = maximized;
             if !open {
                 self.open = false;
             }
@@ -1042,10 +1040,10 @@ impl View3d {
             if top > 0.5 { trf("{name} · {h} m", &[("name", &name), ("h", &format!("{top:.0}"))]) } else { name }
         });
         ui.add(egui::Label::new(crate::theme::hint(what.unwrap_or_default())).truncate());
-        if let Some(p) = picked {
-            if resp.clicked() {
-                out.push(ActionCall::new("selection.set", json!({ "ids": [l.ds.osm_id(p).to_string()] })));
-            }
+        if let Some(p) = picked
+            && resp.clicked()
+        {
+            out.push(ActionCall::new("selection.set", json!({ "ids": [l.ds.osm_id(p).to_string()] })));
         }
     }
 
@@ -1064,10 +1062,10 @@ impl View3d {
                 self.separate = true;
             }
         }
-        if ui.button(crate::icons::with("download", tr("Export…"))).on_hover_text(tr("Write what the view shows as glTF (.glb) or OBJ, around where it looks and as far as it reaches, with its layers and terrain")).clicked() {
-            if let Some(path) = rfd::FileDialog::new().set_file_name("3d-view.glb").add_filter("glTF", &["glb"]).add_filter("OBJ", &["obj"]).save_file() {
-                out.push(ActionCall::new("view3d.export", self.export_params(layers, &path.to_string_lossy())));
-            }
+        if ui.button(crate::icons::with("download", tr("Export…"))).on_hover_text(tr("Write what the view shows as glTF (.glb) or OBJ, around where it looks and as far as it reaches, with its layers and terrain")).clicked()
+            && let Some(path) = rfd::FileDialog::new().set_file_name("3d-view.glb").add_filter("glTF", &["glb"]).add_filter("OBJ", &["obj"]).save_file()
+        {
+            out.push(ActionCall::new("view3d.export", self.export_params(layers, &path.to_string_lossy())));
         }
         let w = ui.min_rect().width();
         ui.data_mut(|d| d.insert_temp(egui::Id::unique("view3d_bar_right"), w));
@@ -1329,9 +1327,11 @@ impl View3d {
             let dir = (b.0 - a.0).normalized();
             if dir.x.is_finite() {
                 let at = rect.right_top() + Vec2::new(-26.0, 26.0);
-                painter.circle_filled(at, 14.0, Color32::from_black_alpha(90));
+                let n_at = at + dir * 18.0;
+                painter.circle_filled(at, 14.0, Color32::from_black_alpha(120));
                 painter.arrow(at - dir * 9.0, dir * 18.0, egui::Stroke::new(2.0, Color32::WHITE));
-                painter.text(at + dir * 18.0, egui::Align2::CENTER_CENTER, "N", egui::FontId::proportional(crate::theme::size::SMALL), Color32::WHITE);
+                painter.circle_filled(n_at, 7.0, crate::ui::diagram::overlay_pill_bg());
+                painter.text(n_at, egui::Align2::CENTER_CENTER, "N", egui::FontId::proportional(crate::theme::size::SMALL), crate::ui::diagram::overlay_pill_ink());
             }
         }
         let p = pointer.filter(|p| rect.contains(*p))?;

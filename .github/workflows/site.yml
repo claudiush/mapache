@@ -24,10 +24,6 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   release:
     if: github.repository == 'oxcar/mapache' && github.event_name == 'release'
@@ -42,6 +38,11 @@ jobs:
 
   deploy:
     if: github.repository == 'oxcar/mapache' && github.event_name != 'release'
+    # One publication at a time, the newest (the release's job, which
+    # only asks main's to publish, isn't cancelled by the one it asks for).
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     environment:
       name: github-pages

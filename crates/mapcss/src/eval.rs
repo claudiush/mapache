@@ -210,8 +210,7 @@ impl P {
             return self.unary();
         }
         let mut left = self.binary(level + 1)?;
-        loop {
-            let Some(op) = LEVELS[level].iter().find(|op| self.peek_op(op)) else { break };
+        while let Some(op) = LEVELS[level].iter().find(|op| self.peek_op(op)) {
             self.i += 1;
             let right = self.binary(level + 1)?;
             left = Expr::Bin(op.to_string(), Box::new(left), Box::new(right));

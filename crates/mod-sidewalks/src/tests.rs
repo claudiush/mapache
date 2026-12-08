@@ -258,7 +258,7 @@ mod crossing_tests {
         let a = mapache_mod_turns::junction::arms(&ds, c).into_iter().find(|x| x.id(&ds) == arm).unwrap();
         let node = crossings::find(&ds, c, &a).unwrap().node;
         let p = Prim::Node(node);
-        let t = ds.tags_with(p, &[("highway", Some("traffic_signals")), ("crossing", Some("traffic_signals"))]);
+        let t = ds.tags_with(p, [("highway", Some("traffic_signals")), ("crossing", Some("traffic_signals"))]);
         ds.apply_all(vec![mapache_core::Edit::Tags { prim: p, tags: t }]);
         run(&mut ds, c, &arm, "type", Some("marked"));
         assert_eq!((ds.tag(p, "highway"), ds.tag(p, "crossing")), (Some("traffic_signals"), Some("marked")));
@@ -348,7 +348,7 @@ mod crossing_tests {
         assert_eq!((ds.tag(wp, "crossing"), ds.tag(wp, "crossing:markings")), (Some("marked"), Some("zebra")));
         for m in ["lines", "ladder"] {
             for p in [wp, Prim::Node(f.node)] {
-                let t = ds.tags_with(p, &[("crossing", Some("unknown"))]);
+                let t = ds.tags_with(p, [("crossing", Some("unknown"))]);
                 ds.apply_all(vec![mapache_core::Edit::Tags { prim: p, tags: t }]);
             }
             run(&mut ds, c, &arm, "markings", Some(m));
@@ -505,9 +505,9 @@ mod generate_tests {
             }
         }
         let t = ds.make_tags([("highway", "residential")]);
-        for i in 0..3 {
+        for (i, ns) in nodes[..3].iter().enumerate() {
             id += 1;
-            ds.load_way(Meta { id: 100 + id, version: 1, ..Default::default() }, t.clone(), nodes[i].clone());
+            ds.load_way(Meta { id: 100 + id, version: 1, ..Default::default() }, t.clone(), ns.clone());
             id += 1;
             ds.load_way(Meta { id: 100 + id, version: 1, ..Default::default() }, t.clone(), (0..3).map(|r| nodes[r][i]).collect());
         }
@@ -703,7 +703,7 @@ mod building_tests {
         ds.apply_all(out.command.edits);
         let sw = (0..ds.way_count()).map(|i| WayIdx(i as u32)).find(|&w| ds.tag(Prim::Way(w), "footway") == Some("sidewalk")).unwrap();
         let ys: Vec<f64> = ds.way(sw).nodes.iter().map(|&n| north_m(ds.coord(n))).collect();
-        assert!(ys.iter().all(|&y| y >= 3.49 && y <= 3.6), "{ys:?}");
+        assert!(ys.iter().all(|&y| (3.49..=3.6).contains(&y)), "{ys:?}");
         assert!(ys.iter().all(|&y| (y - ys[0]).abs() < 0.01), "straight: {ys:?}");
         let issues = mapache_validator::validate(&ds, mapache_validator::Scope::All);
         assert!(!issues.iter().any(|i| i.code == "crossing_ways"));
@@ -1624,7 +1624,7 @@ mod facade_tests {
         ds.load_way(Meta { id: 100, version: 1, ..Default::default() }, t, r);
         let wall = [node(&mut ds, 20.0, 2.0), node(&mut ds, 20.0, 12.0)];
         let mut building = |ds: &mut DataSet, wid: i64, x0: f64, x1: f64, y0: f64, y1: f64, shared: Option<(usize, NodeIdx, NodeIdx)>| {
-            let mut c = vec![node(ds, x0, y0), node(ds, x1, y0), node(ds, x1, y1), node(ds, x0, y1)];
+            let mut c = [node(ds, x0, y0), node(ds, x1, y0), node(ds, x1, y1), node(ds, x0, y1)];
             if let Some((k, a, b)) = shared {
                 c[k] = a;
                 c[if k == 0 { 3 } else { 2 }] = b;

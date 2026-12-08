@@ -68,9 +68,9 @@ pub fn parse(s: &str) -> Option<KeyboardShortcut> {
     let mut key = None;
     for part in s.split('+') {
         match part {
-            "Cmd" | "Ctrl" => mods = mods | Modifiers::COMMAND,
-            "Shift" => mods = mods | Modifiers::SHIFT,
-            "Alt" => mods = mods | Modifiers::ALT,
+            "Cmd" | "Ctrl" => mods |= Modifiers::COMMAND,
+            "Shift" => mods |= Modifiers::SHIFT,
+            "Alt" => mods |= Modifiers::ALT,
             k => key = Key::from_name(k),
         }
     }
@@ -188,11 +188,11 @@ impl Keymap {
 
     pub fn set(&mut self, id: &str, shortcut: Option<String>) -> Option<String> {
         let mut taken = None;
-        if let Some(s) = &shortcut {
-            if let Some(other) = self.owner(s, id).map(|b| (b.id.clone(), b.name.clone())) {
-                self.overrides.insert(other.0, String::new());
-                taken = Some(other.1);
-            }
+        if let Some(s) = &shortcut
+            && let Some(other) = self.owner(s, id).map(|b| (b.id.clone(), b.name.clone()))
+        {
+            self.overrides.insert(other.0, String::new());
+            taken = Some(other.1);
         }
         let value = shortcut.unwrap_or_default();
         if Some(&value) == self.default_of(id).as_ref() || (value.is_empty() && self.default_of(id).is_none()) {
@@ -234,18 +234,18 @@ impl Keymap {
         }
         if !cfg!(target_os = "macos") {
             for (id, s) in MENU_ACCELERATORS {
-                if self.is_default(id) {
-                    if let Some(k) = parse(s) {
-                        out.push((k, id.to_string()));
-                    }
+                if self.is_default(id)
+                    && let Some(k) = parse(s)
+                {
+                    out.push((k, id.to_string()));
                 }
             }
         }
         for (s, id) in ALIASES {
-            if self.is_default(id) {
-                if let Some(k) = parse(s) {
-                    out.push((k, id.to_string()));
-                }
+            if self.is_default(id)
+                && let Some(k) = parse(s)
+            {
+                out.push((k, id.to_string()));
             }
         }
         out.sort_by_key(|(k, _)| std::cmp::Reverse(k.modifiers.shift as u8 + k.modifiers.command as u8 + k.modifiers.alt as u8));

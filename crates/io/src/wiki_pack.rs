@@ -69,7 +69,7 @@ impl Pack {
         let from_key = value.is_some() && tag.is_none();
         let e = tag.or_else(|| self.get(key, None))?;
         let pick = |m: &BTreeMap<String, String>| m.get(lang).map(|t| (lang, t.clone())).or_else(|| m.get("en").map(|t| ("en", t.clone())));
-        let (page_lang, title) = pick(&e.page).unwrap_or(("en", if from_key || value.is_none() { format!("Key:{key}") } else { format!("Tag:{key}={}", value.unwrap()) }));
+        let (page_lang, title) = pick(&e.page).unwrap_or(("en", match value { Some(v) if !from_key => format!("Tag:{key}={v}"), _ => format!("Key:{key}") }));
         Some(TagWiki {
             key: key.into(),
             value: value.map(str::to_string),
@@ -171,10 +171,10 @@ pub fn read_db(path: &Path) -> Result<Pack, String> {
         if e.status.is_none() {
             e.status = dep.as_ref().map(|(s, _)| s.clone()).or_else(|| get(6).map(|s| s.to_lowercase()).filter(|s| KNOWN.contains(&s.as_str())));
         }
-        if e.replaced_by.is_empty() {
-            if let Some((_, alts)) = dep {
-                e.replaced_by = alts.into_iter().filter(|a| *a != id_text).collect();
-            }
+        if e.replaced_by.is_empty()
+            && let Some((_, alts)) = dep
+        {
+            e.replaced_by = alts.into_iter().filter(|a| *a != id_text).collect();
         }
         if e.status_link.is_none() {
             e.status_link = status_link(&body);
@@ -266,10 +266,10 @@ fn deprecation_for(body: &str, key: &str, value: Option<&str>) -> Option<(String
         if param("nocat") == Some("yes") {
             continue;
         }
-        if let Some(k) = param("oldkey").filter(|k| !k.is_empty()) {
-            if !k.eq_ignore_ascii_case(key) {
-                continue;
-            }
+        if let Some(k) = param("oldkey").filter(|k| !k.is_empty())
+            && !k.eq_ignore_ascii_case(key)
+        {
+            continue;
         }
         let old_value = param("oldvalue").filter(|v| !v.is_empty() && *v != "*");
         if old_value != value {
@@ -416,13 +416,7 @@ fn tag_refs(text: &str) -> Vec<String> {
         pos = at + word.len();
         let w = word.trim_end_matches(['.', ',', ';', ')']);
         let wl = w.to_lowercase();
-        let r = if wl.starts_with("key:") {
-            Some(w[4..].to_string())
-        } else if wl.starts_with("tag:") && w.contains('=') {
-            Some(w[4..].to_string())
-        } else {
-            None
-        };
+        let r = if wl.starts_with("key:") || (wl.starts_with("tag:") && w.contains('=')) { Some(w[4..].to_string()) } else { None };
         if let Some(r) = r {
             found.push((at, pos, r));
         }

@@ -54,38 +54,11 @@ fn client_config(command: &str, allow: &str) -> String {
     )
 }
 
-fn copy_block(ui: &mut egui::Ui, name: &str, text: &str) {
-    let id = ui.make_persistent_id(("copy_block", name));
-    egui::Frame::group(ui.style()).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal_top(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                let copied = ui.ctx().data(|d| d.get_temp::<f64>(id)).is_some_and(|t| ui.input(|i| i.time) - t < 1.5);
-                let (icon, tip) = if copied { ("check", tr("Copied")) } else { ("copy", tr("Copy")) };
-                if crate::theme::icon_button(ui, icon).on_hover_text(tip).clicked() {
-                    ui.ctx().copy_text(text.to_string());
-                    let now = ui.input(|i| i.time);
-                    ui.ctx().data_mut(|d| d.insert_temp(id, now));
-                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(1600));
-                }
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-                    egui::ScrollArea::horizontal().id_salt(id.with("scroll")).show(ui, |ui| {
-                        ui.add(egui::Label::new(RichText::new(text).monospace()).extend());
-                    });
-                });
-            });
-        });
-    });
-}
-
 fn permissions(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
     let mut on = st.on;
-    ui.horizontal(|ui| {
-        if ui.checkbox(&mut on, tr("Let AI agents work on the currently open data")).changed() {
-            out.push(Out::SetOn(on));
-        }
-        crate::theme::info(ui, tr("Their edits are marked as theirs, and they never upload."));
-    });
+    if crate::ui::option_row(ui, &mut on, tr("Let AI agents work on the currently open data"), tr("Their edits are marked as theirs, and they never upload.")) {
+        out.push(Out::SetOn(on));
+    }
 
     crate::theme::group_gap(ui);
     crate::theme::group_title(ui, tr("What agents may do"), None);
@@ -137,7 +110,7 @@ pub fn section(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
         if st.activity.is_empty() {
             ui.label(crate::theme::hint(tr("Nothing yet. What agents do shows here.")));
         } else {
-            egui::ScrollArea::vertical().id_salt("agent_activity").max_height(180.0).show(ui, |ui| {
+            crate::ui::Scroll::vertical().id_salt("agent_activity").max_height(180.0).auto_shrink([false, false]).show(ui, |ui| {
                 for a in &st.activity {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(crate::theme::hint(crate::history_list::ago(a.at)));
@@ -169,19 +142,21 @@ pub fn section(ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
         let command = cli.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "mapache-cli".into());
         if as_command {
             ui.label(crate::theme::hint(tr("Command")));
-            copy_block(ui, "mcp_command", &command);
+            crate::ui::copy_block(ui, "mcp_command", &command);
             ui.add_space(crate::theme::space::S);
             ui.label(crate::theme::hint(tr("Arguments")));
-            copy_block(ui, "mcp_arguments", &format!("mcp --allow {}", allow(st.files, st.network)));
+            crate::ui::copy_block(ui, "mcp_arguments", &format!("mcp --allow {}", allow(st.files, st.network)));
         } else {
-            copy_block(ui, "mcp_json", &client_config(&command, allow(st.files, st.network)));
+            crate::ui::copy_block(ui, "mcp_json", &client_config(&command, allow(st.files, st.network)));
         }
+        ui.add_space(crate::theme::space::S);
+        ui.hyperlink_to(icons::with("book-open", tr("Step-by-step setup guide")), crate::start_ui::guide_url("ai-agents"));
     }
 
     crate::theme::group_gap(ui);
     crate::theme::group_title(ui, tr("For scripts"), Some(tr("mapache-cli runs actions from the command line and your own programs.")));
     match &cli {
-        Some(p) => copy_block(ui, "cli_path", &p.display().to_string()),
+        Some(p) => crate::ui::copy_block(ui, "cli_path", &p.display().to_string()),
         None => {
             ui.label(crate::theme::hint(tr("This build has no mapache-cli beside it. Official release builds include one.")));
         }

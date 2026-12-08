@@ -1,0 +1,108 @@
+pub mod buttons;
+pub mod chrome;
+pub mod feedback;
+pub mod forms;
+pub mod headers;
+pub mod inputs;
+pub mod layout;
+pub mod lists;
+pub mod paint;
+pub mod state;
+pub mod style;
+pub mod tokens;
+
+#[allow(unused_imports)]
+pub use buttons::{chip_button, choice_group, destructive_button, destructive_button_if, destructive_small_button, icon_button, icon_button_if, primary_button, primary_button_if, removable_chip, row_icon_button_if, segmented, segmented_pick, switch, toolbar_button};
+#[allow(unused_imports)]
+pub use chrome::{Window, bar_frame, block_frame, card_frame, confirm, dialog_buttons, dialog_title, header_card, inline_confirm, maximizable_window, modal, panel_frame, pill, plain_window, status_pill, toggle_card, user_link, warning_pill, window, window_bar, window_frame};
+#[allow(unused_imports)]
+pub use feedback::{ResponseExt, alert_card, empty_state, loading_row, notice, notice_raw, notice_with, sign_in_prompt};
+#[allow(unused_imports)]
+pub use forms::{form_grid, opacity_slider, option_row, optional_combo};
+#[allow(unused_imports)]
+pub use headers::{collapsible, collapsible_with, group_gap, group_title, indent_marked, info, more, more_text, panel_title, section_after_rule, section_info_after_rule, section_title, section_title_info};
+#[allow(unused_imports)]
+pub use inputs::{Number, commit_field, copy_block, ellipsize, flagged, search_field, unflagged, text_viewer};
+#[allow(unused_imports)]
+pub use layout::{Col, Scroll, ScrollOutputExt, col_width, scroll, table, virtual_rows, virtual_rows_to};
+#[allow(unused_imports)]
+pub use lists::{RowOpts, comment_row, drop_line, list_row, list_row_note, row, row_sized, row_with};
+#[allow(unused_imports)]
+pub use paint::{turned, turned_origin};
+#[allow(unused_imports)]
+pub use state::{is_open, load_folds, load_prefs, pref, set_open, set_pref, take_folds, take_prefs};
+#[allow(unused_imports)]
+pub use style::{apply, set_colors, set_theme, theme_preference};
+#[allow(unused_imports)]
+pub use tokens::{ACCENT, ERROR, GOOD, MARGIN, ROW, ROW_RADIUS, SEMIBOLD, Status, WARNING, color, control, default_link, diagram, emphasis, error, good, hint, indicator, ink_on, on_accent, parse_hex, problem, radius, rgb, severity, size, space, stroke, strong, text_selection, tint, to_hex, warning, width};
+
+#[cfg(test)]
+mod conventions {
+    use std::path::{Path, PathBuf};
+
+    fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|n| n == "ui") {
+                    continue;
+                }
+                collect_rs(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn ui_conventions_enforced() {
+        let app_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        collect_rs(&app_src, &mut files);
+        files.sort();
+
+        let forbidden: &[(&str, &str)] = &[
+            ("egui::Modal::new(", "use crate::ui::modal or crate::ui::confirm"),
+            ("egui::DragValue::new(", "use crate::ui::Number"),
+            ("egui::Window::new(", "use crate::ui::window, plain_window, or maximizable_window"),
+            ("egui::ScrollArea::vertical(", "use crate::ui::Scroll::vertical()"),
+            ("egui::ScrollArea::both(", "use crate::ui::Scroll::both() or crate::ui::text_viewer"),
+            (".color(theme::WARNING)", "use crate::ui::warning(ui) or crate::ui::notice"),
+            (".color(crate::theme::WARNING)", "use crate::ui::warning(ui) or crate::ui::notice"),
+            (".color(ui::WARNING)", "use crate::ui::warning(ui) or crate::ui::notice"),
+            (".color(crate::ui::WARNING)", "use crate::ui::warning(ui) or crate::ui::notice"),
+            (".color(theme::ERROR)", "use crate::ui::error(ui) or crate::ui::notice"),
+            (".color(crate::theme::ERROR)", "use crate::ui::error(ui) or crate::ui::notice"),
+            (".color(ui::ERROR)", "use crate::ui::error(ui) or crate::ui::notice"),
+            (".color(crate::ui::ERROR)", "use crate::ui::error(ui) or crate::ui::notice"),
+            (".color(theme::GOOD)", "use crate::ui::good(ui) or crate::ui::notice"),
+            (".color(crate::theme::GOOD)", "use crate::ui::good(ui) or crate::ui::notice"),
+            (".color(ui::GOOD)", "use crate::ui::good(ui) or crate::ui::notice"),
+            (".color(crate::ui::GOOD)", "use crate::ui::good(ui) or crate::ui::notice"),
+            (".color(ui.visuals().selection.bg_fill)", "use crate::ui::indicator(ui) for foreground marks"),
+        ];
+
+        let mut violations = Vec::new();
+        for path in &files {
+            let src = std::fs::read_to_string(path).unwrap();
+            let rel = path.strip_prefix(&app_src).unwrap().display().to_string();
+            let code = src.split("#[cfg(test)]").next().unwrap_or(&src);
+            for (idx, raw) in code.lines().enumerate() {
+                let line = raw.split("//").next().unwrap_or("");
+                let lineno = idx + 1;
+                for &(pat, fix) in forbidden {
+                    if line.contains(pat) {
+                        violations.push(format!("{rel}:{lineno}: forbidden `{pat}` ({fix})"));
+                    }
+                }
+                if let Some(pos) = line.find("add_space(") {
+                    let arg = line[pos + "add_space(".len()..].trim_start();
+                    if arg.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                        violations.push(format!("{rel}:{lineno}: literal spacing in `add_space(...)` (use crate::ui::space::*)"));
+                    }
+                }
+            }
+        }
+        assert!(violations.is_empty(), "UI convention violations ({}):\n{}", violations.len(), violations.join("\n"));
+    }
+}

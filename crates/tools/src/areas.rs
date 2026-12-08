@@ -148,8 +148,8 @@ impl Tool for JoinAreas {
         }
         for (i, r) in rings.iter_mut().enumerate() {
             let mut out = Vec::with_capacity(r.len());
-            for e in 0..r.len() {
-                out.push(r[e]);
+            for (e, &n) in r.iter().enumerate() {
+                out.push(n);
                 if let Some(list) = add.get_mut(&(i, e)) {
                     list.sort_by(|x, y| x.0.total_cmp(&y.0));
                     out.extend(list.iter().map(|x| x.1));
@@ -245,9 +245,9 @@ impl Tool for JoinAreas {
             }
             cmd.push(Edit::Members { rel: r, members });
         }
-        if mp.is_some() {
+        if let Some(r) = mp {
             cmd.push(Edit::Tags { prim: Prim::Way(kept), tags: tag_set });
-            select = vec![Prim::Relation(mp.unwrap())];
+            select = vec![Prim::Relation(r)];
         } else if holes.is_empty() {
             cmd.push(Edit::Tags { prim: Prim::Way(kept), tags: tag_set });
         } else {

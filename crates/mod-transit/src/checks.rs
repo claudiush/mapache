@@ -18,7 +18,7 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
 fn stop_area_checks(ds: &DataSet, r: RelIdx, out: &mut Vec<Issue>) {
     let p = Prim::Relation(r);
     if ds.tag(p, "name").is_none() {
-        out.push(issue(Severity::Warning, "pt_stop_area_name", "Stop area without name", String::new(), vec![p], None));
+        out.push(issue(Severity::Warning, "pt_stop_area_name", "Stop area without name", String::new(), vec![p], None).on_key("name"));
     }
     let wrong = route::stop_area_wrong_roles(ds, r);
     if !wrong.is_empty() {
@@ -55,7 +55,7 @@ fn route_checks(ds: &DataSet, r: RelIdx, out: &mut Vec<Issue>) {
         out.push(issue(Severity::Warning, "pt_version", "Route without public_transport:version=2", "PTv2 puts stops and platforms first, then the ways in travel order".into(), vec![rp], version_fix()));
     }
     if !a.missing_tags.is_empty() {
-        out.push(issue(Severity::Warning, "pt_tags", "Route missing tags", a.missing_tags.join(", "), vec![rp], None));
+        out.push(issue(Severity::Warning, "pt_tags", "Route missing tags", a.missing_tags.join(", "), vec![rp], None).on_key(a.missing_tags[0]));
     }
     if !a.wrong_roles.is_empty() {
         let n = a.wrong_roles.len();
@@ -119,15 +119,15 @@ fn master_checks(ds: &DataSet, r: RelIdx, out: &mut Vec<Issue>) {
             continue;
         }
         let cp = Prim::Relation(c);
-        if let (Some(a), Some(b)) = (mode, ds.tag(cp, "route")) {
-            if a != b {
-                out.push(issue(Severity::Warning, "pt_master_mode", "Route type differs from its route master", format!("route_master={a}, route={b}"), vec![mp, cp], None));
-            }
+        if let (Some(a), Some(b)) = (mode, ds.tag(cp, "route"))
+            && a != b
+        {
+            out.push(issue(Severity::Warning, "pt_master_mode", "Route type differs from its route master", format!("route_master={a}, route={b}"), vec![mp, cp], None));
         }
-        if let (Some(a), Some(b)) = (ds.tag(mp, "ref"), ds.tag(cp, "ref")) {
-            if a != b {
-                out.push(issue(Severity::Warning, "pt_master_ref", "Route ref differs from its route master", format!("route {b}, route master {a}"), vec![mp, cp], None));
-            }
+        if let (Some(a), Some(b)) = (ds.tag(mp, "ref"), ds.tag(cp, "ref"))
+            && a != b
+        {
+            out.push(issue(Severity::Warning, "pt_master_ref", "Route ref differs from its route master", format!("route {b}, route master {a}"), vec![mp, cp], None).on_key("ref"));
         }
     }
 }

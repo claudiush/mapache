@@ -410,7 +410,7 @@ impl Tool for ConnectLanes {
                 cmd.add_relation(ds, vec![Member { prim: Prim::Way(from), role: fr }, Member { prim: Prim::Node(n), role: vi }, Member { prim: Prim::Way(to), role: tr }])
             }
         };
-        let t = ds.tags_with(Prim::Relation(r), &[("type", Some("connectivity")), ("connectivity", Some(&value))]);
+        let t = ds.tags_with(Prim::Relation(r), [("type", Some("connectivity")), ("connectivity", Some(&value))]);
         cmd.push(Edit::Tags { prim: Prim::Relation(r), tags: t });
         Ok(Output { command: cmd, select: None })
     }
@@ -447,8 +447,8 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
     let value = ds.tag(p, "connectivity").unwrap_or("");
     let links = match parse(value) {
         Ok(l) if !l.is_empty() => l,
-        Ok(_) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", "connectivity is empty".into())),
-        Err(e) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", e)),
+        Ok(_) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", "connectivity is empty".into()).on_key("connectivity")),
+        Err(e) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", e).on_key("connectivity")),
     };
     let via: Vec<NodeIdx> = mapache_tools::split::via_nodes(ds, r).into_iter().collect();
     let (Some((n_in, bw_in)), Some((n_out, bw_out))) = (lanes_at(ds, from, &via, true), lanes_at(ds, to, &via, false)) else { return };
@@ -464,7 +464,7 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
         })
         .collect();
     if !bad.is_empty() {
-        out.push(issue("ln_conn_lanes", "Lane connectivity to lanes the roads don't have", bad.join(", ")));
+        out.push(issue("ln_conn_lanes", "Lane connectivity to lanes the roads don't have", bad.join(", ")).on_key("connectivity"));
     }
 }
 
@@ -504,12 +504,12 @@ mod tests {
         let mut t = through(&ds, j);
         t.sort();
         assert_eq!(t, vec![w2, w3]);
-        let tags = ds.tags_with(Prim::Way(w1), &[("bus:lanes", Some("yes|designated"))]);
+        let tags = ds.tags_with(Prim::Way(w1), [("bus:lanes", Some("yes|designated"))]);
         ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w1), tags }]);
         let mut t = through(&ds, j);
         t.sort();
         assert_eq!(t, vec![w2, w3]);
-        let tags = ds.tags_with(Prim::Way(w1), &[("bus:lanes", None), ("lanes", Some("3"))]);
+        let tags = ds.tags_with(Prim::Way(w1), [("bus:lanes", None), ("lanes", Some("3"))]);
         ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w1), tags }]);
         let mut t = through(&ds, j);
         t.sort();
@@ -518,7 +518,7 @@ mod tests {
         let east = ds.load_node(mapache_core::Meta { id: 9, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, 0.001));
         ds.apply_all(vec![Edit::WayNodes { way: w1, nodes: vec![a, b, east] }]);
         assert_eq!(through(&ds, j), vec![w1]);
-        let tags = ds.tags_with(Prim::Way(w2), &[("highway", Some("trunk"))]);
+        let tags = ds.tags_with(Prim::Way(w2), [("highway", Some("trunk"))]);
         ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w2), tags }]);
         assert_eq!(through(&ds, j), vec![w2, w3]);
     }
@@ -526,16 +526,16 @@ mod tests {
     #[test]
     fn a_link_gives_way_where_it_joins() {
         let (mut ds, j, [w1, w2, w3]) = junction();
-        let tags = ds.tags_with(Prim::Way(w1), &[("highway", Some("secondary_link"))]);
+        let tags = ds.tags_with(Prim::Way(w1), [("highway", Some("secondary_link"))]);
         let mut edits = vec![Edit::Tags { prim: Prim::Way(w1), tags }];
         for w in [w2, w3] {
-            edits.push(Edit::Tags { prim: Prim::Way(w), tags: ds.tags_with(Prim::Way(w), &[("highway", Some("tertiary"))]) });
+            edits.push(Edit::Tags { prim: Prim::Way(w), tags: ds.tags_with(Prim::Way(w), [("highway", Some("tertiary"))]) });
         }
         ds.apply_all(edits);
         let mut t = through(&ds, j);
         t.sort();
         assert_eq!(t, vec![w2, w3]);
-        let tags = ds.tags_with(Prim::Way(w2), &[("highway", Some("secondary_link"))]);
+        let tags = ds.tags_with(Prim::Way(w2), [("highway", Some("secondary_link"))]);
         ds.apply_all(vec![Edit::Tags { prim: Prim::Way(w2), tags }]);
         let mut t = through(&ds, j);
         t.sort();
@@ -545,9 +545,9 @@ mod tests {
     #[test]
     fn a_roundabout_goes_through() {
         let (mut ds, j, [w1, w2, w3]) = junction();
-        let mut edits = vec![Edit::Tags { prim: Prim::Way(w1), tags: ds.tags_with(Prim::Way(w1), &[("lanes", Some("3")), ("highway", Some("trunk"))]) }];
+        let mut edits = vec![Edit::Tags { prim: Prim::Way(w1), tags: ds.tags_with(Prim::Way(w1), [("lanes", Some("3")), ("highway", Some("trunk"))]) }];
         for w in [w2, w3] {
-            edits.push(Edit::Tags { prim: Prim::Way(w), tags: ds.tags_with(Prim::Way(w), &[("junction", Some("roundabout")), ("lanes", Some("1"))]) });
+            edits.push(Edit::Tags { prim: Prim::Way(w), tags: ds.tags_with(Prim::Way(w), [("junction", Some("roundabout")), ("lanes", Some("1"))]) });
         }
         ds.apply_all(edits);
         let mut t = through(&ds, j);

@@ -3,6 +3,7 @@ name = "mapache-mod-shapes"
 description = "Precision shapes module: areas designed on a plane in metres, then placed on the map (opt-in)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

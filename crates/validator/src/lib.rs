@@ -152,15 +152,22 @@ pub struct Issue {
     pub fix: Option<Fix>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 pub fn issue(severity: Severity, code: &'static str, message: &str, detail: String, prims: Vec<Prim>, fix: Option<Fix>) -> Issue {
-    Issue { severity, code, message: message.into(), detail, prims, fix, source: None }
+    Issue { severity, code, message: message.into(), detail, prims, fix, source: None, key: None }
 }
 
 impl Issue {
     pub fn from_rule(mut self, pack: &str, rule: &str) -> Issue {
         self.source = Some(Source { pack: pack.to_string(), rule: rule.to_string() });
+        self
+    }
+
+    pub fn on_key(mut self, key: &str) -> Issue {
+        self.key = Some(key.to_string());
         self
     }
 }
@@ -322,11 +329,27 @@ fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope) -> Vec<Issue> {
             i.severity = s;
         }
     }
+    for i in issues.iter_mut().filter(|i| i.key.is_none()) {
+        i.key = fix_key(ds, i);
+    }
     said_once(&mut issues);
     let mut seen = FxHashSet::default();
     issues.retain(|i| seen.insert((i.code, i.message.clone(), i.detail.clone(), i.prims.clone())));
     issues.sort_by_key(|i| i.severity);
     issues
+}
+
+fn fix_key(ds: &DataSet, i: &Issue) -> Option<String> {
+    let fix = i.fix.as_ref().filter(|f| f.action == "edit.set_tags")?;
+    let tags = fix.params.get("tags")?.as_object()?;
+    let p = *i.prims.first()?;
+    changed_key(tags.iter().map(|(k, v)| (k.as_str(), v.as_str())), |k| ds.tag(p, k)).map(str::to_string)
+}
+
+pub(crate) fn changed_key<'a>(changes: impl Iterator<Item = (&'a str, Option<&'a str>)> + Clone, now: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
+    let changed = changes.clone().find(|(k, want)| now(k).is_some_and(|v| *want != Some(v)));
+    let added = || changes.clone().find(|(k, want)| now(k).is_none() && want.is_some());
+    changed.or_else(added).or_else(|| changes.clone().next()).map(|(k, _)| k)
 }
 
 fn said_once(issues: &mut Vec<Issue>) {
@@ -419,8 +442,8 @@ fn tag_checks(ds: &DataSet, p: Prim, active: &Active, issues: &mut Vec<Issue>) {
         };
         issues.push(issue(Severity::Warning, "deprecated_tags", "Outdated tags", detail, vec![p], set_tags_fix(changes, "Upgrade tags")));
     }
-    if let Some(f) = tags.get("fixme").or(tags.get("FIXME")) {
-        issues.push(issue(Severity::Info, "fixme", "Marked fixme", f.to_string(), vec![p], None));
+    if let Some((k, f)) = ["fixme", "FIXME"].iter().find_map(|k| Some((*k, tags.get(*k)?))) {
+        issues.push(issue(Severity::Info, "fixme", "Marked fixme", f.to_string(), vec![p], None).on_key(k));
     }
 }
 
@@ -492,7 +515,7 @@ fn highway_value_check(ds: &DataSet, p: Prim, active: &Active, issues: &mut Vec<
     };
     issues.push(match meant {
         Some(m) => issue(Severity::Warning, "unknown_highway", "Unknown highway value", format!("highway={v}, did you mean highway={m}?"), vec![p], set_tags_fix(json!({ "highway": m }), "Use the suggested value")),
-        None => issue(Severity::Warning, "unknown_highway", "Unknown highway value", format!("highway={v} isn't a value the presets know"), vec![p], None),
+        None => issue(Severity::Warning, "unknown_highway", "Unknown highway value", format!("highway={v} isn't a value the presets know"), vec![p], None).on_key("highway"),
     });
 }
 
@@ -518,20 +541,25 @@ fn decimal_comma_check(ds: &DataSet, p: Prim, issues: &mut Vec<Issue>) {
 }
 
 pub struct ValueFields {
-    by_key: FxHashMap<String, (mapache_presets::Field, regex::Regex)>,
+    by_key: FxHashMap<String, (mapache_presets::Field, Option<regex::Regex>)>,
     generation: u64,
 }
 
 impl ValueFields {
     fn of(idx: &mapache_presets::PresetIndex) -> ValueFields {
+        use mapache_presets::FieldKind;
+        let address = |f: &mapache_presets::Field| f.url_format.is_none() && matches!(f.kind, FieldKind::Url | FieldKind::Email);
         let by_key = idx
             .value_fields()
-            .filter_map(|f| Some((f.key.clone(), (f.clone(), regex::Regex::new(f.pattern.as_deref()?).ok()?))))
+            .filter_map(|f| match f.pattern.as_deref() {
+                Some(p) => Some((f.key.clone(), (f.clone(), Some(regex::Regex::new(p).ok()?)))),
+                None => address(f).then(|| (f.key.clone(), (f.clone(), None))),
+            })
             .collect();
         ValueFields { by_key, generation: idx.generation() }
     }
 
-    fn get(&self, key: &str) -> Option<&(mapache_presets::Field, regex::Regex)> {
+    fn get(&self, key: &str) -> Option<&(mapache_presets::Field, Option<regex::Regex>)> {
         self.by_key.get(key).or_else(|| self.by_key.get(mapache_presets::numbered_base(key)?).filter(|(f, _)| f.numbered))
     }
 }
@@ -572,11 +600,15 @@ fn active() -> std::sync::Arc<Active> {
 fn field_value_check(ds: &DataSet, p: Prim, fields: &ValueFields, issues: &mut Vec<Issue>) {
     for (k, v) in ds.tag_pairs(p) {
         let Some((field, re)) = fields.get(k) else { continue };
-        let bad: Vec<&str> = field.values(v).into_iter().filter(|x| !re.is_match(x)).collect();
+        let fits = |x: &str| match re {
+            Some(re) => re.is_match(x),
+            None => field.link(x).is_some(),
+        };
+        let bad: Vec<&str> = field.values(v).into_iter().filter(|x| !fits(x)).collect();
         if bad.is_empty() {
             continue;
         }
-        let ids: Option<Vec<(&str, String)>> = bad.iter().map(|b| Some((*b, field.id_in_url(b).filter(|id| re.is_match(id))?))).collect();
+        let ids: Option<Vec<(&str, String)>> = bad.iter().map(|b| Some((*b, field.id_in_url(b).filter(|id| fits(id))?))).collect();
         let fix = ids.and_then(|ids| {
             let fixed = ids.iter().fold(v.to_string(), |acc, (b, id)| acc.replacen(b, id, 1));
             let mut tags = serde_json::Map::new();
@@ -585,10 +617,10 @@ fn field_value_check(ds: &DataSet, p: Prim, fields: &ValueFields, issues: &mut V
         });
         let label = &field.label;
         if bad.len() == 1 && bad[0] == v.trim() {
-            issues.push(issue(Severity::Warning, "field_value", "Value that doesn't fit its field", format!("{k}={v} doesn't look like a valid {label}"), vec![p], fix));
+            issues.push(issue(Severity::Warning, "field_value", "Value that doesn't fit its field", format!("{k}={v} doesn't look like a valid {label}"), vec![p], fix).on_key(k));
         } else {
             let bad = bad.join(", ");
-            issues.push(issue(Severity::Warning, "field_value", "Value that doesn't fit its field", format!("{k}: {bad} doesn't look like a valid {label}"), vec![p], fix));
+            issues.push(issue(Severity::Warning, "field_value", "Value that doesn't fit its field", format!("{k}: {bad} doesn't look like a valid {label}"), vec![p], fix).on_key(k));
         }
     }
 }
@@ -597,10 +629,10 @@ fn geometry_check(ds: &DataSet, p: Prim, active: &Active, issues: &mut Vec<Issue
     if ds.tags(p).is_empty() || matches!(p, Prim::Relation(_)) || !edited(ds, p) {
         return;
     }
-    if let Prim::Node(n) = p {
-        if !ds.is_standalone(n) {
-            return;
-        }
+    if let Prim::Node(n) = p
+        && !ds.is_standalone(n)
+    {
+        return;
     }
     let presets = &active.presets;
     if presets.match_prim(ds, p).is_some() {
@@ -705,6 +737,7 @@ fn connection_checks(ds: &DataSet, w: WayIdx, issues: &mut Vec<Issue>) {
                 prims: vec![Prim::Node(end), Prim::Way(w)],
                 fix: Some(Fix::new("Connect", "tool.connect_ends", json!({ "max": (dist + 0.5).max(NEAR_M) }))),
                 source: None,
+                key: None,
             });
         }
     }
@@ -721,7 +754,7 @@ fn relation_checks(ds: &DataSet, r: mapache_core::RelIdx, issues: &mut Vec<Issue
         return;
     }
     if ds.tag(p, "type").is_none() {
-        issues.push(issue(Severity::Warning, "relation_type", "Relation without type", "add type=… (e.g. multipolygon, route)".into(), vec![p], None));
+        issues.push(issue(Severity::Warning, "relation_type", "Relation without type", "add type=… (e.g. multipolygon, route)".into(), vec![p], None).on_key("type"));
     }
     if ds.tag(p, "type") == Some("multipolygon") {
         if rel.members.iter().any(|m| !ds.is_live(m.prim) || ds.meta(m.prim).is_incomplete()) {
@@ -975,7 +1008,7 @@ fn crossings_grid(ds: &DataSet, list: &[WayIdx], issues: &mut Vec<Issue>) {
         .filter_map(|&w| class(ds, w).map(|c| (w, (c, layer(w)))))
         .collect();
     let mut grid: FxHashMap<(i32, i32), Vec<(WayIdx, u32)>> = FxHashMap::default();
-    for (&w, _) in &info {
+    for &w in info.keys() {
         let nodes = &ds.way(w).nodes;
         for (i, s) in nodes.windows(2).enumerate() {
             let (a, b) = (ds.coord(s[0]), ds.coord(s[1]));
@@ -1303,6 +1336,37 @@ mod tests {
         let tags = &issues[0].fix.as_ref().unwrap().params["tags"];
         assert_eq!((tags["height"].as_str(), tags["width"].as_str(), tags.get("name")), (Some("2.5"), Some("0.3 m"), None));
         assert!(!issues.iter().any(|i| i.prims == [Prim::Node(y)]));
+    }
+
+    #[test]
+    fn an_issues_key_from_its_fix() {
+        let mut bb = B::new();
+        let n = bb.node(0.0, 0.0, &[("shop", "bakery"), ("hours", "Mo")]);
+        let ds = bb.ds;
+        let p = Prim::Node(n);
+        let with = |tags: Value| issue(Severity::Warning, "x", "x", String::new(), vec![p], set_tags_fix(tags, "x"));
+        assert_eq!(fix_key(&ds, &with(json!({ "hours": null, "opening_hours": "Mo" }))).as_deref(), Some("hours"));
+        assert_eq!(fix_key(&ds, &with(json!({ "shop": "bakery", "name": "A" }))).as_deref(), Some("name"));
+        assert_eq!(fix_key(&ds, &with(json!({ "shop": "bakery", "website": "https://a.example" }))).as_deref(), Some("website"));
+        assert_eq!(fix_key(&ds, &issue(Severity::Warning, "x", "x", String::new(), vec![p], None)), None);
+    }
+
+    #[test]
+    fn addresses_that_arent_one() {
+        let mut bb = B::new();
+        let ok = bb.node(0.0, 0.0, &[("shop", "bakery"), ("website", "example.com/menu"), ("opening_hours:url", "https://example.com/hours"), ("email", "info@example.com"), ("phone", "abc")]);
+        let bad = bb.node(0.0, 0.001, &[("shop", "bakery"), ("website", "asdad"), ("opening_hours:url", "nope"), ("email", "info.example.com")]);
+        let mut ds = bb.ds;
+        ds.finish_load();
+        let fields = ValueFields::of(&mapache_presets::PresetIndex::new(mapache_packs::manage::bundled_presets("en")));
+        let mut issues: Vec<Issue> = Vec::new();
+        field_value_check(&ds, Prim::Node(ok), &fields, &mut issues);
+        assert!(issues.is_empty(), "{issues:?}");
+        field_value_check(&ds, Prim::Node(bad), &fields, &mut issues);
+        let mut keys: Vec<&str> = issues.iter().map(|i| i.key.as_deref().unwrap()).collect();
+        keys.sort();
+        assert_eq!(keys, ["email", "opening_hours:url", "website"], "{issues:?}");
+        assert!(issues.iter().any(|i| i.detail.starts_with("website=asdad doesn't look like a valid")), "{issues:?}");
     }
 
     #[test]

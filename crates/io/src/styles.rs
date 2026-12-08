@@ -124,12 +124,11 @@ pub fn images(dir: &Path, main: &Path) -> Vec<(String, Vec<u8>)> {
             let p = e.path();
             if p.is_dir() {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| ["png", "jpg", "svg"].iter().any(|e| x.eq_ignore_ascii_case(e))) {
-                if let (Ok(b), Ok(rel)) = (std::fs::read(&p), p.strip_prefix(&base)) {
-                    if b.len() < 2 << 20 {
-                        out.push((rel.to_string_lossy().replace('\\', "/"), b));
-                    }
-                }
+            } else if p.extension().is_some_and(|x| ["png", "jpg", "svg"].iter().any(|e| x.eq_ignore_ascii_case(e)))
+                && let (Ok(b), Ok(rel)) = (std::fs::read(&p), p.strip_prefix(&base))
+                && b.len() < 2 << 20
+            {
+                out.push((rel.to_string_lossy().replace('\\', "/"), b));
             }
         }
     }

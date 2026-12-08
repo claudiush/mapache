@@ -357,11 +357,11 @@ mod tests {
         let new = ds.alloc_node(LatLon::from_degrees(0.0, 0.001));
         let mut c = Command::new("Add a bench");
         c.push(Edit::Flags { prim: Prim::Node(new), flags: crate::flags::MODIFIED });
-        c.push(Edit::Tags { prim: Prim::Node(new), tags: ds.tags_with(Prim::Node(new), &[("amenity", Some("bench"))]) });
+        c.push(Edit::Tags { prim: Prim::Node(new), tags: ds.tags_with(Prim::Node(new), [("amenity", Some("bench"))]) });
         h.commit(&mut ds, c);
         let mut c = Command::new("Edit");
         c.push(Edit::Coord { node: n, coord: LatLon::from_degrees(0.0, 0.0001) });
-        c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), &[("name", Some("Plaza"))]) });
+        c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), [("name", Some("Plaza"))]) });
         h.commit(&mut ds, c);
         let steps: Vec<_> = h.done_steps().collect();
         let (a, b) = (steps[0].summary, steps[1].summary);
@@ -385,11 +385,11 @@ mod tests {
         let mut h = History::default();
         assert!(h.original_tags(p).is_none(), "nothing changed it");
         let mut c = Command::new("Tag");
-        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, &[("amenity", Some("bench"))]) });
+        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, [("amenity", Some("bench"))]) });
         h.commit(&mut ds, c);
         let mut c = Command::new("Name");
-        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, &[("name", Some("Plaza"))]) });
-        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, &[("name", Some("Plaza Mayor"))]) });
+        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, [("name", Some("Plaza"))]) });
+        c.push(Edit::Tags { prim: p, tags: ds.tags_with(p, [("name", Some("Plaza Mayor"))]) });
         h.commit(&mut ds, c);
         assert!(h.original_tags(p).is_some_and(|t| t.is_empty()), "as loaded: no tags");
         h.undo(&mut ds);
@@ -428,7 +428,7 @@ mod tests {
         let mut h = History::default();
         let tag = |ds: &mut DataSet, n, v| {
             let mut c = Command::new("Tag");
-            c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), &[("name", Some(v))]) });
+            c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), [("name", Some(v))]) });
             c
         };
         let c = tag(&mut ds, a, "x");
@@ -499,7 +499,7 @@ mod tests {
         let n = Prim::Node(ds.find_node(1).unwrap());
         let mut h = History::default();
         let mut c = Command::new("Rename");
-        c.push(Edit::Tags { prim: n, tags: ds.tags_with(n, &[("name", Some("Mine"))]) });
+        c.push(Edit::Tags { prim: n, tags: ds.tags_with(n, [("name", Some("Mine"))]) });
         h.commit(&mut ds, c);
         h.undo(&mut ds);
         assert!(h.can_redo_on(&ds));
@@ -509,7 +509,7 @@ mod tests {
         assert_eq!(h.redo(&mut ds), None);
         assert_eq!((ds.tag(n, "name"), ds.meta(n).is_modified()), (Some("Theirs"), false));
         let mut c = Command::new("Rename");
-        c.push(Edit::Tags { prim: n, tags: ds.tags_with(n, &[("name", Some("Mine"))]) });
+        c.push(Edit::Tags { prim: n, tags: ds.tags_with(n, [("name", Some("Mine"))]) });
         h.commit(&mut ds, c);
         h.undo(&mut ds);
         ds.merge(&load(2, "Theirs"));
@@ -524,7 +524,7 @@ mod tests {
         let mut h = History::default();
         let set = |ds: &mut DataSet, v: &str| {
             let mut c = Command::new(v);
-            c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), &[("name", Some(v))]) });
+            c.push(Edit::Tags { prim: Prim::Node(n), tags: ds.tags_with(Prim::Node(n), [("name", Some(v))]) });
             c
         };
         let c = set(&mut ds, "a");

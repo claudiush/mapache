@@ -17,5 +17,5 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
     if missing.is_empty() {
         return;
     }
-    out.push(issue(Severity::Warning, "brand_tags", "Brand tags missing", format!("{} ({}): add {}", item.name, item.kind.label(), missing.join(", ")), vec![p], Some(Fix::new("Add the brand's tags", "tool.brand_set", json!({ "id": item.id, "only_missing": true })))));
+    out.push(issue(Severity::Warning, "brand_tags", "Brand tags missing", format!("{} ({}): add {}", item.name, item.kind.label(), missing.join(", ")), vec![p], Some(Fix::new("Add the brand's tags", "tool.brand_set", json!({ "id": item.id, "only_missing": true })))).on_key(&missing[0]));
 }

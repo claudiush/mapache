@@ -183,6 +183,7 @@ impl Gpu {
         self.back_line_buf = buffer(device, lines);
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn set_tile(&mut self, device: &wgpu::Device, id: TileId, ground: &[Vert], flat: &[(i32, Vec<Vert>)], tris: &[Vert], lines: &[Vert], lit: &[Vert]) {
         let flat = flat.iter().filter_map(|(order, v)| buffer(device, v).map(|(b, n)| (*order, b, n))).collect();
         self.tiles.insert(id, TileBufs { ground: buffer(device, ground), flat, tris: buffer(device, tris), lines: buffer(device, lines), lit: buffer(device, lit) });

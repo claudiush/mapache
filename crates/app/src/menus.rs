@@ -388,10 +388,10 @@ pub mod native {
 
         pub fn sync_checked(&self, checked: impl Fn(&str) -> Option<bool>) {
             for (id, it) in &self.items {
-                if let (Item::Check(c), Some(on)) = (it, checked(id)) {
-                    if c.is_checked() != on {
-                        c.set_checked(on);
-                    }
+                if let (Item::Check(c), Some(on)) = (it, checked(id))
+                    && c.is_checked() != on
+                {
+                    c.set_checked(on);
                 }
             }
         }

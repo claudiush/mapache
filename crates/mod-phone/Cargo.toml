@@ -1,0 +1,19 @@
+[package]
+name = "mapache-mod-phone"
+description = "Phone numbers module: phone, mobile, fax and WhatsApp numbers checked for the country they are in (opt-in)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mapache-core.workspace = true
+mapache-validator.workspace = true
+mapache-editor.workspace = true
+mapache-presets.workspace = true
+serde_json.workspace = true
+phonenumber = "0.3.10"
+
+[dev-dependencies]
+mapache-core = { workspace = true, features = ["testkit"] }

@@ -67,6 +67,7 @@ mod palette;
 mod props;
 mod radial;
 mod theme;
+mod ui;
 mod terrain;
 mod throttle;
 mod view3d;
@@ -812,10 +813,10 @@ impl App {
             id if mapache_editor::download::DOWNLOADS.contains(&id) => {
                 let mut params = call.params.clone();
                 let area = matches!(id, "osm.download" | "osm.download_polygon" | "osm.download_along");
-                if area && params.get("server").is_none() {
-                    if let Some(s) = &self.download_from {
-                        params["server"] = json!(s);
-                    }
+                if area && params.get("server").is_none()
+                    && let Some(s) = &self.download_from
+                {
+                    params["server"] = json!(s);
                 }
                 if id == "osm.download_along" && params.get("width").is_none() {
                     params["width"] = json!(self.along_width);
@@ -929,12 +930,11 @@ impl App {
             _ => {}
         }
         let tool = call.action.strip_prefix("tool.").map(str::to_string).filter(|id| self.editor.tool(id).is_some_and(|t| !t.info().params.is_empty()));
-        if let Some(id) = &tool {
-            if call.params.is_null() {
-                if let Some(p) = self.tool_params.get(id) {
-                    call.params = p.clone();
-                }
-            }
+        if let Some(id) = &tool
+            && call.params.is_null()
+            && let Some(p) = self.tool_params.get(id)
+        {
+            call.params = p.clone();
         }
         let selection_before: Vec<String> = match self.editor.layer() {
             Some(l) if tool.is_some() => l.ds.id_strings(l.selection.iter().copied()),
@@ -1308,7 +1308,7 @@ impl App {
                 self.history_win.shown = Some((id, versions));
             }
             Ok(loader::Done::Conflicts(fetched)) => {
-                if let Some((merged, open)) = self.on_target(target, |ed| ed.load_conflicts(fetched)) {
+                if let Some((merged, open)) = self.on_target(target, |ed| ed.load_conflicts(*fetched)) {
                     self.set_status(match (merged, open) {
                         (0, 0) => "No conflicts: the server has nothing newer than your edits".into(),
                         (m, 0) => trf("Merged {m} objects changed on the server; upload again", &[("m", &m)]),
@@ -1573,7 +1573,7 @@ impl App {
     fn remote_consent(&mut self, ctx: &egui::Context) {
         let Some(what) = self.remote_pending.first().and_then(remote::Command::needs_consent) else { return };
         let mut choice = None;
-        theme::modal(ctx, "remote-consent", |ui| {
+        let modal = theme::modal(ctx, "remote-consent", |ui| {
             ui.set_width(460.0);
             theme::dialog_title(ui, "shield-alert", tr("Allow this remote control request?"));
             ui.label(RichText::new(tr("A web page or another program on this computer asks Mapache to:")).weak());
@@ -1591,6 +1591,7 @@ impl App {
                 choice = Some(false);
             }
         });
+        let choice = choice.or_else(|| modal.should_close().then_some(false));
         if let Some(allow) = choice {
             let c = self.remote_pending.remove(0);
             if allow {
@@ -1688,11 +1689,11 @@ impl App {
                 None => agent::Consent::Allowed(Grants::NONE),
             });
             let trusted = self.settings.agents_no_ask || self.settings.agents_trusted.contains(&client);
-            let auto = auto.or_else(|| trusted.then(|| agent::Consent::Allowed(Grants { files: self.settings.agents_files, network: self.settings.agents_network })));
+            let auto = auto.or_else(|| trusted.then_some(agent::Consent::Allowed(Grants { files: self.settings.agents_files, network: self.settings.agents_network })));
             let mut decided = auto;
             if decided.is_none() {
                 let (choice, remember) = (&mut a.choice, &mut a.remember);
-                theme::modal(ctx, "agent-consent", |ui| {
+                let modal = theme::modal(ctx, "agent-consent", |ui| {
                     ui.set_width(480.0);
                     theme::dialog_title(ui, "bot", &trf("Let {client} work on your currently open data?", &[("client", &client)]));
                     ui.label(RichText::new(tr("An AI agent asks to read the data you have open and edit it. Each edit shows on the map, is marked as the agent's in the history and the changes, and can be undone. It can never upload. You review and upload.")).weak());
@@ -1713,6 +1714,9 @@ impl App {
                         decided = Some(agent::Consent::Refused);
                     }
                 });
+                if decided.is_none() && modal.should_close() {
+                    decided = Some(agent::Consent::Refused);
+                }
             }
             let mut save = false;
             if let (Some(agent::Consent::Allowed(g)), true) = (decided, a.remember) {
@@ -1752,7 +1756,7 @@ impl App {
             let what: Vec<&str> = missing.iter().map(|m| if m == "network" { tr("use the network") } else { tr("open and save files") }).collect();
             let mut decided = None;
             let mut always = self.agents.as_ref().is_some_and(|a| a.remember);
-            theme::modal(ctx, "agent-wants", |ui| {
+            let modal = theme::modal(ctx, "agent-wants", |ui| {
                 ui.set_width(480.0);
                 theme::dialog_title(ui, "bot", &trf("Let {client} {what}?", &[("client", &client), ("what", &what.join(&format!(" {} ", tr("and"))))]));
                 ui.label(RichText::new(trf("It needs it for “{action}”. You gave it access to the currently open data only.", &[("action", &label)])).weak());
@@ -1770,6 +1774,7 @@ impl App {
                     decided = Some(false);
                 }
             });
+            let decided = decided.or_else(|| modal.should_close().then_some(false));
             if let Some(a) = self.agents.as_mut() {
                 a.remember = always;
             }
@@ -1806,7 +1811,7 @@ impl App {
                 Err(_) => std::env::var_os("MAPACHE_AGENT_CONSENT").map(|_| true),
             };
             if decided.is_none() {
-                theme::modal(ctx, "agent-big-change", |ui| {
+                let modal = theme::modal(ctx, "agent-big-change", |ui| {
                     ui.set_width(480.0);
                     theme::dialog_title(ui, "bot", &trnf("Let {client} change {n} object?", "Let {client} change {n} objects?", count, &[("client", &client), ("n", &count)]));
                     ui.label(RichText::new(trf("“{step}” changes more than {limit} objects at once. It has been reverted pending your confirmation; if allowed, it will be reapplied and can still be undone.", &[("step", &name), ("limit", &agent::ASK_ABOVE)])).weak());
@@ -1822,6 +1827,9 @@ impl App {
                         decided = Some(false);
                     }
                 });
+                if decided.is_none() && modal.should_close() {
+                    decided = Some(false);
+                }
             }
             if let Some(allow) = decided {
                 let h = self.agents.as_mut().and_then(|a| a.held.take()).expect("held above");
@@ -1840,21 +1848,21 @@ impl App {
             Some(agent::Waiting::Then(..)) => true,
             None => false,
         };
-        if done && matches!(self.agents.as_ref().and_then(|a| a.waiting.as_ref()), Some(agent::Waiting::Then(..))) {
-            if let Some(agent::Waiting::Then(rx, call, client, grants)) = self.agents.as_mut().and_then(|a| a.waiting.take()) {
-                match rx.try_recv() {
-                    Ok(Ok(params)) => {
-                        let r = self.agent_run(&client, &grants, &call.action, params);
-                        call.answer(r);
-                    }
-                    Ok(Err(e)) => call.answer(Err(e)),
-                    Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        if let Some(a) = self.agents.as_mut() {
-                            a.waiting = Some(agent::Waiting::Then(rx, call, client, grants));
-                        }
-                    }
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => call.answer(Err("the download stopped".into())),
+        if done && matches!(self.agents.as_ref().and_then(|a| a.waiting.as_ref()), Some(agent::Waiting::Then(..)))
+            && let Some(agent::Waiting::Then(rx, call, client, grants)) = self.agents.as_mut().and_then(|a| a.waiting.take())
+        {
+            match rx.try_recv() {
+                Ok(Ok(params)) => {
+                    let r = self.agent_run(&client, &grants, &call.action, params);
+                    call.answer(r);
                 }
+                Ok(Err(e)) => call.answer(Err(e)),
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    if let Some(a) = self.agents.as_mut() {
+                        a.waiting = Some(agent::Waiting::Then(rx, call, client, grants));
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => call.answer(Err("the download stopped".into())),
             }
         }
         match self.agents.as_ref().and_then(|a| a.waiting.as_ref()) {
@@ -1918,7 +1926,7 @@ impl App {
                     Some(why) => call.answer(Err(why)),
                     None => {
                         let (tx, rx) = std::sync::mpsc::channel();
-                        crate::loader::reply(&tx, &ctx, work);
+                        crate::loader::reply(&tx, ctx, work);
                         if let Some(a) = self.agents.as_mut() {
                             a.waiting = Some(agent::Waiting::Then(rx, call, client, grants));
                         }
@@ -2699,10 +2707,10 @@ impl App {
 
     fn zoom_to_selection(&mut self) {
         let mut b = self.editor.layer().map(|l| l.ds.bbox_of(&l.selection)).unwrap_or(BBox::EMPTY);
-        if b.is_empty() {
-            if let Some(f) = self.editor.selected_feature() {
-                b = f.bbox();
-            }
+        if b.is_empty()
+            && let Some(f) = self.editor.selected_feature()
+        {
+            b = f.bbox();
         }
         if b.is_empty() {
             self.set_status(tr("Nothing selected to zoom to").into());
@@ -2816,7 +2824,7 @@ impl App {
             (copy, paste, i.modifiers.alt)
         });
         if copy && !self.editor.selection().is_empty() {
-            self.copy_selection(&ctx);
+            self.copy_selection(ctx);
             return;
         }
         if let Some(text) = paste {
@@ -3775,15 +3783,15 @@ impl eframe::App for App {
             if let Some(q) = self.debug.palette.take() {
                 self.palette.open_with(&q);
             }
-            if let Some(rows) = self.debug.members_pick.take() {
-                if let (Some(l), [Prim::Relation(_)]) = (self.editor.layer(), self.editor.selection()) {
-                    self.props.pick_members(self.editor.selection()[0], l.ds.generation(), &rows);
-                }
+            if let Some(rows) = self.debug.members_pick.take()
+                && let (Some(l), [Prim::Relation(_)]) = (self.editor.layer(), self.editor.selection())
+            {
+                self.props.pick_members(self.editor.selection()[0], l.ds.generation(), &rows);
             }
-            if std::mem::take(&mut self.debug.members_mode) {
-                if let [rel @ Prim::Relation(_)] = self.editor.selection() {
-                    self.props.edit_members_on_map(*rel);
-                }
+            if std::mem::take(&mut self.debug.members_mode)
+                && let [rel @ Prim::Relation(_)] = self.editor.selection()
+            {
+                self.props.edit_members_on_map(*rel);
             }
             if let Some((way, dir, i)) = self.debug.lane_pick.take() {
                 lanes_ui::set_picked(ui.ctx(), &way, Some((dir, i)));
@@ -4127,10 +4135,10 @@ impl eframe::App for App {
             self.log_window.open = !self.log_window.open;
         }
 
-        if self.review.open {
-            if self.review.refresh(&self.editor) {
-                self.map.change_overlay = Some(self.review.changes.clone());
-            }
+        if self.review.open
+            && self.review.refresh(&self.editor)
+        {
+            self.map.change_overlay = Some(self.review.changes.clone());
         }
 
         let analysis_on = self.editor.modules().any(|(m, on)| m.id == "analysis" && on);
@@ -4208,7 +4216,7 @@ impl eframe::App for App {
         if self.show_right {
             egui::Panel::right("props").frame(theme::panel_frame(ui.style())).default_size(340.0).min_size(310.0).show(ui, |ui| {
                 calls.extend(ui.scope(|ui| self.props.isolated(ui, &self.editor)).inner);
-                let scroll = egui::ScrollArea::vertical().show(ui, |ui| {
+                let scroll = ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     self.props.photo_layers = !self.photos.layers.is_empty();
                     self.props.photos_near = self.photos_along_selection();
                     self.props.drag_pans = self.map.drag_pans;
@@ -4250,7 +4258,8 @@ impl eframe::App for App {
                         app_cmds.push("view.isolate");
                     }
                 });
-                self.props.scrolls = scroll.content_size.y > scroll.inner_rect.height() + 0.5;
+                use crate::ui::ScrollOutputExt;
+                self.props.scrolls = scroll.overflows_y();
             });
         }
 
@@ -4496,50 +4505,50 @@ impl eframe::App for App {
             }
         }
 
-        if groups.is_empty() && !self.map.is_drawing() && self.map.pending_area.is_none() {
-            if let Some(f) = self.editor.selected_feature() {
-                let label = Some(f.label()).filter(|l| !l.is_empty()).unwrap_or_else(|| tr("Selected feature").into());
-                let is_area = f.is_area();
-                let has_lines = !f.lines().is_empty();
-                let pos = egui::pos2(self.map.rect.center().x, self.map.bottom_bars);
-                egui::Area::new(egui::Id::unique("reference_bar")).fixed_pos(pos).pivot(egui::Align2::CENTER_BOTTOM).order(egui::Order::Background).show(&ctx, |ui| {
-                    theme::bar_frame(ui.style()).show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(icons::with("map", &label));
-                            ui.separator();
-                            if is_area && ui.button(icons::with("cloud-download", tr("Download OSM data inside"))).clicked() {
-                                app_cmds.push("app.download_selected_polygon");
+        if groups.is_empty() && !self.map.is_drawing() && self.map.pending_area.is_none()
+            && let Some(f) = self.editor.selected_feature()
+        {
+            let label = Some(f.label()).filter(|l| !l.is_empty()).unwrap_or_else(|| tr("Selected feature").into());
+            let is_area = f.is_area();
+            let has_lines = !f.lines().is_empty();
+            let pos = egui::pos2(self.map.rect.center().x, self.map.bottom_bars);
+            egui::Area::new(egui::Id::unique("reference_bar")).fixed_pos(pos).pivot(egui::Align2::CENTER_BOTTOM).order(egui::Order::Background).show(&ctx, |ui| {
+                theme::bar_frame(ui.style()).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(icons::with("map", &label));
+                        ui.separator();
+                        if is_area && ui.button(icons::with("cloud-download", tr("Download OSM data inside"))).clicked() {
+                            app_cmds.push("app.download_selected_polygon");
+                        }
+                        if has_lines {
+                            let along = ui.button(icons::with("route", tr("Download along"))).on_hover_text(tr("Everything within this distance of the line (on each side)"));
+                            if along.clicked() {
+                                app_cmds.push("app.download_along_selected");
                             }
-                            if has_lines {
-                                let along = ui.button(icons::with("route", tr("Download along"))).on_hover_text(tr("Everything within this distance of the line (on each side)"));
-                                if along.clicked() {
-                                    app_cmds.push("app.download_along_selected");
+                            egui::ComboBox::from_id_salt("along_width").width(72.0).selected_text(format!("{} m", self.along_width)).show_ui(ui, |ui| {
+                                for w in [25.0, 50.0, 100.0, 250.0, 500.0, 1000.0] {
+                                    ui.selectable_value(&mut self.along_width, w, format!("{w} m"));
                                 }
-                                egui::ComboBox::from_id_salt("along_width").width(72.0).selected_text(format!("{} m", self.along_width)).show_ui(ui, |ui| {
-                                    for w in [25.0, 50.0, 100.0, 250.0, 500.0, 1000.0] {
-                                        ui.selectable_value(&mut self.along_width, w, format!("{w} m"));
-                                    }
-                                });
-                            }
-                            if ui.button(icons::with("square-dashed", tr("Rectangle"))).on_hover_text(tr("Ignore the polygon and drag a rectangle to download")).clicked() {
-                                calls.push(ActionCall::new("reference.clear", Value::Null));
-                                app_cmds.push("app.download_area");
-                            }
-                            ui.separator();
-                            if ui.button(icons::with("file-input", tr("Convert to data"))).on_hover_text(tr("Copy it into the data layer as new ways or points (simplified), to tag and upload; only from sources whose license allows it in OSM")).clicked() {
-                                calls.push(ActionCall::new("reference.to_data", json!({})));
-                            }
-                            ui.separator();
-                            if ui.button(icons::icon("scan")).on_hover_text(tr("Zoom to it")).clicked() {
-                                app_cmds.push("view.zoom_reference");
-                            }
-                            if ui.button(icons::icon("x")).on_hover_text(tr("Deselect")).clicked() {
-                                calls.push(ActionCall::new("reference.clear", Value::Null));
-                            }
-                        });
+                            });
+                        }
+                        if ui.button(icons::with("square-dashed", tr("Rectangle"))).on_hover_text(tr("Ignore the polygon and drag a rectangle to download")).clicked() {
+                            calls.push(ActionCall::new("reference.clear", Value::Null));
+                            app_cmds.push("app.download_area");
+                        }
+                        ui.separator();
+                        if ui.button(icons::with("file-input", tr("Convert to data"))).on_hover_text(tr("Copy it into the data layer as new ways or points (simplified), to tag and upload; only from sources whose license allows it in OSM")).clicked() {
+                            calls.push(ActionCall::new("reference.to_data", json!({})));
+                        }
+                        ui.separator();
+                        if ui.button(icons::icon("scan")).on_hover_text(tr("Zoom to it")).clicked() {
+                            app_cmds.push("view.zoom_reference");
+                        }
+                        if ui.button(icons::icon("x")).on_hover_text(tr("Deselect")).clicked() {
+                            calls.push(ActionCall::new("reference.clear", Value::Null));
+                        }
                     });
                 });
-            }
+            });
         }
 
         if self.debug.radial.is_some() && !self.editor.selection().is_empty() {
@@ -4732,13 +4741,13 @@ impl eframe::App for App {
         {
             let specs = if self.script_save.open || self.script_run.is_open() { self.editor.actions() } else { Vec::new() };
             let label = |id: &str| specs.iter().find(|s| s.id == id).map(|s| tr(&s.name).to_string()).unwrap_or_else(|| id.to_string());
-            if let Some(calls) = self.script_save.ui(&ctx, self.editor.journal(), &label) {
-                if let Some(p) = rfd::FileDialog::new().add_filter("JSON", &["json"]).set_file_name("steps.json").save_file() {
-                    let s = serde_json::to_string_pretty(&calls).unwrap_or_default();
-                    match mapache_io::atomic::write_bytes(&p, mapache_io::atomic::Keep::Durable, s.as_bytes()) {
-                        Ok(()) => self.set_status(trf("Steps saved to {path} (run them with Automation → Run Macro…)", &[("path", &p.display())])),
-                        Err(e) => self.warn(e),
-                    }
+            if let Some(calls) = self.script_save.ui(&ctx, self.editor.journal(), &label)
+                && let Some(p) = rfd::FileDialog::new().add_filter("JSON", &["json"]).set_file_name("steps.json").save_file()
+            {
+                let s = serde_json::to_string_pretty(&calls).unwrap_or_default();
+                match mapache_io::atomic::write_bytes(&p, mapache_io::atomic::Keep::Durable, s.as_bytes()) {
+                    Ok(()) => self.set_status(trf("Steps saved to {path} (run them with Automation → Run Macro…)", &[("path", &p.display())])),
+                    Err(e) => self.warn(e),
                 }
             }
             if let Some((name, calls)) = self.script_run.ui(&ctx, &label) {
@@ -4902,14 +4911,14 @@ impl eframe::App for App {
         self.imagery.browser_ui(&ctx, Some(center));
         self.imagery.address_ui(&ctx);
         self.imagery.view_center = LatLon::from_en(self.map.center);
-        if self.debug.offsets_pending {
-            if let Some(i) = self.imagery.layers.iter().position(|l| l.source.category == "photo") {
-                self.debug.offsets_pending = false;
-                if let Some((lat, lon, _)) = self.debug.view {
-                    self.imagery.view_center = LatLon::from_degrees(lat, lon);
-                }
-                self.imagery.ask_offsets(i, &ctx);
+        if self.debug.offsets_pending
+            && let Some(i) = self.imagery.layers.iter().position(|l| l.source.category == "photo")
+        {
+            self.debug.offsets_pending = false;
+            if let Some((lat, lon, _)) = self.debug.view {
+                self.imagery.view_center = LatLon::from_degrees(lat, lon);
             }
+            self.imagery.ask_offsets(i, &ctx);
         }
         self.imagery.offsets_ui(&ctx);
         if std::mem::take(&mut self.imagery.custom_changed) {
@@ -4917,14 +4926,13 @@ impl eframe::App for App {
             self.save_settings();
         }
         if let Ok(id) = std::env::var("MAPACHE_IMAGERY_ID") {
-            if !self.debug.imagery_added && !self.imagery.layers.iter().any(|l| l.source.id == id) {
-                if let Some(Ok(list)) = self.imagery.catalog(&ctx) {
-                    if let Some(s) = list.iter().find(|s| s.id == id).cloned() {
-                        self.debug.imagery_added = true;
-                        if let Err(e) = self.imagery.add_catalog(&s, &ctx) {
-                            self.warn(e);
-                        }
-                    }
+            if !self.debug.imagery_added && !self.imagery.layers.iter().any(|l| l.source.id == id)
+                && let Some(Ok(list)) = self.imagery.catalog(&ctx)
+                && let Some(s) = list.iter().find(|s| s.id == id).cloned()
+            {
+                self.debug.imagery_added = true;
+                if let Err(e) = self.imagery.add_catalog(&s, &ctx) {
+                    self.warn(e);
                 }
             }
         }

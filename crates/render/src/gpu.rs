@@ -224,6 +224,7 @@ impl Kit {
         Kit { module, layout, bgl }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn pipeline(&self, device: &wgpu::Device, format: wgpu::TextureFormat, vs: &str, fs: &str, stride: usize, attrs: &[wgpu::VertexAttribute], step: wgpu::VertexStepMode) -> wgpu::RenderPipeline {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(vs),

@@ -9,10 +9,10 @@ const KNOWN: &[&str] = &[
 ];
 
 pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
-    if let Prim::Relation(r) = p {
-        if is_restriction(ds, r) {
-            restriction_issues(ds, r, out);
-        }
+    if let Prim::Relation(r) = p
+        && is_restriction(ds, r)
+    {
+        restriction_issues(ds, r, out);
     }
 }
 
@@ -50,8 +50,8 @@ pub fn restriction_issues(ds: &DataSet, r: RelIdx, out: &mut Vec<Issue>) {
     let value = ds.tag(rp, "restriction");
     let partial = ds.tag_pairs(rp).any(|(k, _)| k.starts_with("restriction:"));
     match value {
-        Some(v) if !KNOWN.contains(&v) => out.push(issue(Severity::Warning, "turn_value", "Unknown kind of turn restriction", format!("restriction={v}"), vec![rp])),
-        None if !partial => out.push(issue(Severity::Warning, "turn_value", "Unknown kind of turn restriction", "no restriction tag".into(), vec![rp])),
+        Some(v) if !KNOWN.contains(&v) => out.push(issue(Severity::Warning, "turn_value", "Unknown kind of turn restriction", format!("restriction={v}"), vec![rp]).on_key("restriction")),
+        None if !partial => out.push(issue(Severity::Warning, "turn_value", "Unknown kind of turn restriction", "no restriction tag".into(), vec![rp]).on_key("restriction")),
         _ => {}
     }
     let [Prim::Node(n)] = vias[..] else { return };

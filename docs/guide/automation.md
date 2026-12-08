@@ -38,19 +38,23 @@ path or add its folder to your `PATH`.
 ## AI agents (MCP)
 
 `mapache-cli mcp` is a
-[Model Context Protocol](https://modelcontextprotocol.io) server so any
-MCP client can work alongside you in Mapache. Open **Settings →
-Automation** (also **Automation → AI Agents**): under **Connect an MCP
-client**, Mapache generates the exact configuration snippet with the
-full path to `mapache-cli` on your computer and the permissions you
-choose — either as JSON or as a command and arguments. Copy it into your
-client's config and restart the client. The JSON looks like this:
+[Model Context Protocol](https://modelcontextprotocol.io) server over
+`stdio` so any MCP client can work alongside you in Mapache. You do not
+run it manually in a terminal: you register the command in your MCP
+client, and the client starts `mapache-cli mcp` whenever you chat with
+your agent.
 
-```json
-{"mcpServers": {"mapache": {"command": "mapache-cli", "args": ["mcp", "--allow", "files"]}}}
-```
+Open **Settings → Automation** (also **Automation → AI Agents**): under
+**Connect an MCP client**, Mapache generates the exact configuration
+snippet with the full path to `mapache-cli` on your computer and the
+permissions you choose — either as JSON or as a command and arguments.
+Copy it into your client's config and restart the client.
 
-In the same settings view, you can:
+For a complete **step-by-step tutorial** — including exact paths, JSON
+escaping, first-run security prompts, and differences across **Linux,
+Windows, and macOS** — see [AI agents (MCP)](ai-agents.md).
+
+In **Settings → Automation**, you can:
 
 - **Enable or disable agents**: when disabled, any agent that connects
   is told so and pointed to where to turn agents on.
@@ -64,13 +68,15 @@ In the same settings view, you can:
   **Disconnect** on any of them (they also appear in the status bar),
   and review **Recent activity**.
 
-When Mapache is open, the agent works directly on your open data. Its
-edits appear live on the map and are labeled as the agent's in
-**History**. In **Changes to upload**, each agent's edits appear in
-their own group below yours with an **Undo its changes** button; a
-person icon flags objects modified by both you and the agent, and the
-upload review notes that an agent made part of the edits. When Mapache
-is closed, the agent runs in its own standalone session.
+When Mapache is open, the agent connects over a local token-protected
+bridge and works directly on your open data (`"mode": "app"`). Its edits
+appear live on the map and are labeled as the agent's in **History**. In
+**Changes to upload**, each agent's edits appear in their own group
+below yours with an **Undo its changes** button; a person icon flags
+objects modified by both you and the agent, and the upload review notes
+that an agent made part of the edits. When Mapache is closed, the agent
+runs in its own standalone session (`"mode": "own"`) using the `--allow`
+permissions from your client's config.
 
 Every action and MCP tool is documented in
 [Actions and MCP tools](actions-and-mcp.md).
@@ -86,6 +92,11 @@ mapache-cli do file.open '{"path":"city.osm.pbf"}' \
                selection.query '{"query":"shop -opening_hours"}' \
                data.export_geojson '{"path":"to-visit.geojson"}'
 ```
+
+On Windows PowerShell, put the whole command on one line (or use a
+backtick `` ` `` instead of `\`) and escape inner double quotes as `\"`
+if your shell strips them; on Command Prompt (`cmd.exe`), wrap JSON
+arguments in double quotes and escape inner quotes as `\"`.
 
 You can also record and replay lists of actions inside the app as
 **macros**:
@@ -155,27 +166,29 @@ When driving `serve` from an untrusted program, restrict its access with
 | `mapache-cli macro <file.json>` | Runs a macro saved from the app |
 | `mapache-cli serve [--allow …]` | Persistent line-by-line JSON interface for scripts and programs |
 | `mapache-cli mcp [--allow …]` | Starts the MCP server for AI agents |
-| `mapache-cli login`, `logout`, `whoami` | Manages OSM accounts shared with the app |
+| `mapache-cli login [--notes]`, `logout [<user>]`, `whoami` | Manages OSM accounts shared with the app (`--notes` requests permission to edit OSM notes) |
 | `mapache-cli stats <file>…` | Benchmarks how long files take to load |
 
 Running `mapache-cli` with no arguments prints this command list.
 
+### Environment variables
+
+- `MAPACHE_OSM_TOKEN` and `MAPACHE_OSM_SERVER`: authenticate scripted
+  runs without using the saved account file (`MAPACHE_OSM_SERVER`
+  accepts `"dev"`, `"live"` for openstreetmap.org, or a module server
+  key).
+- `MAPACHE_CONFIG_DIR`: overrides the settings folder (useful for
+  isolated scripts and tests).
+
 ## Troubleshooting
 
-- **The agent says AI agents are turned off**: enable them in
-  **Settings → Automation**.
-- **The agent runs, but nothing appears on the map**: Mapache was closed
-  when the agent started, so it opened a standalone session. Launch
-  Mapache and the agent's next call will connect to the app.
-- **"AI agents connect to the other Mapache window"**: only the first
-  Mapache window serves agents (a second window takes over automatically
-  once the first closes). Switch to the first window or close it.
-- **A call needs file or network access**: Mapache prompts you when it
-  happens. To allow it without prompting, check those options in
-  **Settings → Automation**.
 - **macOS refuses to run `mapache-cli` from Terminal**: just like the
   app on first launch, allow it in **System Settings → Privacy &
   Security**.
-- **The Automation Guide link doesn't open**: the menu link points to
-  this page on Mapache's website — you're already reading the same
-  guide.
+- **Windows SmartScreen blocks `mapache-cli.exe`**: run it once from
+  PowerShell and choose **More info → Run anyway**.
+- **Command not found**: `mapache-cli` is not added to `PATH`
+  automatically; call it with its full path (copied from **Settings →
+  Automation → For scripts**) or add its folder to `PATH`.
+- **Issues connecting an AI agent (MCP)**: see the OS-specific
+  [MCP troubleshooting guide](ai-agents.md#troubleshooting).

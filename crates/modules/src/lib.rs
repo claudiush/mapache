@@ -9,6 +9,7 @@ pub fn all() -> Vec<Box<dyn Module>> {
         Box::new(mapache_mod_buildings::Buildings),
         Box::new(mapache_mod_lanes::Lanes),
         Box::new(mapache_mod_hours::Hours),
+        Box::new(mapache_mod_phone::Phone),
         Box::new(mapache_mod_shapes::Shapes),
         Box::new(mapache_mod_sidewalks::Sidewalks),
         Box::new(mapache_mod_turns::Turns),
@@ -52,8 +53,7 @@ mod tests {
         unique.dedup();
         assert_eq!(unique.len(), ids.len(), "{ids:?}");
         let mut e = Editor::new();
-        let mut s = Settings::default();
-        s.enabled_modules = vec!["lanes".into()];
+        let s = Settings { enabled_modules: vec!["lanes".into()], ..Default::default() };
         register(&mut e, &s, chosen(&s));
         let on: Vec<&str> = e.modules().filter(|(_, on)| *on).map(|(m, _)| m.id).collect();
         assert_eq!(on, ["lanes"], "every module is opt-in; only the chosen one is on");

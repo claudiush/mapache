@@ -34,7 +34,7 @@ pub fn show(ui: &mut egui::Ui, c: &Crossings, out: &mut Vec<ActionCall>, hover: 
         if resp.clicked() {
             pick = i;
         }
-        let white = Color32::from_gray(235);
+        let white = crate::ui::diagram::marking_white();
         if a.crossing.is_empty() {
             p.circle(at, 8.0, ui.visuals().extreme_bg_color, Stroke::new(1.0, edge));
             p.text(at, egui::Align2::CENTER_CENTER, icons::icon("plus"), egui::FontId::proportional(12.0), ui.visuals().weak_text_color());
@@ -88,12 +88,12 @@ pub fn show(ui: &mut egui::Ui, c: &Crossings, out: &mut Vec<ActionCall>, hover: 
                 }
             }
             if a.crossing == "unknown" {
-                p.text(at + n * (half_across + 7.0), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(12.0), crate::theme::WARNING);
+                p.text(at + n * (half_across + 7.0), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(12.0), crate::theme::warning(ui));
             }
             if a.crossing == "traffic_signals" {
                 let light = at + n * (half_across + 6.0);
-                p.circle_filled(light, 4.0, Color32::from_rgb(0xe8, 0x50, 0x40));
-                p.circle_filled(light + n * 7.0, 4.0, crate::theme::GOOD);
+                p.circle_filled(light, 4.0, crate::theme::error(ui));
+                p.circle_filled(light + n * 7.0, 4.0, crate::theme::good(ui));
             }
         }
         if on || resp.hovered() {
@@ -121,18 +121,9 @@ pub fn show(ui: &mut egui::Ui, c: &Crossings, out: &mut Vec<ActionCall>, hover: 
 }
 
 fn choices(ui: &mut egui::Ui, title: &str, options: &[(&str, &str)], current: &str, pick: &mut dyn FnMut(Option<&str>)) {
-    ui.add_space(crate::theme::space::S);
-    ui.label(egui::RichText::new(title).size(crate::theme::size::SMALL).color(ui.visuals().weak_text_color()));
-    egui::Frame::new().fill(ui.visuals().faint_bg_color).stroke(ui.visuals().widgets.noninteractive.bg_stroke).corner_radius(crate::theme::ROW_RADIUS).inner_margin(crate::theme::space::XS).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(crate::theme::space::XS, crate::theme::space::XS);
-            for &(v, label) in options {
-                let on = current == v;
-                if ui.add(egui::Button::selectable(on, label)).clicked() && !on {
-                    pick((!v.is_empty()).then_some(v));
-                }
-            }
-        });
+    crate::ui::choice_group(ui, title, |ui| {
+        if let Some(v) = crate::ui::segmented_pick(ui, current, options) {
+            pick((!v.is_empty()).then_some(v));
+        }
     });
 }

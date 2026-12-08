@@ -35,31 +35,28 @@ impl StyleCatalog {
         if !self.open {
             return None;
         }
-        if let State::Loading(rx) = &self.state {
-            if let Some(r) = rx.take() {
-                self.state = match r {
-                    Ok(list) => State::Ready(list),
-                    Err(e) => State::Failed(e),
-                };
-            }
+        if let State::Loading(rx) = &self.state
+            && let Some(r) = rx.take()
+        {
+            self.state = match r {
+                Ok(list) => State::Ready(list),
+                Err(e) => State::Failed(e),
+            };
         }
         let lang = crate::i18n::current();
         let mut pick = None;
         let mut open = true;
         crate::theme::window(ctx, icons::with("palette", tr("JOSM map styles")), egui::Id::unique("style_catalog")).open(&mut open).collapsible(false).default_size([560.0, 520.0]).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(icons::with("search", tr("Find a style"))).desired_width(ui.available_width() - crate::theme::ROW));
+                crate::ui::search_field(ui, &mut self.search, tr("Find a style"), ui.available_width() - crate::ui::ROW);
                 crate::theme::info(ui, tr("Map paint styles from JOSM's list, drawn over the map style. Each has its author's license; they are downloaded on request. Rules Mapache can't draw yet are left out."));
             });
             match &self.state {
                 State::Idle | State::Loading(_) => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(crate::theme::hint(tr("Getting JOSM's list…")));
-                    });
+                    crate::ui::loading_row(ui, tr("Getting JOSM's list…"));
                 }
                 State::Failed(e) => {
-                    ui.label(crate::i18n::tr_msg(e));
+                    crate::ui::notice(ui, crate::ui::Status::Error, e);
                 }
                 State::Ready(list) => {
                     let q = crate::i18n::Search::new(&self.search);
@@ -68,7 +65,7 @@ impl StyleCatalog {
                         .filter(|e| q.finds(e.title(lang)) || q.finds(e.get_in("description", lang).unwrap_or("")))
                         .collect();
                     ui.label(crate::theme::hint(crate::i18n::trn("{n} style", "{n} styles", shown.len())));
-                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         for e in shown {
                             ui.horizontal(|ui| {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {

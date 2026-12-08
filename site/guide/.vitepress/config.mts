@@ -131,7 +131,10 @@ export default defineConfig({
       label: "English",
       lang: "en",
       description: "The user guide of Mapache, a desktop OpenStreetMap editor.",
-      themeConfig: { sidebar: sidebar("") },
+      themeConfig: {
+        sidebar: sidebar(""),
+        outline: { level: [2, 3] },
+      },
     },
     es: {
       label: "Español",
@@ -139,7 +142,7 @@ export default defineConfig({
       description: "La guía de usuario de Mapache, un editor de OpenStreetMap para escritorio.",
       themeConfig: {
         sidebar: sidebar("es/"),
-        outline: { label: "En esta página" },
+        outline: { level: [2, 3], label: "En esta página" },
         docFooter: { prev: "Anterior", next: "Siguiente" },
         darkModeSwitchLabel: "Apariencia",
         lightModeSwitchTitle: "Cambiar a claro",

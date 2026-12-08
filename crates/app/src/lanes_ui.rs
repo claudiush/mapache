@@ -331,12 +331,11 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: 
     let h = 96.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 3.0, Color32::from_gray(58));
+    painter.rect_filled(rect, 3.0, crate::ui::diagram::asphalt(ui));
     let metres_of = |d: &str, i: usize| lane_of(p, d, i).and_then(|l| l.width);
     let unit = rect.width() / strips.iter().map(|s| s.width(&metres_of, p.lane_width)).sum::<f32>().max(1.0);
-    let white = Color32::from_gray(225);
-    let yellow = Color32::from_rgb(0xe8, 0xc4, 0x3c);
-    let sel = crate::theme::emphasis(ui);
+    let white = crate::ui::diagram::marking_white();
+    let yellow = crate::ui::diagram::marking_yellow();
     let mut x = rect.left();
     for (k, strip) in strips.iter().enumerate() {
         let r = egui::Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(unit * strip.width(&metres_of, p.lane_width), h));
@@ -405,7 +404,7 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: 
         let resp = ui.interact(r, ui.scope_id().with(("lane", k)), Sense::click());
         let picked = pick.as_ref().is_some_and(|(d, i)| d == dir && *i == index);
         if picked {
-            painter.rect_stroke(r.shrink(2.0), 3.0, Stroke::new(2.0, sel), egui::StrokeKind::Inside);
+            painter.rect_stroke(r.shrink(2.0), 3.0, Stroke::new(2.0, crate::ui::diagram::selection_on_dark()), egui::StrokeKind::Inside);
         } else if resp.hovered() {
             painter.rect_filled(r.shrink(2.0), 3.0, Color32::from_white_alpha(14));
         }
@@ -796,11 +795,10 @@ pub fn show_connectivity(ui: &mut egui::Ui, c: &ConnectivityPanel, out: &mut Vec
     let r_out = (h.min(w) / 2.0 - 20.0).max(60.0);
     let lw = (r_out / (big + 4.0)).clamp(9.0, 16.0);
     let r_in = (c.arms.iter().map(|a| a.width * lw / 2.0).fold(0.0, f32::max) + 6.0).min(r_out * 0.6);
-    let road = Color32::from_gray(62);
-    let white = Color32::from_gray(225);
-    let yellow = Color32::from_rgb(0xe8, 0xc4, 0x3c);
+    let road = crate::ui::diagram::asphalt(ui);
+    let white = crate::ui::diagram::marking_white();
+    let yellow = crate::ui::diagram::marking_yellow();
     let blue = Color32::from_rgb(0x4a, 0x90, 0xd9);
-    let sel = crate::theme::emphasis(ui);
     let geo = |a: &mapache_editor::module::ConnArm| {
         let d = Vec2::new(a.dir[0], -a.dir[1]).normalized();
         (d, Vec2::new(-d.y, d.x))
@@ -912,7 +910,14 @@ pub fn show_connectivity(ui: &mut egui::Ui, c: &ConnectivityPanel, out: &mut Vec
             p.circle_stroke(at, r + 3.0, Stroke::new(2.0, Color32::from_rgb(0xff, 0xd0, 0x40)));
         }
         p.circle_filled(at, r, fill);
-        p.circle_stroke(at, r, Stroke::new(if hovered { 2.0 } else { 1.0 }, if picked || !incoming { white } else { sel }));
+        let ring = if picked || !incoming {
+            white
+        } else if hovered {
+            crate::ui::diagram::focus_on_dark()
+        } else {
+            Color32::from_gray(30)
+        };
+        p.circle_stroke(at, r, Stroke::new(if hovered { 2.0 } else { 1.0 }, ring));
         let font = egui::FontId::new((r * 1.35).min(if picked { 17.0 } else { 13.0 }), egui::FontFamily::Proportional);
         p.text(at, egui::Align2::CENTER_CENTER, text, font, ink);
     }

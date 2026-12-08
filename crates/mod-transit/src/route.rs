@@ -51,7 +51,7 @@ pub fn stop_area_wrong_roles(ds: &DataSet, r: RelIdx) -> Vec<(usize, Prim, &'sta
             Some("platform") => "platform",
             _ => "",
         };
-        let fits = role == want || (want != "" && role.starts_with(want) && (role.ends_with("_entry_only") || role.ends_with("_exit_only")));
+        let fits = role == want || (!want.is_empty() && role.starts_with(want) && (role.ends_with("_entry_only") || role.ends_with("_exit_only")));
         if !fits {
             out.push((i, m.prim, want));
         }
@@ -267,14 +267,14 @@ pub fn analyze_members(ds: &DataSet, r: RelIdx, members: &[Member]) -> Analysis 
                     a.stops.push((i, m.prim, Role::Platform));
                     continue;
                 }
-                if role != "" {
+                if !role.is_empty() {
                     a.wrong_roles.push((i, m.prim, ""));
                 }
                 seen_way = true;
-                if let Prim::Way(w) = m.prim {
-                    if ds.way(w).nodes.len() >= 2 {
-                        a.ways.push((i, w, Dir::Unknown));
-                    }
+                if let Prim::Way(w) = m.prim
+                    && ds.way(w).nodes.len() >= 2
+                {
+                    a.ways.push((i, w, Dir::Unknown));
                 }
             }
             Role::Other => {
@@ -291,10 +291,10 @@ pub fn analyze_members(ds: &DataSet, r: RelIdx, members: &[Member]) -> Analysis 
     walk(ds, mode, &mut a);
     let route_nodes: FxHashSet<NodeIdx> = a.chain.iter().copied().collect();
     for &(_, p, role) in &a.stops {
-        if let (Role::Stop, Prim::Node(n)) = (role, p) {
-            if !a.ways.is_empty() && !route_nodes.contains(&n) {
-                a.stops_off_route.push(p);
-            }
+        if let (Role::Stop, Prim::Node(n)) = (role, p)
+            && !a.ways.is_empty() && !route_nodes.contains(&n)
+        {
+            a.stops_off_route.push(p);
         }
     }
     if !a.ways.is_empty() && a.gaps.is_empty() {

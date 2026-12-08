@@ -131,8 +131,7 @@ fn write_ring(ds: &mut DataSet, cmd: &mut Command, w: WayIdx, ring: &Ring, at: L
                 n
             }
             None => {
-                let n = cmd.add_node(ds, to_map(at, rotation, p));
-                n
+                cmd.add_node(ds, to_map(at, rotation, p))
             }
         };
         nodes.push(n);

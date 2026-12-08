@@ -159,10 +159,10 @@ pub fn read_with<R: BufRead>(input: R, progress: Option<&Arc<Progress>>) -> Resu
 
     loop {
         events = events.wrapping_add(1);
-        if events % 65_536 == 0 {
-            if let Some(p) = progress {
-                p.check()?;
-            }
+        if events.is_multiple_of(65_536)
+            && let Some(p) = progress
+        {
+            p.check()?;
         }
         let ev = reader
             .read_event_into(&mut buf)
@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(esc("del\u{7f}"), "del\u{7f}");
         let (mut ds, _) = read(SAMPLE.as_bytes()).unwrap();
         let n = ds.find(OsmId { kind: OsmType::Node, id: 1 }).unwrap();
-        let tags = ds.tags_with(n, &[("name", Some("Bad\u{3}name"))]);
+        let tags = ds.tags_with(n, [("name", Some("Bad\u{3}name"))]);
         ds.apply_all(vec![mapache_core::Edit::Tags { prim: n, tags }]);
         let mut out = Vec::new();
         write(&ds, &mut out).unwrap();

@@ -191,10 +191,10 @@ impl Tool for SetCrossing {
             },
             "markings" => {
                 let Some(f) = found else { return Err("Draw the crossing first".into()) };
-                if let Some(v) = &value {
-                    if !MARKINGS.contains(&v.as_str()) {
-                        return Err(format!("markings can't be {v}"));
-                    }
+                if let Some(v) = &value
+                    && !MARKINGS.contains(&v.as_str())
+                {
+                    return Err(format!("markings can't be {v}"));
                 }
                 for p in std::iter::once(Prim::Node(f.node)).chain(f.way.map(Prim::Way)) {
                     let kind = match (ds.tag(p, "crossing"), value.as_deref()) {
@@ -204,7 +204,7 @@ impl Tool for SetCrossing {
                         (k, _) => k,
                     }
                     .map(str::to_string);
-                    let tags = ds.tags_with(p, &[("crossing:markings", value.as_deref()), ("crossing", kind.as_deref())]);
+                    let tags = ds.tags_with(p, [("crossing:markings", value.as_deref()), ("crossing", kind.as_deref())]);
                     cmd.push(Edit::Tags { prim: p, tags });
                 }
                 cmd.name = "Set a crossing's markings".into();
@@ -213,13 +213,13 @@ impl Tool for SetCrossing {
                 let Some(f) = found else { return Err("Draw the crossing first".into()) };
                 let Some(w) = f.way else { return Err("Draw the crossing first".into()) };
                 let (k, ok): (&str, &[&str]) = if key == "kerb" { ("kerb", KERBS) } else { ("tactile_paving", &["yes", "no"]) };
-                if let Some(v) = &value {
-                    if !ok.contains(&v.as_str()) {
-                        return Err(format!("{key} can't be {v}"));
-                    }
+                if let Some(v) = &value
+                    && !ok.contains(&v.as_str())
+                {
+                    return Err(format!("{key} can't be {v}"));
                 }
                 for kn in kerbs(ds, w) {
-                    let tags = ds.tags_with(Prim::Node(kn), &[(k, value.as_deref())]);
+                    let tags = ds.tags_with(Prim::Node(kn), [(k, value.as_deref())]);
                     cmd.push(Edit::Tags { prim: Prim::Node(kn), tags });
                 }
                 cmd.name = "Set a crossing's curbs".into();
@@ -259,7 +259,7 @@ fn retag_crossing(ds: &mut DataSet, cmd: &mut Command, f: &Found, v: &str) {
     cmd.push(Edit::Tags { prim: Prim::Node(f.node), tags });
     if let Some(w) = f.way {
         let kind = kind_tags(ds, Prim::Way(w), Some(v));
-        let tags = ds.tags_with(Prim::Way(w), &changes(&kind));
+        let tags = ds.tags_with(Prim::Way(w), changes(&kind));
         cmd.push(Edit::Tags { prim: Prim::Way(w), tags });
     }
 }
@@ -271,7 +271,7 @@ fn remove(ds: &mut DataSet, cmd: &mut Command, f: &Found) {
             if k == f.node {
                 continue;
             }
-            let others = ds.ways_of(k).into_iter().filter(|&o| o != w && ds.is_live(Prim::Way(o))).count();
+            let others = ds.ways_of(k).filter(|&o| o != w && ds.is_live(Prim::Way(o))).count();
             if others == 0 {
                 cmd.push(ds.delete_edit(Prim::Node(k)));
             }
@@ -285,7 +285,7 @@ fn remove(ds: &mut DataSet, cmd: &mut Command, f: &Found) {
     let tags = ds.tags_with(np, &drop);
     let bare = tags.is_empty();
     cmd.push(Edit::Tags { prim: np, tags });
-    let roads: Vec<WayIdx> = ds.ways_of(f.node).into_iter().filter(|&o| Some(o) != f.way && ds.is_live(Prim::Way(o))).collect();
+    let roads: Vec<WayIdx> = ds.ways_of(f.node).filter(|&o| Some(o) != f.way && ds.is_live(Prim::Way(o))).collect();
     if bare && roads.len() == 1 && ds.relations_of(np).is_empty() {
         let w = roads[0];
         let ns = &ds.way(w).nodes;
@@ -461,14 +461,13 @@ fn draw(ds: &mut DataSet, cmd: &mut Command, n: NodeIdx, arms: &[Arm], arm: &Arm
         let reach = across_at[if s > 0.0 { 0 } else { 1 }].map_or(half + beyond, |d| (d / slant).max(half + 0.3 / slant));
         let end_at = offset(o, across.0 * reach * s, across.1 * reach * s);
         let kerb = cmd.add_node(ds, kerb_at);
-        let tags = ds.tags_with(Prim::Node(kerb), &[("barrier", Some("kerb"))]);
+        let tags = ds.tags_with(Prim::Node(kerb), [("barrier", Some("kerb"))]);
         cmd.push(Edit::Tags { prim: Prim::Node(kerb), tags });
         let end = if crosses_a_street(ds, &[kerb_at, end_at], Some(arm.way)) {
             kerb
         } else {
             crossing_end_at(ds, end_at).or_else(|| join_sidewalk(ds, cmd, end_at)).unwrap_or_else(|| {
-                let e = cmd.add_node(ds, end_at);
-                e
+                cmd.add_node(ds, end_at)
             })
         };
         nodes.push((end, kerb));

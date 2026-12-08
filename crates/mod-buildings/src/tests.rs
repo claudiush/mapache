@@ -437,7 +437,7 @@ mod model_tests {
         assert!((a - 336.0).abs() < 1e-6, "{a}");
         for shape in ["flat", "gabled", "hipped"] {
             let mut tris = Vec::new();
-            model::solid(&outer, &[hole.clone()], &[], &self::shape(shape), Prim::Way(WayIdx(0)), &mut tris, &mut Vec::new());
+            model::solid(&outer, std::slice::from_ref(&hole), &[], &self::shape(shape), Prim::Way(WayIdx(0)), &mut tris, &mut Vec::new());
             let (area, _) = roof(&tris);
             assert!((area - 336.0).abs() < 1e-3, "{shape}: roof {area} m²");
             let inner: Vec<_> = tris.iter().filter(|t| !t.roof && t.p.iter().all(|v| v[0].abs() <= 4.0 + 1e-4 && v[1].abs() <= 4.0 + 1e-4)).collect();
@@ -739,7 +739,7 @@ mod parts_tests {
         assert_eq!(parts_of(&ds, Prim::Way(b)).len(), 3);
         assert_eq!(ds.way(b).nodes.len(), 9, "the outline takes the new nodes on its edges");
         let tall = parts_of(&ds, Prim::Way(b))[0];
-        let t = ds.tags_with(Prim::Way(tall), &[("height", Some("14"))]);
+        let t = ds.tags_with(Prim::Way(tall), [("height", Some("14"))]);
         let mut c = mapache_core::Command::new("t");
         c.push(mapache_core::Edit::Tags { prim: Prim::Way(tall), tags: t });
         ds.apply_all(c.edits);

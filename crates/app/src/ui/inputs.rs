@@ -1,0 +1,392 @@
+use eframe::egui::{self, RichText};
+
+use super::tokens::{ROW, radius, size, space};
+
+pub fn flagged<R>(ui: &mut egui::Ui, color: Option<egui::Color32>, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let Some(color) = color else { return add(ui) };
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        for look in [&mut w.inactive, &mut w.hovered] {
+            look.bg_stroke.color = color;
+        }
+        add(ui)
+    })
+    .inner
+}
+
+pub fn unflagged<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.scope(|ui| {
+        ui.visuals_mut().widgets = ui.ctx().global_style().visuals.widgets.clone();
+        add(ui)
+    })
+    .inner
+}
+
+pub fn search_field(ui: &mut egui::Ui, query: &mut String, placeholder: &str, width: f32) -> egui::Response {
+    let avail = ui.available_width().max(40.0);
+    let total_w = if width.is_finite() { width.min(avail).max(40.0) } else { avail };
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(total_w, ROW), egui::Sense::hover());
+    let v = ui.visuals();
+    let bg = v.text_edit_bg_color();
+    let frame_id = ui.next_auto_id();
+    let focused_prev = ui.data(|d| d.get_temp::<bool>(frame_id)).unwrap_or(false);
+    let border = if focused_prev || ui.rect_contains_pointer(rect) {
+        v.widgets.hovered.bg_stroke
+    } else {
+        v.widgets.inactive.bg_stroke
+    };
+    ui.painter().rect(rect, radius::M, bg, border, egui::StrokeKind::Inside);
+
+    let inner = rect.shrink2(egui::vec2(space::S + 1.0, 1.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.set_clip_rect(inner.intersect(ui.clip_rect()));
+    child.spacing_mut().item_spacing.x = space::S;
+    child.label(RichText::new(crate::icons::icon("search")).size(size::BODY).weak());
+    let clear_room = if query.is_empty() { 0.0 } else { size::ROW_ICON + space::S * 2.0 };
+    let edit_w = (child.available_width() - clear_room).max(20.0);
+    let mut resp = child.add(
+        egui::TextEdit::singleline(query)
+            .hint_text(placeholder)
+            .frame(egui::Frame::NONE)
+            .margin(egui::Margin::ZERO)
+            .align(egui::Align2::LEFT_CENTER)
+            .min_size(egui::vec2(edit_w, inner.height()))
+            .desired_width(edit_w),
+    );
+    if (resp.has_focus() || resp.lost_focus()) && !query.is_empty() && child.input(|i| i.key_pressed(egui::Key::Escape)) {
+        query.clear();
+        resp.mark_changed();
+    }
+    if !query.is_empty() {
+        let x = child
+            .add(egui::Button::new(RichText::new(crate::icons::icon("x")).size(size::ROW_ICON).weak()).frame(false))
+            .on_hover_text(crate::i18n::tr("Clear"));
+        if x.clicked() {
+            query.clear();
+            resp.mark_changed();
+        }
+    }
+    let focused = resp.has_focus();
+    ui.data_mut(|d| d.insert_temp(frame_id, focused));
+    resp
+}
+
+pub fn commit_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, add: impl FnOnce(&mut egui::Ui, &mut String) -> egui::Response) -> Option<String> {
+    let typed: Option<(String, String)> = ui.data(|d| d.get_temp(id)).filter(|(over, _): &(String, String)| over == shown);
+    let mut buf = typed.map_or_else(|| shown.to_string(), |(_, b)| b);
+    let r = add(ui, &mut buf);
+    let focused = r.has_focus();
+    let escaped = ui.input(|i| i.key_pressed(egui::Key::Escape));
+    let done = r.lost_focus() && !escaped && buf.trim() != shown;
+    ui.data_mut(|d| {
+        if focused {
+            d.insert_temp(id, (shown.to_string(), buf.clone()));
+        } else {
+            d.remove::<(String, String)>(id);
+        }
+    });
+    done.then(|| buf.trim().to_string())
+}
+
+pub fn ellipsize(s: &str, n: usize) -> String {
+    if s.chars().count() > n { s.chars().take(n.saturating_sub(1)).chain(['…']).collect() } else { s.to_string() }
+}
+
+pub fn copy_block(ui: &mut egui::Ui, name: &str, text: &str) {
+    let id = ui.make_persistent_id(("copy_block", name));
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal_top(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                let copied = ui.ctx().data(|d| d.get_temp::<f64>(id)).is_some_and(|t| ui.input(|i| i.time) - t < 1.5);
+                let (icon, tip) = if copied { ("check", crate::i18n::tr("Copied")) } else { ("copy", crate::i18n::tr("Copy")) };
+                if super::buttons::icon_button(ui, icon).on_hover_text(tip).clicked() {
+                    ui.ctx().copy_text(text.to_string());
+                    let now = ui.input(|i| i.time);
+                    ui.ctx().data_mut(|d| d.insert_temp(id, now));
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(1600));
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                    super::layout::Scroll::horizontal().id_salt(id.with("scroll")).show(ui, |ui| {
+                        ui.add(egui::Label::new(RichText::new(text).monospace()).extend());
+                    });
+                });
+            });
+        });
+    });
+}
+
+pub fn text_viewer(ui: &mut egui::Ui, lines: &[String], stick_to_bottom: bool) {
+    let row = ui.text_style_height(&egui::TextStyle::Monospace);
+    super::layout::Scroll::both().auto_shrink([false, false]).stick_to_bottom(stick_to_bottom).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        super::layout::virtual_rows(ui, row, lines.len(), |ui, i| {
+            ui.label(RichText::new(&lines[i]).monospace());
+        });
+    });
+}
+
+const STEP_ARROW: f32 = 14.0;
+const STEP_DELAY: f64 = 0.4;
+const STEP_EVERY: f64 = 0.06;
+
+pub struct Number<'a, N: egui::emath::Numeric> {
+    value: &'a mut N,
+    step: f64,
+    range: Option<std::ops::RangeInclusive<f64>>,
+    speed: Option<f64>,
+    suffix: String,
+    decimals: Option<usize>,
+    formatter: Option<Box<dyn 'a + Fn(f64, std::ops::RangeInclusive<usize>) -> String>>,
+    parser: Option<Box<dyn 'a + Fn(&str) -> Option<f64>>>,
+}
+
+impl<'a, N: egui::emath::Numeric> Number<'a, N> {
+    pub fn new(value: &'a mut N) -> Self {
+        Number { value, step: 1.0, range: None, speed: None, suffix: String::new(), decimals: None, formatter: None, parser: None }
+    }
+    pub fn range<M: egui::emath::Numeric>(mut self, range: std::ops::RangeInclusive<M>) -> Self {
+        self.range = Some(range.start().to_f64()..=range.end().to_f64());
+        self
+    }
+    pub fn speed(mut self, speed: impl Into<f64>) -> Self {
+        self.speed = Some(speed.into());
+        self
+    }
+    pub fn suffix(mut self, suffix: impl ToString) -> Self {
+        self.suffix = suffix.to_string();
+        self
+    }
+    pub fn fixed_decimals(mut self, decimals: usize) -> Self {
+        self.decimals = Some(decimals);
+        self
+    }
+    pub fn step(mut self, step: f64) -> Self {
+        self.step = step;
+        self
+    }
+    pub fn formatter(mut self, f: impl 'a + Fn(f64, std::ops::RangeInclusive<usize>) -> String) -> Self {
+        self.formatter = Some(Box::new(f));
+        self
+    }
+    pub fn parser(mut self, f: impl 'a + Fn(&str) -> Option<f64>) -> Self {
+        self.parser = Some(Box::new(f));
+        self
+    }
+}
+
+impl<N: egui::emath::Numeric> egui::Widget for Number<'_, N> {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let Number { value, step, range, speed, suffix, decimals, formatter, parser } = self;
+        let (lo, hi) = range.as_ref().map_or((f64::NEG_INFINITY, f64::INFINITY), |r| (*r.start(), *r.end()));
+        let mut drag = egui::DragValue::new(&mut *value).suffix(suffix);
+        if let Some(r) = range {
+            drag = drag.range(r);
+        }
+        if let Some(s) = speed {
+            drag = drag.speed(s);
+        }
+        if let Some(d) = decimals {
+            drag = drag.fixed_decimals(d);
+        }
+        if let Some(f) = formatter {
+            drag = drag.custom_formatter(f);
+        }
+        if let Some(p) = parser {
+            drag = drag.custom_parser(p);
+        }
+        let mut resp = ui
+            .scope(|ui| {
+                let s = ui.spacing_mut();
+                s.button_padding.x += STEP_ARROW;
+                s.interact_size.x += 2.0 * STEP_ARROW;
+                ui.add(drag)
+            })
+            .inner;
+        if resp.has_focus() {
+            return resp;
+        }
+        let now = value.to_f64();
+        let mut steps = 0i32;
+        for (dir, side) in [(-1i32, "less"), (1, "more")] {
+            let r = resp.rect;
+            let rect = if dir < 0 { egui::Rect::from_min_max(r.min, egui::pos2(r.min.x + STEP_ARROW, r.max.y)) } else { egui::Rect::from_min_max(egui::pos2(r.max.x - STEP_ARROW, r.min.y), r.max) };
+            let can = if dir < 0 { now > lo } else { now < hi };
+            let id = resp.id.with(side);
+            let arrow = ui.interact(rect, id, egui::Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::Default);
+            if can {
+                steps += dir * held_steps(ui, &arrow);
+            }
+            let v = ui.visuals();
+            if can && arrow.hovered() {
+                let w = v.widgets.hovered;
+                let round = w.corner_radius;
+                let corners = if dir < 0 { egui::CornerRadius { nw: round.nw, sw: round.sw, ..Default::default() } } else { egui::CornerRadius { ne: round.ne, se: round.se, ..Default::default() } };
+                ui.painter().rect_filled(rect.shrink(w.bg_stroke.width), corners, w.bg_fill);
+            }
+            if arrow.hovered() {
+                let w = v.widgets.hovered;
+                ui.painter().rect_stroke(resp.rect, w.corner_radius, w.bg_stroke, egui::StrokeKind::Inside);
+            }
+            let colour = if !can || !ui.is_enabled() { v.weak_text_color().gamma_multiply(0.4) } else if arrow.hovered() { v.strong_text_color() } else { v.weak_text_color() };
+            let (c, h) = (rect.center(), 3.5);
+            let tip = egui::pos2(c.x + dir as f32 * h / 2.0, c.y);
+            let back = c.x - dir as f32 * h / 2.0;
+            ui.painter().add(egui::Shape::line(vec![egui::pos2(back, c.y - h), tip, egui::pos2(back, c.y + h)], egui::Stroke::new(1.5, colour)));
+            resp = resp.union(arrow);
+        }
+        if steps != 0 {
+            let times = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
+            let next = ((now + steps as f64 * step * times).clamp(lo, hi) * 1e6).round() / 1e6;
+            if next != now {
+                *value = N::from_f64(next);
+                resp.mark_changed();
+            }
+        }
+        resp
+    }
+}
+
+fn held_steps(ui: &egui::Ui, arrow: &egui::Response) -> i32 {
+    let id = arrow.id;
+    if !arrow.is_pointer_button_down_on() {
+        ui.data_mut(|d| d.remove::<u32>(id));
+        return 0;
+    }
+    let (now, start) = ui.input(|i| (i.time, i.pointer.press_start_time()));
+    let held = now - start.unwrap_or(now);
+    let due = 1 + if held > STEP_DELAY { ((held - STEP_DELAY) / STEP_EVERY) as u32 + 1 } else { 0 };
+    let done = ui.data(|d| d.get_temp::<u32>(id)).unwrap_or(0);
+    ui.data_mut(|d| d.insert_temp(id, due));
+    ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(STEP_EVERY));
+    due.saturating_sub(done) as i32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, RawInput, pos2};
+
+    fn frame(ctx: &egui::Context, v: &mut f64, events: Vec<Event>, modifiers: Modifiers) -> egui::Rect {
+        frame_cursor(ctx, v, events, modifiers).0
+    }
+
+    fn frame_cursor(ctx: &egui::Context, v: &mut f64, mut events: Vec<Event>, modifiers: Modifiers) -> (egui::Rect, egui::CursorIcon) {
+        let mut rect = egui::Rect::NOTHING;
+        events.insert(0, Event::ModifiersChanged(modifiers));
+        let input = RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| {
+            rect = ui.add(Number::new(v).range(0.0..=3.0).step(0.5).suffix(" m")).rect;
+        });
+        out.textures_delta.clear();
+        (rect, out.platform_output.cursor_icon)
+    }
+
+    fn click(ctx: &egui::Context, v: &mut f64, at: egui::Pos2, modifiers: Modifiers) {
+        let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers };
+        frame(ctx, v, vec![Event::PointerMoved(at), button(true)], modifiers);
+        frame(ctx, v, vec![button(false)], modifiers);
+        frame(ctx, v, vec![Event::PointerGone], Modifiers::NONE);
+    }
+
+    #[test]
+    fn the_arrows_step_the_number() {
+        let ctx = egui::Context::default();
+        let mut v = 1.0;
+        let r = frame(&ctx, &mut v, Vec::new(), Modifiers::NONE);
+        let (less, more) = (pos2(r.left() + 4.0, r.center().y), pos2(r.right() - 4.0, r.center().y));
+        click(&ctx, &mut v, more, Modifiers::NONE);
+        assert_eq!(v, 1.5);
+        click(&ctx, &mut v, less, Modifiers::NONE);
+        click(&ctx, &mut v, less, Modifiers::NONE);
+        assert_eq!(v, 0.5);
+        click(&ctx, &mut v, more, Modifiers::SHIFT);
+        assert_eq!(v, 3.0);
+        click(&ctx, &mut v, more, Modifiers::NONE);
+        assert_eq!(v, 3.0);
+    }
+
+    #[test]
+    fn only_the_middle_drags() {
+        let ctx = egui::Context::default();
+        let mut v = 1.0;
+        let r = frame(&ctx, &mut v, Vec::new(), Modifiers::NONE);
+        let less = pos2(r.left() + 4.0, r.center().y);
+        frame(&ctx, &mut v, vec![Event::PointerMoved(less)], Modifiers::NONE);
+        assert_eq!(frame_cursor(&ctx, &mut v, Vec::new(), Modifiers::NONE).1, egui::CursorIcon::Default);
+        frame(&ctx, &mut v, vec![Event::PointerMoved(r.center())], Modifiers::NONE);
+        assert_ne!(frame_cursor(&ctx, &mut v, Vec::new(), Modifiers::NONE).1, egui::CursorIcon::Default);
+        let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(&ctx, &mut v, vec![Event::PointerMoved(less), button(less, true)], Modifiers::NONE);
+        let far = pos2(less.x + 60.0, less.y);
+        frame(&ctx, &mut v, vec![Event::PointerMoved(far)], Modifiers::NONE);
+        frame(&ctx, &mut v, vec![button(far, false)], Modifiers::NONE);
+        assert_eq!(v, 0.5);
+    }
+
+    #[test]
+    fn search_field_clears_on_escape_when_focused() {
+        let ctx = egui::Context::default();
+        let mut query = "highway".to_string();
+        let run = |events: Vec<Event>, q: &mut String| {
+            let mut changed = false;
+            let mut r = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(RawInput { events, ..Default::default() }, |ui| {
+                let resp = search_field(ui, q, "Search", 200.0);
+                r = resp.rect;
+                changed = resp.changed();
+            });
+            out.textures_delta.clear();
+            (r, changed)
+        };
+        let (rect, _) = run(Vec::new(), &mut query);
+        let mid = rect.center();
+        let btn = |pressed| Event::PointerButton { pos: mid, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        run(vec![Event::PointerMoved(mid), btn(true)], &mut query);
+        run(vec![btn(false)], &mut query);
+        let (_, changed) = run(
+            vec![Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }],
+            &mut query,
+        );
+        assert!(changed);
+        assert!(query.is_empty());
+    }
+
+    #[test]
+    fn search_field_never_grows_side_panel_across_frames() {
+        let ctx = egui::Context::default();
+        let mut left_q = String::new();
+        let mut right_q = String::new();
+        let mut left_widths = Vec::new();
+        let mut right_widths = Vec::new();
+        for _ in 0..12 {
+            let input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))),
+                ..Default::default()
+            };
+            let mut lw = 0.0;
+            let mut rw = 0.0;
+            let mut out = ctx.run_ui(input, |ui| {
+                lw = egui::Panel::left("left").default_size(260.0).min_size(220.0).show(ui, |ui| {
+                    crate::ui::scroll(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add_space(28.0);
+                            search_field(ui, &mut left_q, "Filter relations", ui.available_width());
+                        });
+                    });
+                }).response.rect.width();
+                rw = egui::Panel::right("props").default_size(340.0).min_size(310.0).show(ui, |ui| {
+                    crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        search_field(ui, &mut right_q, "Search presets", f32::INFINITY);
+                    });
+                }).response.rect.width();
+                egui::CentralPanel::default().show(ui, |_| {});
+            });
+            out.textures_delta.clear();
+            left_widths.push(lw);
+            right_widths.push(rw);
+        }
+        assert!((left_widths[1] - left_widths[11]).abs() < 0.5, "left panel grew across frames: {left_widths:?}");
+        assert!((right_widths[1] - right_widths[11]).abs() < 0.5, "right panel grew across frames: {right_widths:?}");
+    }
+}

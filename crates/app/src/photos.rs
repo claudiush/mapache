@@ -81,7 +81,7 @@ pub struct Photos {
     pub open: Option<usize>,
     pictures: crate::cache::Recent<String, Result<TextureHandle, String>, 16>,
     loading: std::collections::HashSet<String>,
-    picture_chan: Option<(std::sync::mpsc::Sender<(String, Result<egui::ColorImage, String>)>, Receiver<(String, Result<egui::ColorImage, String>)>)>,
+    picture_chan: Option<(std::sync::mpsc::Sender<Picture>, Receiver<Picture>)>,
     folders: Vec<(Receiver<(Vec<Photo>, usize)>, bool)>,
     pub folders_done: Vec<FolderDone>,
 }
@@ -361,6 +361,8 @@ fn mapillary_picture(id: &str, token: &str) -> Result<String, String> {
 }
 
 pub type Failed = Vec<(Source, String)>;
+
+type Picture = (String, Result<egui::ColorImage, String>);
 
 enum Msg {
     Part(Vec<Photo>),

@@ -187,7 +187,7 @@ impl Tool for SetLanes {
                 }
                 let mut cmd = Command::new("Set a road's lanes");
                 if ds.tag(Prim::Way(w), "divider") != value {
-                    let t = ds.tags_with(Prim::Way(w), &[("divider", value)]);
+                    let t = ds.tags_with(Prim::Way(w), [("divider", value)]);
                     cmd.push(Edit::Tags { prim: Prim::Way(w), tags: t });
                 }
                 return Ok(Output { command: cmd, select: None });
@@ -246,320 +246,6 @@ impl Tool for SetLanes {
         l.tagged = true;
         let changes = tags::write(ds, w, &l);
         Ok(lanes_output(ds, w, &changes))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mapache_core::{LatLon, Meta, WayIdx};
-    use serde_json::json;
-
-    use crate::test_road as road;
-
-    fn crossing(out: f64, skew: f64) -> (DataSet, mapache_core::WayIdx) {
-        use mapache_core::{LatLon, Meta};
-        let mut ds = DataSet::new();
-        let m = |id| Meta { id, version: 1, ..Default::default() };
-        let d = out / 111_000.0;
-        let a = ds.load_node(m(1), Default::default(), LatLon::from_degrees(0.0, 0.0));
-        let b = ds.load_node(m(2), Default::default(), LatLon::from_degrees(0.0, 0.001));
-        let kerb = ds.make_tags([("barrier", "kerb")]);
-        let n = ds.load_node(m(3), kerb.clone(), LatLon::from_degrees(d, 0.001 + skew / 111_000.0));
-        let s = ds.load_node(m(4), kerb, LatLon::from_degrees(-d, 0.001));
-        let t = ds.make_tags([("highway", "secondary"), ("lanes", "2")]);
-        let w = ds.load_way(m(100), t, vec![a, b]);
-        let c = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
-        ds.load_way(m(101), c, vec![n, b, s]);
-        ds.finish_load();
-        (ds, w)
-    }
-
-    #[test]
-    fn kerbs_out_of_line_only_when_the_fix_moves_them() {
-        let (ds, w) = crossing(4.0, 2.0);
-        assert!(!kerbs_out_of_line(&ds, w).is_empty(), "near and askew: warned and snapped");
-        assert!(!kerbs_to_snap(&ds, w).is_empty());
-        let (ds, w) = crossing(30.0, 4.0);
-        assert!(kerbs_to_snap(&ds, w).is_empty(), "kerbs past 20 m aren't moved");
-        assert!(kerbs_out_of_line(&ds, w).is_empty(), "so they aren't warned about");
-    }
-
-    fn set(ds: &mut DataSet, params: Value) -> Result<(), String> {
-        let out = SetLanes.run(ds, &[], &params)?;
-        ds.apply_all(out.command.edits);
-        Ok(())
-    }
-
-    fn lane_tags(ds: &DataSet, w: WayIdx) -> Vec<String> {
-        let mut v: Vec<String> = ds.tag_pairs(Prim::Way(w)).filter(|(k, _)| k.contains("lanes")).map(|(k, v)| format!("{k}={v}")).collect();
-        v.sort();
-        v
-    }
-
-    #[test]
-    fn counts_and_arrows_on_a_two_way_road() {
-        let (mut ds, w) = road(&[("highway", "secondary")]);
-        assert!(set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).is_err());
-        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
-        assert!(lane_tags(&ds, w).is_empty(), "tidy doesn't map lanes");
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "2" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes:forward=2"]);
-        assert_eq!(tags::read(&ds, w).backward.len(), 0);
-        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "count", "value": "1" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes:backward=1", "lanes:forward=2", "lanes=3"]);
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "through;left" })).unwrap();
-        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes:backward=1", "lanes:both_ways=1", "lanes:forward=2", "lanes=4", "turn:lanes:both_ways=left", "turn:lanes:forward=left;through|none"]);
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": null })).unwrap();
-        assert!(!lane_tags(&ds, w).iter().any(|t| t.starts_with("turn:lanes:forward")));
-        assert!(lane_tags(&ds, w).contains(&"turn:lanes:both_ways=left".to_string()));
-    }
-
-    #[test]
-    fn down_to_no_lanes() {
-        let (mut ds, w) = road(&[("highway", "residential"), ("oneway", "yes"), ("lanes", "1")]);
-        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "0" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=0"]);
-        let l = tags::read(&ds, w);
-        assert!(l.tagged && l.total() == 0);
-        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "1" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=1"]);
-        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "0" })).unwrap();
-        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "count", "value": "0" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=0"]);
-        let mut issues = Vec::new();
-        crate::checks::check(&ds, Prim::Way(w), &mut issues);
-        assert!(issues.is_empty(), "{issues:?}");
-    }
-
-    #[test]
-    fn a_one_way_road_uses_the_plain_keys() {
-        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "turns", "lane": 1, "value": "right" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=none|right"]);
-        assert!(set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).is_err());
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "turns", "lane": 0, "value": "up" })).is_err());
-        set(&mut ds, json!({ "way": "w100", "key": "turns", "lane": 0, "value": "slide_left" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=slide_left|right"]);
-    }
-
-    #[test]
-    fn a_contraflow_bus_lane_stays() {
-        let (mut ds, w) = road(&[
-            ("highway", "primary"),
-            ("oneway", "yes"),
-            ("oneway:bus", "no"),
-            ("lanes", "3"),
-            ("lanes:forward", "2"),
-            ("lanes:backward", "1"),
-            ("bus:lanes:backward", "designated"),
-        ]);
-        let l = tags::read(&ds, w);
-        assert_eq!((l.forward.len(), l.backward.len()), (2, 1));
-        assert!(l.backward[0].is_bus());
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["bus:lanes:backward=designated", "lanes:backward=1", "lanes:forward=2", "lanes=3", "turn:lanes:forward=left|none"]);
-        let mut issues = Vec::new();
-        crate::checks::check(&ds, Prim::Way(w), &mut issues);
-        assert!(!issues.iter().any(|i| i.code == "ln_oneway_directional"), "{issues:?}");
-    }
-
-    #[test]
-    fn keys_not_understood_stay() {
-        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2"), ("width:lanes", "3.25|3.25"), ("change:lanes", "no|no"), ("lanes:bus", "1")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "width:lanes"), Some("3.25|3.25"));
-        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), Some("no|no"));
-        assert_eq!(ds.tag(Prim::Way(w), "lanes:bus"), Some("1"));
-        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("width:lanes:forward", "3|3.5")]);
-        assert_eq!(tags::read(&ds, w).forward[1].width, "3.5");
-        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2", "width:lanes=3|3.5"]);
-    }
-
-    #[test]
-    fn bus_and_bike_lanes() {
-        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
-        set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 1, "value": "yes" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["bus:lanes=yes|designated", "lanes=2"]);
-        set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 1, "value": "no" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
-        set(&mut ds, json!({ "way": "w100", "key": "cycle", "side": "right", "value": "lane" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "cycleway:right"), Some("lane"));
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "cycle", "side": "right", "value": "wide" })).is_err());
-        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
-        set(&mut ds, json!({ "way": "w100", "key": "cycle_oneway", "side": "right", "value": "-1" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "cycleway:right:oneway"), Some("-1"));
-        set(&mut ds, json!({ "way": "w100", "key": "access", "mode": "hgv", "lane": 1, "value": "no" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "hgv:lanes"), Some("|no"));
-        set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "3.5" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "width:lanes"), Some("3.5|"));
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "30" })).is_err());
-        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "not_right" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), Some("not_right|yes"));
-        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "yes" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), None);
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "maybe" })).is_err());
-        set(&mut ds, json!({ "way": "w100", "key": "placement", "lane": 0, "value": "right_of" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "placement"), Some("right_of:1"));
-        assert_eq!(tags::read(&ds, w).placement, Some(tags::Placement { dir: "forward", lane: 0, at: 1 }));
-        set(&mut ds, json!({ "way": "w100", "key": "placement", "value": null })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "placement"), None);
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "placement", "lane": 5, "value": "left_of" })).is_err());
-    }
-
-    #[test]
-    fn a_centre_turn_lane_says_it_is_for_turning() {
-        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes:both_ways=1", "lanes=3", "turn:lanes:both_ways=left"]);
-        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "0" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
-        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2"), ("driving_side", "left")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "turn:lanes:both_ways"), Some("right"));
-        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "3"), ("lanes:both_ways", "1"), ("turn:lanes:both_ways", "left;through")]);
-        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
-        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "2" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "turn:lanes:both_ways"), Some("left;through"));
-    }
-
-    #[test]
-    fn divider_between_ways() {
-        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2")]);
-        set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "double_solid_line" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "divider"), Some("double_solid_line"));
-        assert_eq!(tags::read(&ds, w).divider.as_deref(), Some("double_solid_line"));
-        set(&mut ds, json!({ "way": "w100", "key": "divider", "value": null })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "divider"), None);
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "hedge" })).is_err());
-        let (mut ds, _) = road(&[("highway", "residential"), ("oneway", "yes")]);
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "no" })).is_err());
-    }
-
-    #[test]
-    fn parking_by_side() {
-        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2"), ("parking:lane:both", "parallel")]);
-        set(&mut ds, json!({ "way": "w100", "key": "parking_tidy" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "parking:both"), Some("lane"));
-        assert_eq!(ds.tag(Prim::Way(w), "parking:lane:both"), None);
-        set(&mut ds, json!({ "way": "w100", "key": "parking", "side": "left", "value": "no" })).unwrap();
-        set(&mut ds, json!({ "way": "w100", "key": "parking_orientation", "side": "right", "value": "diagonal" })).unwrap();
-        let tags: Vec<String> = { let mut v: Vec<String> = ds.tag_pairs(Prim::Way(w)).filter(|(k, _)| k.starts_with("parking")).map(|(k, v)| format!("{k}={v}")).collect(); v.sort(); v };
-        assert_eq!(tags, ["parking:left=no", "parking:right:orientation=diagonal", "parking:right=lane"]);
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "parking", "side": "left", "value": "garage" })).is_err());
-        set(&mut ds, json!({ "way": "w100", "key": "parking_restriction", "side": "left", "value": "no_stopping" })).unwrap();
-        set(&mut ds, json!({ "way": "w100", "key": "parking_maxstay", "side": "right", "value": "2 hours" })).unwrap();
-        assert_eq!(ds.tag(Prim::Way(w), "parking:left:restriction"), Some("no_stopping"));
-        assert_eq!(ds.tag(Prim::Way(w), "parking:right:maxstay"), Some("2 hours"));
-        assert!(set(&mut ds, json!({ "way": "w100", "key": "parking_restriction", "side": "left", "value": "never" })).is_err());
-    }
-
-    #[test]
-    fn split_where_the_lanes_change() {
-        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
-        let (t, role) = (ds.make_tags([("type", "route"), ("route", "bus")]), ds.intern(""));
-        let route = ds.load_relation(Meta { id: 300, version: 1, ..Default::default() }, t, vec![mapache_core::Member { prim: Prim::Way(w), role }]);
-        ds.finish_load();
-        let out = SplitLanes.run(&mut ds, &[], &json!({ "way": "w100", "at": [0.00001, 0.0005] })).unwrap();
-        let after = out.select.clone().unwrap();
-        ds.apply_all(out.command.edits);
-        let Prim::Way(b) = after[0] else { panic!() };
-        assert_ne!(b, w);
-        assert_eq!((ds.way(w).nodes.len(), ds.way(b).nodes.len()), (2, 2));
-        assert_eq!(ds.way(w).nodes[1], ds.way(b).nodes[0]);
-        assert_eq!(ds.tag(Prim::Way(b), "lanes"), Some("2"));
-        assert_eq!(ds.relation(route).members.iter().map(|m| m.prim).collect::<Vec<_>>(), vec![Prim::Way(w), Prim::Way(b)]);
-        assert!(SplitLanes.run(&mut ds, &[], &json!({ "way": "w100", "at": [0.0, 0.0] })).is_err());
-    }
-
-    #[test]
-    fn kerbs_snapped_to_the_edges() {
-        let mut ds = DataSet::new();
-        let node = |ds: &mut DataSet, id: i64, lat: f64, lon: f64| ds.load_node(Meta { id, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(lat, lon));
-        let (a, m, b) = (node(&mut ds, 1, 0.0, 0.0), node(&mut ds, 2, 0.0, 0.0005), node(&mut ds, 3, 0.0, 0.001));
-        let kerb = ds.make_tags([("barrier", "kerb")]);
-        let k1 = ds.load_node(Meta { id: 4, version: 1, ..Default::default() }, kerb.clone(), LatLon::from_degrees(0.00005, 0.0005));
-        let k2 = ds.load_node(Meta { id: 5, version: 1, ..Default::default() }, kerb, LatLon::from_degrees(-0.00005, 0.0005));
-        let t = ds.make_tags([("highway", "primary"), ("lanes", "2")]);
-        ds.load_way(Meta { id: 100, version: 1, ..Default::default() }, t, vec![a, m, b]);
-        let t = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
-        ds.load_way(Meta { id: 200, version: 1, ..Default::default() }, t, vec![k1, m, k2]);
-        ds.finish_load();
-        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
-        ds.apply_all(out.command.edits);
-        for k in [k1, k2] {
-            let d = mapache_core::geodesy::distance(ds.coord(k), ds.coord(m));
-            assert!((d - 3.2).abs() < 0.01, "{d}");
-        }
-        assert!(SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).is_err());
-        ds.apply_all(vec![Edit::Coord { node: k1, coord: LatLon::from_degrees(0.00003, 0.00056) }]);
-        let road = ds.find_way(100).unwrap();
-        assert_eq!(kerbs_out_of_line(&ds, road), vec![m]);
-        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
-        ds.apply_all(out.command.edits);
-        let (p1, pm, p2) = (ds.coord(k1).project(), ds.coord(m).project(), ds.coord(k2).project());
-        let cross = (p1.x - pm.x) * (p2.y - pm.y) - (p1.y - pm.y) * (p2.x - pm.x);
-        assert!(cross.abs() < 1e-3, "{cross}");
-        assert!(kerbs_out_of_line(&ds, road).is_empty());
-        let (p1, pm) = (ds.coord(k1).project(), ds.coord(m).project());
-        let to = mapache_core::EastNorth::new(p1.x + 4.0, p1.y + 3.0);
-        let (k_new, other) = kerb_drag(&ds, k1, to).unwrap();
-        assert!((k_new.y - p1.y).abs() < 1e-6 && (k_new.x - p1.x - 4.0).abs() < 1e-6);
-        let (o, o_new) = other.unwrap();
-        assert_eq!(o, k2);
-        let cross = (k_new.x - pm.x) * (o_new.y - pm.y) - (k_new.y - pm.y) * (o_new.x - pm.x);
-        assert!(cross.abs() < 1e-6, "{cross}");
-        assert!(((o_new.y - pm.y).abs() - (p1.y - pm.y).abs()).abs() < 1e-6);
-        assert!(kerb_drag(&ds, m, to).is_none());
-        let (q1, q2) = (ds.coord(k1).project(), ds.coord(k2).project());
-        let (m_new, kerbs) = crossing_drag(&ds, m, mapache_core::EastNorth::new(pm.x + 5.0, pm.y + 2.0)).unwrap();
-        assert!((m_new.x - pm.x - 5.0).abs() < 1e-6 && (m_new.y - pm.y).abs() < 1e-6);
-        assert_eq!(kerbs.len(), 2);
-        for (k, at) in kerbs {
-            let q = if k == k1 { q1 } else { q2 };
-            assert!((at.x - q.x - 5.0).abs() < 0.05 && (at.y - q.y).abs() < 0.05, "{at:?} {q:?}");
-            let (lat, lon) = mapache_core::geo::unproject(at);
-            let d = mapache_core::geodesy::distance_deg((lat, lon), (0.0, lon));
-            assert!((d - 3.2).abs() < 0.01, "{d}");
-        }
-        let (far, _) = crossing_drag(&ds, m, mapache_core::EastNorth::new(pm.x + 1000.0, pm.y)).unwrap();
-        assert!(far.x < ds.coord(b).project().x);
-    }
-
-    #[test]
-    fn kerbs_on_the_ground_away_from_the_equator() {
-        let plane = mapache_core::geodesy::Plane::at(19.4326, -99.1332);
-        let (s, c) = 80f64.to_radians().sin_cos();
-        let at = |along: f64, across: f64| plane.to_map([along * s + across * c, along * c - across * s]);
-        let mut ds = DataSet::new();
-        let mut node = |id: i64, p: LatLon, tags: &[(&str, &str)]| {
-            let t = ds.make_tags(tags.iter().copied());
-            ds.load_node(Meta { id, version: 1, ..Default::default() }, t, p)
-        };
-        let (a, m, b) = (node(1, at(-60.0, 0.0), &[]), node(2, at(0.0, 0.0), &[]), node(3, at(60.0, 0.0), &[]));
-        let (k1, k2) = (node(4, at(0.0, -5.0), &[("barrier", "kerb")]), node(5, at(0.0, 5.0), &[("barrier", "kerb")]));
-        let t = ds.make_tags([("highway", "primary"), ("lanes", "2")]);
-        ds.load_way(Meta { id: 100, version: 1, ..Default::default() }, t, vec![a, m, b]);
-        let t = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
-        ds.load_way(Meta { id: 200, version: 1, ..Default::default() }, t, vec![k1, m, k2]);
-        ds.finish_load();
-        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
-        ds.apply_all(out.command.edits);
-        for k in [k1, k2] {
-            let d = mapache_core::geodesy::distance(ds.coord(k), ds.coord(m));
-            assert!((d - 3.2).abs() < 0.01, "{d}");
-        }
-        assert!((mapache_core::geodesy::distance(ds.coord(k1), ds.coord(k2)) - 6.4).abs() < 0.01);
-    }
-
-    #[test]
-    fn tidy_rewrites_the_directional_keys() {
-        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes:forward", "2"), ("turn:lanes:forward", "left|through")]);
-        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
-        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=left|through"]);
     }
 }
 
@@ -889,4 +575,318 @@ pub fn crossing_drag(ds: &DataSet, n: mapache_core::NodeIdx, to: mapache_core::E
     kerbs.sort_by_key(|k| k.0);
     kerbs.dedup_by_key(|k| k.0);
     Some((back(n1), kerbs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mapache_core::{LatLon, Meta, WayIdx};
+    use serde_json::json;
+
+    use crate::test_road as road;
+
+    fn crossing(out: f64, skew: f64) -> (DataSet, mapache_core::WayIdx) {
+        use mapache_core::{LatLon, Meta};
+        let mut ds = DataSet::new();
+        let m = |id| Meta { id, version: 1, ..Default::default() };
+        let d = out / 111_000.0;
+        let a = ds.load_node(m(1), Default::default(), LatLon::from_degrees(0.0, 0.0));
+        let b = ds.load_node(m(2), Default::default(), LatLon::from_degrees(0.0, 0.001));
+        let kerb = ds.make_tags([("barrier", "kerb")]);
+        let n = ds.load_node(m(3), kerb.clone(), LatLon::from_degrees(d, 0.001 + skew / 111_000.0));
+        let s = ds.load_node(m(4), kerb, LatLon::from_degrees(-d, 0.001));
+        let t = ds.make_tags([("highway", "secondary"), ("lanes", "2")]);
+        let w = ds.load_way(m(100), t, vec![a, b]);
+        let c = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
+        ds.load_way(m(101), c, vec![n, b, s]);
+        ds.finish_load();
+        (ds, w)
+    }
+
+    #[test]
+    fn kerbs_out_of_line_only_when_the_fix_moves_them() {
+        let (ds, w) = crossing(4.0, 2.0);
+        assert!(!kerbs_out_of_line(&ds, w).is_empty(), "near and askew: warned and snapped");
+        assert!(!kerbs_to_snap(&ds, w).is_empty());
+        let (ds, w) = crossing(30.0, 4.0);
+        assert!(kerbs_to_snap(&ds, w).is_empty(), "kerbs past 20 m aren't moved");
+        assert!(kerbs_out_of_line(&ds, w).is_empty(), "so they aren't warned about");
+    }
+
+    fn set(ds: &mut DataSet, params: Value) -> Result<(), String> {
+        let out = SetLanes.run(ds, &[], &params)?;
+        ds.apply_all(out.command.edits);
+        Ok(())
+    }
+
+    fn lane_tags(ds: &DataSet, w: WayIdx) -> Vec<String> {
+        let mut v: Vec<String> = ds.tag_pairs(Prim::Way(w)).filter(|(k, _)| k.contains("lanes")).map(|(k, v)| format!("{k}={v}")).collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn counts_and_arrows_on_a_two_way_road() {
+        let (mut ds, w) = road(&[("highway", "secondary")]);
+        assert!(set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).is_err());
+        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
+        assert!(lane_tags(&ds, w).is_empty(), "tidy doesn't map lanes");
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "2" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes:forward=2"]);
+        assert_eq!(tags::read(&ds, w).backward.len(), 0);
+        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "count", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes:backward=1", "lanes:forward=2", "lanes=3"]);
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "through;left" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes:backward=1", "lanes:both_ways=1", "lanes:forward=2", "lanes=4", "turn:lanes:both_ways=left", "turn:lanes:forward=left;through|none"]);
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": null })).unwrap();
+        assert!(!lane_tags(&ds, w).iter().any(|t| t.starts_with("turn:lanes:forward")));
+        assert!(lane_tags(&ds, w).contains(&"turn:lanes:both_ways=left".to_string()));
+    }
+
+    #[test]
+    fn down_to_no_lanes() {
+        let (mut ds, w) = road(&[("highway", "residential"), ("oneway", "yes"), ("lanes", "1")]);
+        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "0" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=0"]);
+        let l = tags::read(&ds, w);
+        assert!(l.tagged && l.total() == 0);
+        set(&mut ds, json!({ "way": "w100", "key": "count", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=1"]);
+        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "0" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "count", "value": "0" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=0"]);
+        let mut issues = Vec::new();
+        crate::checks::check(&ds, Prim::Way(w), &mut issues);
+        assert!(issues.is_empty(), "{issues:?}");
+    }
+
+    #[test]
+    fn a_one_way_road_uses_the_plain_keys() {
+        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "backward", "key": "turns", "lane": 1, "value": "right" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=none|right"]);
+        assert!(set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).is_err());
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "turns", "lane": 0, "value": "up" })).is_err());
+        set(&mut ds, json!({ "way": "w100", "key": "turns", "lane": 0, "value": "slide_left" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=slide_left|right"]);
+    }
+
+    #[test]
+    fn a_contraflow_bus_lane_stays() {
+        let (mut ds, w) = road(&[
+            ("highway", "primary"),
+            ("oneway", "yes"),
+            ("oneway:bus", "no"),
+            ("lanes", "3"),
+            ("lanes:forward", "2"),
+            ("lanes:backward", "1"),
+            ("bus:lanes:backward", "designated"),
+        ]);
+        let l = tags::read(&ds, w);
+        assert_eq!((l.forward.len(), l.backward.len()), (2, 1));
+        assert!(l.backward[0].is_bus());
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["bus:lanes:backward=designated", "lanes:backward=1", "lanes:forward=2", "lanes=3", "turn:lanes:forward=left|none"]);
+        let mut issues = Vec::new();
+        crate::checks::check(&ds, Prim::Way(w), &mut issues);
+        assert!(!issues.iter().any(|i| i.code == "ln_oneway_directional"), "{issues:?}");
+    }
+
+    #[test]
+    fn keys_not_understood_stay() {
+        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2"), ("width:lanes", "3.25|3.25"), ("change:lanes", "no|no"), ("lanes:bus", "1")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": "left" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "width:lanes"), Some("3.25|3.25"));
+        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), Some("no|no"));
+        assert_eq!(ds.tag(Prim::Way(w), "lanes:bus"), Some("1"));
+        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2"), ("width:lanes:forward", "3|3.5")]);
+        assert_eq!(tags::read(&ds, w).forward[1].width, "3.5");
+        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2", "width:lanes=3|3.5"]);
+    }
+
+    #[test]
+    fn bus_and_bike_lanes() {
+        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
+        set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 1, "value": "yes" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["bus:lanes=yes|designated", "lanes=2"]);
+        set(&mut ds, json!({ "way": "w100", "key": "bus", "lane": 1, "value": "no" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
+        set(&mut ds, json!({ "way": "w100", "key": "cycle", "side": "right", "value": "lane" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "cycleway:right"), Some("lane"));
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "cycle", "side": "right", "value": "wide" })).is_err());
+        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
+        set(&mut ds, json!({ "way": "w100", "key": "cycle_oneway", "side": "right", "value": "-1" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "cycleway:right:oneway"), Some("-1"));
+        set(&mut ds, json!({ "way": "w100", "key": "access", "mode": "hgv", "lane": 1, "value": "no" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "hgv:lanes"), Some("|no"));
+        set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "3.5" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "width:lanes"), Some("3.5|"));
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "width", "lane": 0, "value": "30" })).is_err());
+        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "not_right" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), Some("not_right|yes"));
+        set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "yes" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "change:lanes"), None);
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "change", "lane": 0, "value": "maybe" })).is_err());
+        set(&mut ds, json!({ "way": "w100", "key": "placement", "lane": 0, "value": "right_of" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "placement"), Some("right_of:1"));
+        assert_eq!(tags::read(&ds, w).placement, Some(tags::Placement { dir: "forward", lane: 0, at: 1 }));
+        set(&mut ds, json!({ "way": "w100", "key": "placement", "value": null })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "placement"), None);
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "placement", "lane": 5, "value": "left_of" })).is_err());
+    }
+
+    #[test]
+    fn a_centre_turn_lane_says_it_is_for_turning() {
+        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes:both_ways=1", "lanes=3", "turn:lanes:both_ways=left"]);
+        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "0" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
+        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "2"), ("driving_side", "left")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "turn:lanes:both_ways"), Some("right"));
+        let (mut ds, w) = road(&[("highway", "secondary"), ("lanes", "3"), ("lanes:both_ways", "1"), ("turn:lanes:both_ways", "left;through")]);
+        set(&mut ds, json!({ "way": "w100", "direction": "both_ways", "key": "count", "value": "1" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "count", "value": "2" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "turn:lanes:both_ways"), Some("left;through"));
+    }
+
+    #[test]
+    fn divider_between_ways() {
+        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2")]);
+        set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "double_solid_line" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "divider"), Some("double_solid_line"));
+        assert_eq!(tags::read(&ds, w).divider.as_deref(), Some("double_solid_line"));
+        set(&mut ds, json!({ "way": "w100", "key": "divider", "value": null })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "divider"), None);
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "hedge" })).is_err());
+        let (mut ds, _) = road(&[("highway", "residential"), ("oneway", "yes")]);
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "divider", "value": "no" })).is_err());
+    }
+
+    #[test]
+    fn parking_by_side() {
+        let (mut ds, w) = road(&[("highway", "residential"), ("lanes", "2"), ("parking:lane:both", "parallel")]);
+        set(&mut ds, json!({ "way": "w100", "key": "parking_tidy" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "parking:both"), Some("lane"));
+        assert_eq!(ds.tag(Prim::Way(w), "parking:lane:both"), None);
+        set(&mut ds, json!({ "way": "w100", "key": "parking", "side": "left", "value": "no" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "parking_orientation", "side": "right", "value": "diagonal" })).unwrap();
+        let tags: Vec<String> = { let mut v: Vec<String> = ds.tag_pairs(Prim::Way(w)).filter(|(k, _)| k.starts_with("parking")).map(|(k, v)| format!("{k}={v}")).collect(); v.sort(); v };
+        assert_eq!(tags, ["parking:left=no", "parking:right:orientation=diagonal", "parking:right=lane"]);
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "parking", "side": "left", "value": "garage" })).is_err());
+        set(&mut ds, json!({ "way": "w100", "key": "parking_restriction", "side": "left", "value": "no_stopping" })).unwrap();
+        set(&mut ds, json!({ "way": "w100", "key": "parking_maxstay", "side": "right", "value": "2 hours" })).unwrap();
+        assert_eq!(ds.tag(Prim::Way(w), "parking:left:restriction"), Some("no_stopping"));
+        assert_eq!(ds.tag(Prim::Way(w), "parking:right:maxstay"), Some("2 hours"));
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "parking_restriction", "side": "left", "value": "never" })).is_err());
+    }
+
+    #[test]
+    fn split_where_the_lanes_change() {
+        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes", "2")]);
+        let (t, role) = (ds.make_tags([("type", "route"), ("route", "bus")]), ds.intern(""));
+        let route = ds.load_relation(Meta { id: 300, version: 1, ..Default::default() }, t, vec![mapache_core::Member { prim: Prim::Way(w), role }]);
+        ds.finish_load();
+        let out = SplitLanes.run(&mut ds, &[], &json!({ "way": "w100", "at": [0.00001, 0.0005] })).unwrap();
+        let after = out.select.clone().unwrap();
+        ds.apply_all(out.command.edits);
+        let Prim::Way(b) = after[0] else { panic!() };
+        assert_ne!(b, w);
+        assert_eq!((ds.way(w).nodes.len(), ds.way(b).nodes.len()), (2, 2));
+        assert_eq!(ds.way(w).nodes[1], ds.way(b).nodes[0]);
+        assert_eq!(ds.tag(Prim::Way(b), "lanes"), Some("2"));
+        assert_eq!(ds.relation(route).members.iter().map(|m| m.prim).collect::<Vec<_>>(), vec![Prim::Way(w), Prim::Way(b)]);
+        assert!(SplitLanes.run(&mut ds, &[], &json!({ "way": "w100", "at": [0.0, 0.0] })).is_err());
+    }
+
+    #[test]
+    fn kerbs_snapped_to_the_edges() {
+        let mut ds = DataSet::new();
+        let node = |ds: &mut DataSet, id: i64, lat: f64, lon: f64| ds.load_node(Meta { id, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(lat, lon));
+        let (a, m, b) = (node(&mut ds, 1, 0.0, 0.0), node(&mut ds, 2, 0.0, 0.0005), node(&mut ds, 3, 0.0, 0.001));
+        let kerb = ds.make_tags([("barrier", "kerb")]);
+        let k1 = ds.load_node(Meta { id: 4, version: 1, ..Default::default() }, kerb.clone(), LatLon::from_degrees(0.00005, 0.0005));
+        let k2 = ds.load_node(Meta { id: 5, version: 1, ..Default::default() }, kerb, LatLon::from_degrees(-0.00005, 0.0005));
+        let t = ds.make_tags([("highway", "primary"), ("lanes", "2")]);
+        ds.load_way(Meta { id: 100, version: 1, ..Default::default() }, t, vec![a, m, b]);
+        let t = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
+        ds.load_way(Meta { id: 200, version: 1, ..Default::default() }, t, vec![k1, m, k2]);
+        ds.finish_load();
+        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
+        ds.apply_all(out.command.edits);
+        for k in [k1, k2] {
+            let d = mapache_core::geodesy::distance(ds.coord(k), ds.coord(m));
+            assert!((d - 3.2).abs() < 0.01, "{d}");
+        }
+        assert!(SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).is_err());
+        ds.apply_all(vec![Edit::Coord { node: k1, coord: LatLon::from_degrees(0.00003, 0.00056) }]);
+        let road = ds.find_way(100).unwrap();
+        assert_eq!(kerbs_out_of_line(&ds, road), vec![m]);
+        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
+        ds.apply_all(out.command.edits);
+        let (p1, pm, p2) = (ds.coord(k1).project(), ds.coord(m).project(), ds.coord(k2).project());
+        let cross = (p1.x - pm.x) * (p2.y - pm.y) - (p1.y - pm.y) * (p2.x - pm.x);
+        assert!(cross.abs() < 1e-3, "{cross}");
+        assert!(kerbs_out_of_line(&ds, road).is_empty());
+        let (p1, pm) = (ds.coord(k1).project(), ds.coord(m).project());
+        let to = mapache_core::EastNorth::new(p1.x + 4.0, p1.y + 3.0);
+        let (k_new, other) = kerb_drag(&ds, k1, to).unwrap();
+        assert!((k_new.y - p1.y).abs() < 1e-6 && (k_new.x - p1.x - 4.0).abs() < 1e-6);
+        let (o, o_new) = other.unwrap();
+        assert_eq!(o, k2);
+        let cross = (k_new.x - pm.x) * (o_new.y - pm.y) - (k_new.y - pm.y) * (o_new.x - pm.x);
+        assert!(cross.abs() < 1e-6, "{cross}");
+        assert!(((o_new.y - pm.y).abs() - (p1.y - pm.y).abs()).abs() < 1e-6);
+        assert!(kerb_drag(&ds, m, to).is_none());
+        let (q1, q2) = (ds.coord(k1).project(), ds.coord(k2).project());
+        let (m_new, kerbs) = crossing_drag(&ds, m, mapache_core::EastNorth::new(pm.x + 5.0, pm.y + 2.0)).unwrap();
+        assert!((m_new.x - pm.x - 5.0).abs() < 1e-6 && (m_new.y - pm.y).abs() < 1e-6);
+        assert_eq!(kerbs.len(), 2);
+        for (k, at) in kerbs {
+            let q = if k == k1 { q1 } else { q2 };
+            assert!((at.x - q.x - 5.0).abs() < 0.05 && (at.y - q.y).abs() < 0.05, "{at:?} {q:?}");
+            let (lat, lon) = mapache_core::geo::unproject(at);
+            let d = mapache_core::geodesy::distance_deg((lat, lon), (0.0, lon));
+            assert!((d - 3.2).abs() < 0.01, "{d}");
+        }
+        let (far, _) = crossing_drag(&ds, m, mapache_core::EastNorth::new(pm.x + 1000.0, pm.y)).unwrap();
+        assert!(far.x < ds.coord(b).project().x);
+    }
+
+    #[test]
+    fn kerbs_on_the_ground_away_from_the_equator() {
+        let plane = mapache_core::geodesy::Plane::at(19.4326, -99.1332);
+        let (s, c) = 80f64.to_radians().sin_cos();
+        let at = |along: f64, across: f64| plane.to_map([along * s + across * c, along * c - across * s]);
+        let mut ds = DataSet::new();
+        let mut node = |id: i64, p: LatLon, tags: &[(&str, &str)]| {
+            let t = ds.make_tags(tags.iter().copied());
+            ds.load_node(Meta { id, version: 1, ..Default::default() }, t, p)
+        };
+        let (a, m, b) = (node(1, at(-60.0, 0.0), &[]), node(2, at(0.0, 0.0), &[]), node(3, at(60.0, 0.0), &[]));
+        let (k1, k2) = (node(4, at(0.0, -5.0), &[("barrier", "kerb")]), node(5, at(0.0, 5.0), &[("barrier", "kerb")]));
+        let t = ds.make_tags([("highway", "primary"), ("lanes", "2")]);
+        ds.load_way(Meta { id: 100, version: 1, ..Default::default() }, t, vec![a, m, b]);
+        let t = ds.make_tags([("highway", "footway"), ("footway", "crossing")]);
+        ds.load_way(Meta { id: 200, version: 1, ..Default::default() }, t, vec![k1, m, k2]);
+        ds.finish_load();
+        let out = SnapKerbs.run(&mut ds, &[], &json!({ "way": "w100" })).unwrap();
+        ds.apply_all(out.command.edits);
+        for k in [k1, k2] {
+            let d = mapache_core::geodesy::distance(ds.coord(k), ds.coord(m));
+            assert!((d - 3.2).abs() < 0.01, "{d}");
+        }
+        assert!((mapache_core::geodesy::distance(ds.coord(k1), ds.coord(k2)) - 6.4).abs() < 0.01);
+    }
+
+    #[test]
+    fn tidy_rewrites_the_directional_keys() {
+        let (mut ds, w) = road(&[("highway", "primary"), ("oneway", "yes"), ("lanes:forward", "2"), ("turn:lanes:forward", "left|through")]);
+        set(&mut ds, json!({ "way": "w100", "key": "tidy" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2", "turn:lanes=left|through"]);
+    }
 }

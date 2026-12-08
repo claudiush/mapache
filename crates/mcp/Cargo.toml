@@ -3,6 +3,7 @@ name = "mapache-mcp"
 description = "Mapache for AI agents: a Model Context Protocol server over stdio, on the open app or a session of its own"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

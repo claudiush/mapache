@@ -29,7 +29,7 @@ impl HistoryWindow {
                     return;
                 }
             };
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            crate::ui::Scroll::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 for (i, v) in versions.iter().enumerate().rev() {
                     let prev = i.checked_sub(1).map(|j| &versions[j]);
                     ui.separator();

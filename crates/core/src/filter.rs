@@ -145,10 +145,10 @@ impl FilterSet {
         if !self.is_active() {
             return true;
         }
-        if let Prim::Node(n) = p {
-            if ds.tags(p).is_empty() && !ds.is_standalone(n) {
-                return ds.parent_ways(n).into_iter().any(|w| self.visibility(ds, Prim::Way(w)) == Visibility::Normal);
-            }
+        if let Prim::Node(n) = p
+            && ds.tags(p).is_empty() && !ds.is_standalone(n)
+        {
+            return ds.parent_ways(n).into_iter().any(|w| self.visibility(ds, Prim::Way(w)) == Visibility::Normal);
         }
         self.visibility(ds, p) == Visibility::Normal
     }

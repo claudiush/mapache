@@ -672,8 +672,8 @@ mod tests {
     #[test]
     fn reads_weekdays_and_holidays() {
         let w = parse("Mo-Fr 09:00-18:00; Sa 10:00-14:00; Su,PH off").unwrap();
-        for d in 0..5 {
-            assert_eq!(w[d], open(&[H9_18]));
+        for day in &w[..5] {
+            assert_eq!(*day, open(&[H9_18]));
         }
         assert_eq!(w[5], open(&[[600, 840]]));
         assert_eq!(w[6], DayHours::CLOSED);
@@ -730,8 +730,8 @@ mod tests {
     #[test]
     fn writes_one_tidy_form() {
         let mut w = empty();
-        for d in 0..5 {
-            w[d] = open(&[H9_18]);
+        for day in &mut w[..5] {
+            *day = open(&[H9_18]);
         }
         w[5] = open(&[[600, 840]]);
         w[6] = DayHours::CLOSED;
@@ -776,8 +776,8 @@ mod tests {
         let h = parse_all("Mo-Fr 09:00-18:00; SH Mo-Fr 10:00-14:00; PH off \"except Easter\"").unwrap();
         assert_eq!(h.seasons, [(Period::Sh, {
             let mut w = empty();
-            for d in 0..5 {
-                w[d] = open(&[[600, 840]]);
+            for day in &mut w[..5] {
+                *day = open(&[[600, 840]]);
             }
             w
         })]);

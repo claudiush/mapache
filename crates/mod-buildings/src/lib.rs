@@ -135,10 +135,10 @@ pub fn part_in(ds: &DataSet, part: WayIdx, b: Prim) -> bool {
 
 pub fn has_parts(ds: &DataSet, ring: &[mapache_core::NodeIdx], b: Prim, body: bool) -> bool {
     let standing = |w: WayIdx| kind(ds, Prim::Way(w)) == Some(Kind::Part) && !(body && (ds.tag(Prim::Way(w), "building:part") == Some("roof") || underground(ds, Prim::Way(w))));
-    if let Some(r) = building_relation(ds, b).filter(|&r| ds.relation(r).members.iter().any(|m| m.prim == b && ds.str(m.role) == "outline")) {
-        if members_as(ds, r, "part").into_iter().any(standing) {
-            return true;
-        }
+    if let Some(r) = building_relation(ds, b).filter(|&r| ds.relation(r).members.iter().any(|m| m.prim == b && ds.str(m.role) == "outline"))
+        && members_as(ds, r, "part").into_iter().any(standing)
+    {
+        return true;
     }
     let pts = ds.placed(ring);
     ds.ways_in(&bbox(&pts)).into_iter().filter(|&w| Prim::Way(w) != b && standing(w)).any(|w| {

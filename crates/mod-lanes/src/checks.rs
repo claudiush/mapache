@@ -32,12 +32,12 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
     let old = tags::old_parking_keys(ds, p);
     if !old.is_empty() {
         let fix = Fix::new("Tag it as parking:*", "tool.lanes_set", json!({ "way": id, "key": "parking_tidy" }));
-        out.push(issue(Severity::Warning, "ln_parking_old", "Parking tagged the old way (parking:lane)", old.join(", "), p, Some(fix)));
+        out.push(issue(Severity::Warning, "ln_parking_old", "Parking tagged the old way (parking:lane)", old.join(", "), p, Some(fix)).on_key(&old[0]));
     }
     let park = tags::read_parking(ds, p);
     for (i, s) in ["left", "right"].iter().enumerate() {
         if park[i].orientation.is_some() && !park[i].parks() && old.is_empty() {
-            out.push(issue(Severity::Warning, "ln_parking_orientation", "Parking orientation without parking", format!("parking:{s}"), p, None));
+            out.push(issue(Severity::Warning, "ln_parking_orientation", "Parking orientation without parking", format!("parking:{s}"), p, None).on_key(&format!("parking:{s}:orientation")));
             break;
         }
     }
@@ -66,30 +66,30 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
                     "bus" | "psv" => ("ln_bus_count", "Bus lanes said for another number of lanes"),
                     _ => ("ln_access_count", "Access said for another number of lanes"),
                 };
-                out.push(issue(Severity::Warning, code, message, format!("{key} has {k}, {count_key}={n}"), p, None));
+                out.push(issue(Severity::Warning, code, message, format!("{key} has {k}, {count_key}={n}"), p, None).on_key(&key));
             }
         }
     }
     for (k, v) in ds.tag_pairs(p).filter(|(k, _)| k.starts_with("turn:lanes")) {
         if let Some(bad) = v.split(['|', ';']).map(str::trim).find(|t| !tags::known_turn(t)) {
-            out.push(issue(Severity::Warning, "ln_turn_value", "Unknown turn arrow", format!("{k}: {bad}"), p, None));
+            out.push(issue(Severity::Warning, "ln_turn_value", "Unknown turn arrow", format!("{k}: {bad}"), p, None).on_key(k));
         }
     }
     if oneway != 0 {
         let directional = ["lanes:forward", "lanes:backward", "turn:lanes:forward", "turn:lanes:backward"].into_iter().filter(|k| ds.tag(p, k).is_some()).collect::<Vec<_>>();
         if !directional.is_empty() {
-            out.push(issue(Severity::Warning, "ln_oneway_directional", "Lanes said by direction on a one-way road", directional.join(", "), p, tidy("Use lanes and turn:lanes")));
+            out.push(issue(Severity::Warning, "ln_oneway_directional", "Lanes said by direction on a one-way road", directional.join(", "), p, tidy("Use lanes and turn:lanes")).on_key(directional[0]));
         }
         return;
     }
     if let (Some(total), Some(f), Some(b)) = (count(ds, p, "lanes"), count(ds, p, "lanes:forward"), count(ds, p, "lanes:backward")) {
         let both = count(ds, p, "lanes:both_ways").unwrap_or(0);
         if f + b + both != total {
-            out.push(issue(Severity::Warning, "ln_sum", "Lanes each way don't add up to lanes", format!("{f} + {b} + {both} ≠ {total}"), p, None));
+            out.push(issue(Severity::Warning, "ln_sum", "Lanes each way don't add up to lanes", format!("{f} + {b} + {both} ≠ {total}"), p, None).on_key("lanes"));
         }
     }
     if ds.tag(p, "turn:lanes").is_some() {
-        out.push(issue(Severity::Warning, "ln_twoway_turns", "turn:lanes on a two-way road", "say which way: turn:lanes:forward, turn:lanes:backward".into(), p, None));
+        out.push(issue(Severity::Warning, "ln_twoway_turns", "turn:lanes on a two-way road", "say which way: turn:lanes:forward, turn:lanes:backward".into(), p, None).on_key("turn:lanes"));
     }
 }
 

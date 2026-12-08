@@ -72,7 +72,7 @@ pub fn elements(ds: &DataSet, changes: &Changes) -> Vec<Element> {
                 section,
                 kind: ds.osm_id(p).kind,
                 id: m.id,
-                version: (!m.is_new()).then(|| m.version),
+                version: (!m.is_new()).then_some(m.version),
                 lat_lon,
                 refs,
                 tags: String::from_utf8(tags).expect("utf-8"),
@@ -284,6 +284,70 @@ pub fn parse_diff_result(xml: &str) -> Result<Vec<UploadResult>, String> {
     Ok(out)
 }
 
+pub fn read_as_edits(xml: &str) -> Result<mapache_core::DataSet, String> {
+    let mut out = String::with_capacity(xml.len() + 1024);
+    out.push_str("<osm version=\"0.6\" generator=\"osmChange\">\n");
+    let mut r = Reader::from_str(xml);
+    let mut action: Option<&str> = None;
+    let mut depth = 0usize;
+    loop {
+        let ev = r.read_event().map_err(|e| format!("osmChange: XML error at byte {}: {e}", r.buffer_position()))?;
+        match &ev {
+            Event::Start(e) | Event::Empty(e) => {
+                let empty = matches!(ev, Event::Empty(_));
+                let name = e.name();
+                let name = name.as_ref();
+                if depth > 0 {
+                    copy_start(&mut out, name, e, None, empty)?;
+                    depth += usize::from(!empty);
+                    continue;
+                }
+                match name {
+                    "create" | "modify" => action = (!empty).then_some("modify"),
+                    "delete" => action = (!empty).then_some("delete"),
+                    "node" | "way" | "relation" => {
+                        let a = action.ok_or("object outside create/modify/delete")?;
+                        copy_start(&mut out, name, e, Some(a), empty)?;
+                        depth = usize::from(!empty);
+                    }
+                    _ => {}
+                }
+            }
+            Event::End(e) => {
+                if depth > 0 {
+                    out.push_str(&format!("</{}>\n", e.name().as_ref()));
+                    depth -= 1;
+                } else if matches!(e.name().as_ref(), "create" | "modify" | "delete") {
+                    action = None;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    out.push_str("</osm>\n");
+    let (ds, _) = crate::osm_xml::read(out.as_bytes())?;
+    Ok(ds)
+}
+
+fn copy_start(out: &mut String, name: &str, e: &quick_xml::events::BytesStart, action: Option<&str>, empty: bool) -> Result<(), String> {
+    out.push('<');
+    out.push_str(name);
+    for a in e.attributes() {
+        let a = a.map_err(|e| format!("osmChange: {e}"))?;
+        let key = a.key.as_ref();
+        if action.is_some() && key == "action" {
+            continue;
+        }
+        out.push_str(&format!(" {key}=\"{}\"", esc(&crate::osm_xml::unescape(&a.value))));
+    }
+    if let Some(a) = action {
+        out.push_str(&format!(" action=\"{a}\""));
+    }
+    out.push_str(if empty { "/>\n" } else { ">\n" });
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,68 +429,4 @@ mod tests {
         assert!(ds.changes().is_empty());
         assert_eq!(ds.find_node(900), Some(c));
     }
-}
-
-pub fn read_as_edits(xml: &str) -> Result<mapache_core::DataSet, String> {
-    let mut out = String::with_capacity(xml.len() + 1024);
-    out.push_str("<osm version=\"0.6\" generator=\"osmChange\">\n");
-    let mut r = Reader::from_str(xml);
-    let mut action: Option<&str> = None;
-    let mut depth = 0usize;
-    loop {
-        let ev = r.read_event().map_err(|e| format!("osmChange: XML error at byte {}: {e}", r.buffer_position()))?;
-        match &ev {
-            Event::Start(e) | Event::Empty(e) => {
-                let empty = matches!(ev, Event::Empty(_));
-                let name = e.name();
-                let name = name.as_ref();
-                if depth > 0 {
-                    copy_start(&mut out, name, e, None, empty)?;
-                    depth += usize::from(!empty);
-                    continue;
-                }
-                match name {
-                    "create" | "modify" => action = (!empty).then_some("modify"),
-                    "delete" => action = (!empty).then_some("delete"),
-                    "node" | "way" | "relation" => {
-                        let a = action.ok_or("object outside create/modify/delete")?;
-                        copy_start(&mut out, name, e, Some(a), empty)?;
-                        depth = usize::from(!empty);
-                    }
-                    _ => {}
-                }
-            }
-            Event::End(e) => {
-                if depth > 0 {
-                    out.push_str(&format!("</{}>\n", e.name().as_ref()));
-                    depth -= 1;
-                } else if matches!(e.name().as_ref(), "create" | "modify" | "delete") {
-                    action = None;
-                }
-            }
-            Event::Eof => break,
-            _ => {}
-        }
-    }
-    out.push_str("</osm>\n");
-    let (ds, _) = crate::osm_xml::read(out.as_bytes())?;
-    Ok(ds)
-}
-
-fn copy_start(out: &mut String, name: &str, e: &quick_xml::events::BytesStart, action: Option<&str>, empty: bool) -> Result<(), String> {
-    out.push('<');
-    out.push_str(name);
-    for a in e.attributes() {
-        let a = a.map_err(|e| format!("osmChange: {e}"))?;
-        let key = a.key.as_ref();
-        if action.is_some() && key == "action" {
-            continue;
-        }
-        out.push_str(&format!(" {key}=\"{}\"", esc(&crate::osm_xml::unescape(&a.value))));
-    }
-    if let Some(a) = action {
-        out.push_str(&format!(" action=\"{a}\""));
-    }
-    out.push_str(if empty { "/>\n" } else { ">\n" });
-    Ok(())
 }

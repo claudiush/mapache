@@ -61,6 +61,7 @@ pub struct Hit {
     pub group: Option<String>,
     pub suggestion: Option<String>,
     pub fix: Option<BTreeMap<String, Option<String>>>,
+    pub key: Option<String>,
 }
 
 impl Hit {
@@ -443,14 +444,28 @@ fn hit(r: &Rule, sel: &Selector, tags: &[(&str, &str)]) -> Hit {
         }
         changes
     });
+    let fix = fix.filter(|f| !f.is_empty());
     Hit {
         rule: r.id.clone(),
         severity: r.severity,
         message: msg,
         group: r.group.clone(),
         suggestion: r.suggestion.as_deref().map(|s| expand(s, sel, tags)),
-        fix: fix.filter(|f| !f.is_empty()),
+        key: hit_key(fix.as_ref(), sel, tags),
+        fix,
     }
+}
+
+fn hit_key(fix: Option<&BTreeMap<String, Option<String>>>, sel: &Selector, tags: &[(&str, &str)]) -> Option<String> {
+    if let Some(f) = fix {
+        let now = |k: &str| tags.iter().find(|(t, _)| *t == k).map(|(_, v)| *v);
+        return crate::changed_key(f.iter().map(|(k, v)| (k.as_str(), v.as_deref())), now).map(str::to_string);
+    }
+    let missing = sel.conds.iter().find_map(|c| match c {
+        Cond::Lacks(k) => Some(k.as_str()),
+        _ => None,
+    });
+    missing.or_else(|| sel.conds.iter().find_map(|c| c.key().or_else(|| c.matched_key(tags)))).map(str::to_string)
 }
 
 #[cfg(test)]
@@ -490,6 +505,19 @@ way > node[y] { throwWarning: "child"; }
 *[iata][aeroway!=aerodrome] { throwWarning: tr("{0} without {1}", "{0.key}", "{1.tag}"); }"#);
         let said: Vec<String> = rs.rules().into_iter().map(|r| r.message).collect();
         assert_eq!(said, ["highway=footway without surface", "addr:housenumber=…", "iata without aeroway=aerodrome"]);
+    }
+
+    #[test]
+    fn a_rules_issue_names_its_key() {
+        let rs = RuleSet::parse("t", r#"*[hours] { throwWarning: "a"; fixChangeKey: "hours => opening_hours"; }
+*[shop][!opening_hours] { throwWarning: "b"; }
+*[amenity=bench][backrest=maybe] { throwWarning: "c"; }
+*[shop=bakery] { throwWarning: "d"; fixAdd: "shop=bakery"; fixAdd: "website=https://a.example"; }"#);
+        let (ds, p) = example_object("node hours=Mo shop=bakery amenity=bench backrest=maybe").unwrap();
+        let mut keys: Vec<(String, Option<String>)> = rs.check(&ds, p).into_iter().map(|h| (h.message, h.key)).collect();
+        keys.sort();
+        let want = |m: &str, k: &str| (m.to_string(), Some(k.to_string()));
+        assert_eq!(keys, [want("a", "hours"), want("b", "opening_hours"), want("c", "amenity"), want("d", "website")]);
     }
 
     #[test]

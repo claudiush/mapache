@@ -86,10 +86,10 @@ impl SplitParts {
         if let Some(q) = under {
             return Ok(q);
         }
-        if let Prim::Way(w) = p {
-            if kind(ds, *p) == Some(Kind::Part) && inside_way(ds, *w, at) {
-                return Ok(*w);
-            }
+        if let Prim::Way(w) = p
+            && kind(ds, *p) == Some(Kind::Part) && inside_way(ds, *w, at)
+        {
+            return Ok(*w);
         }
         match building {
             Some(_) if !parts.is_empty() => Err("No part here: click on one of its parts".into()),
@@ -211,8 +211,8 @@ impl Tool for RoundPart {
         let mut ring: Vec<NodeIdx> = (0..sides)
             .map(|i| {
                 let a = std::f64::consts::TAU * i as f64 / sides as f64;
-                let n = cmd.add_node(ds, plane.to_map([r * a.cos(), r * a.sin()]));
-                n
+
+                cmd.add_node(ds, plane.to_map([r * a.cos(), r * a.sin()]))
             })
             .collect();
         ring.push(ring[0]);
@@ -746,8 +746,7 @@ impl Tool for SplitAlong {
         let made = |c: &Crossing, cmd: &mut Command, ds: &mut DataSet| match c.node {
             Some(n) => n,
             None => {
-                let n = cmd.add_node(ds, LatLon::from_en(c.at));
-                n
+                cmd.add_node(ds, LatLon::from_en(c.at))
             }
         };
         let (n1, n2) = (made(&c1, &mut cmd, ds), made(&c2, &mut cmd, ds));

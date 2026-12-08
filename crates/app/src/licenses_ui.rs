@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
 use crate::i18n::tr;
 
@@ -32,16 +32,10 @@ impl Licenses {
             ui.add_space(crate::theme::space::S);
             match lines {
                 Ok(lines) => {
-                    let row = ui.text_style_height(&egui::TextStyle::Monospace);
-                    egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        crate::theme::virtual_rows(ui, row, lines.len(), |ui, i| {
-                            ui.label(RichText::new(&lines[i]).monospace());
-                        });
-                    });
+                    crate::ui::text_viewer(ui, lines, false);
                 }
                 Err(e) => {
-                    crate::theme::problem(ui, e);
+                    crate::ui::notice(ui, crate::ui::Status::Warning, e);
                 }
             }
         });

@@ -46,6 +46,7 @@ pub struct Borders {
     country: Vec<Option<usize>>,
     groups: Vec<Vec<usize>>,
     left: Vec<bool>,
+    iso2: Vec<Option<String>>,
     world: Option<usize>,
 }
 
@@ -74,16 +75,18 @@ impl Borders {
         let mut country = Vec::with_capacity(features.len());
         let mut groups = Vec::with_capacity(features.len());
         let mut left = Vec::with_capacity(features.len());
+        let mut iso2 = Vec::with_capacity(features.len());
         for (i, f) in features.iter().enumerate() {
             let p = &f["properties"];
             country.push(find(p["country"].as_str()));
+            iso2.push(p["iso1A2"].as_str().map(str::to_uppercase));
             left.push(p["driveSide"].as_str() == Some("left"));
             groups.push(p["groups"].as_array().into_iter().flatten().filter_map(|g| find(g.as_str())).collect());
             if let Some(a) = Area::from_geometry(&f["geometry"]) {
                 areas.push((a, i));
             }
         }
-        Some(Borders { areas, codes, country, groups, left, world: find(Some("001")) })
+        Some(Borders { areas, codes, country, groups, left, iso2, world: find(Some("001")) })
     }
 
     pub fn codes_at(&self, lon: f64, lat: f64) -> FxHashSet<String> {
@@ -124,6 +127,29 @@ impl Borders {
             let n = 1usize << k;
             (1..n).flat_map(|i| (1..n).map(move |j| (i, j))).map(|(i, j)| (a.min[0] + (a.max[0] - a.min[0]) * i as f64 / n as f64, a.min[1] + (a.max[1] - a.min[1]) * j as f64 / n as f64)).find(|&(lon, lat)| self.codes_at(lon, lat).contains(&code))
         })
+    }
+
+    pub fn countries_at(&self, lon: f64, lat: f64) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (a, i) in &self.areas {
+            if !a.contains(lon, lat) {
+                continue;
+            }
+            let mut at = Some(*i);
+            let mut steps = 0;
+            while let Some(j) = at
+                && steps < 4
+            {
+                if let Some(c) = &self.iso2[j]
+                    && !out.contains(c)
+                {
+                    out.push(c.clone());
+                }
+                at = self.country[j].filter(|&c| c != j);
+                steps += 1;
+            }
+        }
+        out
     }
 
     pub fn left_hand_at(&self, lon: f64, lat: f64) -> bool {
@@ -245,6 +271,11 @@ mod tests {
             assert!(london.contains(c), "{c}");
         }
         assert!(!b.codes_at(-99.1332, 19.4326).contains("gb"), "Mexico City");
+        assert_eq!(b.countries_at(-99.1332, 19.4326), ["MX"], "Mexico City");
+        assert_eq!(b.countries_at(-66.1057, 18.4655), ["PR", "US"], "San Juan");
+        assert_eq!(b.countries_at(-61.5331, 16.2411), ["GP", "FR"], "Pointe-à-Pitre");
+        assert_eq!(b.countries_at(-0.1278, 51.5074), ["GB"], "London");
+        assert!(b.countries_at(-45.0, 30.0).is_empty(), "the Atlantic");
         assert!(b.has_code_at("GB", -0.1278, 51.5074) && b.has_code_at("gb-eng", -0.1278, 51.5074));
         assert!(b.has_code_at("GP", -61.55, 16.25) && b.has_code_at("FR", -61.55, 16.25), "Guadeloupe");
         assert!(!b.has_code_at("FR", -99.1332, 19.4326));

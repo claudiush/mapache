@@ -9,12 +9,12 @@ use crate::icons;
 
 enum State {
     Loading,
-    Ready(TagWiki),
+    Ready(Box<TagWiki>),
     Failed(String),
 }
 
 enum Msg {
-    Info(String, Result<TagWiki, String>),
+    Info(String, Result<Box<TagWiki>, String>),
     Image(String, Result<egui::ColorImage, String>),
 }
 
@@ -48,7 +48,7 @@ fn thousands(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push(sep);
         }
         out.push(c);
@@ -148,13 +148,13 @@ impl Wiki {
             return;
         }
         if let Some(w) = crate::tag_hints::pack().and_then(|p| p.lookup(key, value, lang)) {
-            self.entries.insert(k.clone(), State::Ready(w.clone()));
+            self.entries.insert(k.clone(), State::Ready(Box::new(w.clone())));
             let (tx, ctx) = (self.tx.clone(), ctx.clone());
             std::thread::spawn(move || {
                 let mut w = w;
                 w.count = mapache_io::taginfo::usage(&w.key, w.value.as_deref());
                 if w.count.is_some() {
-                    let _ = tx.send(Msg::Info(k, Ok(w)));
+                    let _ = tx.send(Msg::Info(k, Ok(Box::new(w))));
                     ctx.request_repaint();
                 }
             });
@@ -166,15 +166,15 @@ impl Wiki {
             crate::cache::drop_stale(&mut disk);
             disk
         });
-        if let Some((at, w)) = disk.get(&k) {
-            if crate::cache::fresh(*at) {
-                self.entries.insert(k, State::Ready(w.clone()));
-                return;
-            }
+        if let Some((at, w)) = disk.get(&k)
+            && crate::cache::fresh(*at)
+        {
+            self.entries.insert(k, State::Ready(Box::new(w.clone())));
+            return;
         }
         self.entries.insert(k.clone(), State::Loading);
         let (key, value) = (key.to_string(), value.map(str::to_string));
-        crate::loader::reply(&self.tx, ctx, move || Msg::Info(k, mapache_io::wiki::lookup(&key, value.as_deref(), lang)));
+        crate::loader::reply(&self.tx, ctx, move || Msg::Info(k, mapache_io::wiki::lookup(&key, value.as_deref(), lang).map(Box::new)));
     }
 
     fn fetch_image(&mut self, ctx: &egui::Context, url: &str) {
@@ -196,7 +196,7 @@ impl Wiki {
             match m {
                 Msg::Info(k, Ok(w)) => {
                     if let Some(disk) = &mut self.disk {
-                        disk.insert(k.clone(), (now(), w.clone()));
+                        disk.insert(k.clone(), (now(), (*w).clone()));
                         crate::cache::save(CACHE, disk);
                     }
                     self.entries.insert(k, State::Ready(w));
@@ -231,14 +231,11 @@ impl Wiki {
             match self.entries.get(&k) {
                 None | Some(State::Loading) => {
                     ui.set_width(COLUMN);
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(crate::theme::hint(tr("Asking the OSM wiki…")));
-                    });
+                    crate::ui::loading_row(ui, tr("Asking the OSM wiki…"));
                 }
                 Some(State::Failed(e)) => {
                     ui.set_width(COLUMN);
-                    ui.label(RichText::new(icons::with("cloud-off", &crate::i18n::tr_msg(e))).color(crate::theme::error(ui)));
+                    crate::ui::notice(ui, crate::ui::Status::Error, e);
                     retry = ui.button(tr("Try again")).clicked();
                 }
                 Some(State::Ready(w)) => {

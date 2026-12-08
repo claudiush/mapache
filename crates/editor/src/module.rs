@@ -288,6 +288,7 @@ pub struct HoursField {
     pub value: Option<String>,
     pub mixed: bool,
     pub week: Option<Vec<DayHours>>,
+    pub unreadable: bool,
     pub seasons: Vec<HoursSeason>,
 }
 

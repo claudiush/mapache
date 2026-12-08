@@ -37,6 +37,8 @@ and the Start Window confirms where uploads go. Select the OSM
 development server or openstreetmap.org in **Settings → Services** (or
 disable the module) to return to normal mode with a fresh session.
 
+![OpenGeofiction mode active: top-bar badge, OpenGeofiction Carto imagery, and Start Window notice](../images/geofiction.jpg)
+
 ## Imagery and remote-control links
 
 - **Background maps**: OpenGeofiction Carto (default) and OpenGeofiction

@@ -83,10 +83,10 @@ pub fn merge_into(ds: &mut DataSet, source: Prim, target: Prim) -> Result<Comman
     if target == source {
         return Err("Pick another object to merge into".into());
     }
-    if let (Prim::Way(w), Prim::Node(n)) = (source, target) {
-        if ds.way(w).nodes.contains(&n) {
-            return Err("A way can't be merged into one of its own nodes".into());
-        }
+    if let (Prim::Way(w), Prim::Node(n)) = (source, target)
+        && ds.way(w).nodes.contains(&n)
+    {
+        return Err("A way can't be merged into one of its own nodes".into());
     }
     let mut cmd = Command::new("Merge into");
     let tags: Vec<(String, Option<String>)> = ds.tag_pairs(source).map(|(k, v)| (k.to_string(), Some(v.to_string()))).collect();

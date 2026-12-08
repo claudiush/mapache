@@ -34,9 +34,9 @@ fn city(blocks: usize) -> DataSet {
     let (lat0, lon0) = (40.0, -3.0);
     let kinds = ["residential", "residential", "residential", "tertiary", "secondary", "service", "footway", "residental"];
     let corner: Vec<Vec<_>> = (0..=blocks).map(|i| (0..=blocks).map(|j| b.point(lat0 + i as f64 * step, lon0 + j as f64 * step)).collect()).collect();
-    for i in 0..=blocks {
-        let row: Vec<_> = (0..=blocks).map(|j| corner[i][j]).collect();
-        let col: Vec<_> = (0..=blocks).map(|j| corner[j][i]).collect();
+    for (i, row) in corner.iter().enumerate() {
+        let row = row.clone();
+        let col: Vec<_> = corner.iter().map(|r| r[i]).collect();
         for (n, line) in [row, col].into_iter().enumerate() {
             let kind = kinds[r.below(kinds.len())];
             let name = format!("Street {i}-{n}");

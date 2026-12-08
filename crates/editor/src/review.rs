@@ -88,13 +88,13 @@ fn listed(ds: &DataSet, changes: &Changes) -> Vec<(Prim, ChangeKind, bool)> {
         }
     }
     for &p in changes.modified.iter().chain(&changes.created) {
-        if let Prim::Node(n) = p {
-            if is_vertex(ds, p) {
-                for w in ds.parent_ways(n) {
-                    let wp = Prim::Way(w);
-                    if !ds.meta(wp).is_new() && ds.is_live(wp) {
-                        push(wp, ChangeKind::Modified, true, &mut out);
-                    }
+        if let Prim::Node(n) = p
+            && is_vertex(ds, p)
+        {
+            for w in ds.parent_ways(n) {
+                let wp = Prim::Way(w);
+                if !ds.meta(wp).is_new() && ds.is_live(wp) {
+                    push(wp, ChangeKind::Modified, true, &mut out);
                 }
             }
         }
@@ -115,12 +115,12 @@ pub fn review(ds: &DataSet, presets: &PresetIndex, changes: &Changes) -> Review 
     let mut nodes: rustc_hash::FxHashMap<Prim, (usize, usize)> = Default::default();
     for (list, added) in [(&changes.created, true), (&changes.modified, false)] {
         for &p in list.iter() {
-            if let Prim::Node(n) = p {
-                if is_vertex(ds, p) {
-                    for w in ds.parent_ways(n) {
-                        let e = nodes.entry(Prim::Way(w)).or_default();
-                        if added { e.0 += 1 } else { e.1 += 1 }
-                    }
+            if let Prim::Node(n) = p
+                && is_vertex(ds, p)
+            {
+                for w in ds.parent_ways(n) {
+                    let e = nodes.entry(Prim::Way(w)).or_default();
+                    if added { e.0 += 1 } else { e.1 += 1 }
                 }
             }
         }

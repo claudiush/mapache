@@ -1,0 +1,4 @@
+# Types such as a cache's key and value pair, or a channel's message, are
+# read where they're used; a name for each would be one more thing to look
+# up. Clippy's default (250) flagged dozens of them.
+type-complexity-threshold = 500

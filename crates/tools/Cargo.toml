@@ -3,6 +3,7 @@ name = "mapache-tools"
 description = "Processing toolbox: pure functions that turn a selection into a command"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

@@ -311,12 +311,12 @@ impl Palette {
         if !self.open {
             return (None, None);
         }
-        if let Some((q, rx)) = &self.searching {
-            if let Some(r) = rx.take() {
-                self.places = Some((q.clone(), r));
-                self.searching = None;
-                self.cursor = 0;
-            }
+        if let Some((q, rx)) = &self.searching
+            && let Some(r) = rx.take()
+        {
+            self.places = Some((q.clone(), r));
+            self.searching = None;
+            self.cursor = 0;
         }
         let items = self.items(editor);
         self.cursor = self.cursor.min(items.len().saturating_sub(1));
@@ -349,7 +349,7 @@ impl Palette {
                 follow = true;
             }
             ui.add_space(crate::theme::space::M);
-            egui::ScrollArea::vertical().max_height(420.0).auto_shrink([false, false]).show(ui, |ui| {
+            crate::ui::Scroll::vertical().max_height(420.0).auto_shrink([false, false]).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = crate::theme::space::XS;
                 for (i, it) in items.iter().enumerate() {
                     let active = i == self.cursor;
@@ -391,12 +391,11 @@ impl Palette {
                     if active && follow {
                         resp.scroll_to_me(None);
                     }
-                    if resp.hovered() || active {
-                        if let PickKind::Action(c) = &it.pick {
-                            if c.action.starts_with("tool.") && it.disabled.is_none() {
-                                hovered_tool = Some(c.action[5..].to_string());
-                            }
-                        }
+                    if (resp.hovered() || active)
+                        && let PickKind::Action(c) = &it.pick
+                        && c.action.starts_with("tool.") && it.disabled.is_none()
+                    {
+                        hovered_tool = Some(c.action[5..].to_string());
                     }
                     if resp.clicked() {
                         picked = Some(i);

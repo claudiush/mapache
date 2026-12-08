@@ -6,10 +6,10 @@
     "es": "Mapache"
   },
   "description": {
-    "en": "Mapache's built-in tag checks (including color values on colour, building:colour, and roof:colour) and clickable links for url and contact:email.",
-    "es": "Las comprobaciones de etiquetas propias de Mapache (incluidos los valores de color en colour, building:colour y roof:colour) y enlaces para url y contact:email."
+    "en": "Mapache's built-in tag checks (including color values on colour, building:colour, and roof:colour, and phone numbers not separated by ; or not being numbers) and clickable links for url and contact:email.",
+    "es": "Las comprobaciones de etiquetas propias de Mapache (incluidos los valores de color en colour, building:colour y roof:colour, y los teléfonos no separados por ; o que no son números) y enlaces para url y contact:email."
   },
-  "version": "3",
+  "version": "4",
   "licence": "CC0-1.0",
   "attribution": "Mapache contributors",
   "rules": [
@@ -91,6 +91,41 @@
         "es": "Los colores se escriben en hexadecimal, con # y 3 o 6 dígitos del 0 al 9 y de la A a la F, o por su nombre (white, dark green); varios van separados por ;"
       },
       "same_as": "bld_colour"
+    },
+    {
+      "id": "phone-separator",
+      "when": "phone~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/ | contact:phone~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/ | mobile~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/ | contact:mobile~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/ | fax~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/ | contact:fax~/(?i)\\d[\\d\\s().-]{4,}\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*[+(]?\\d[\\d\\s().-]{4,}/",
+      "say": {
+        "en": "Phone numbers in {0.key} not separated by ;",
+        "es": "Números de teléfono en {0.key} no separados por ;"
+      },
+      "reason": {
+        "en": "Several numbers in one key go separated by ; (the OSM wiki), so apps can call each one",
+        "es": "Varios números en una clave van separados por ; (wiki de OSM), para que las aplicaciones puedan llamar a cada uno"
+      },
+      "fix": {
+        "label": {
+          "en": "Separate with ;",
+          "es": "Separar con ;"
+        },
+        "tags": {
+          "{0.key}": "{0.value|regex('(?i)\\s*(,|\\s(or|o|ou|oder|and|y)\\s)\\s*([+(]?\\d(?:\\s*[\\d().-]){4,})', ';${3}')|trim}"
+        }
+      },
+      "same_as": "phone_separator"
+    },
+    {
+      "id": "phone-not-a-number",
+      "when": "phone~/(?i)@|https?:|www\\./ | contact:phone~/(?i)@|https?:|www\\./ | mobile~/(?i)@|https?:|www\\./ | contact:mobile~/(?i)@|https?:|www\\./ | fax~/(?i)@|https?:|www\\./ | contact:fax~/(?i)@|https?:|www\\./",
+      "say": {
+        "en": "{0.key} has an email or a website, not a phone number",
+        "es": "{0.key} tiene un correo o una web, no un número de teléfono"
+      },
+      "reason": {
+        "en": "Emails go in email and websites in website",
+        "es": "Los correos van en email y las webs en website"
+      },
+      "same_as": "phone_invalid"
     }
   ],
   "fields": [

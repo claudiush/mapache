@@ -152,6 +152,7 @@ pub struct Editor {
     ref_selection: Option<(usize, usize)>,
     issues: Vec<mapache_validator::Issue>,
     issues_for: Option<(u64, u64)>,
+    object_issues: std::sync::Mutex<Option<((u64, u64, Prim), Vec<mapache_validator::Issue>)>>,
     pub ignored: std::collections::BTreeSet<String>,
     pub ignored_hidden: usize,
     pub accounts: Vec<Account>,
@@ -423,6 +424,7 @@ impl Editor {
             ref_selection: None,
             issues: Vec::new(),
             issues_for: None,
+            object_issues: Default::default(),
             ignored: Default::default(),
             ignored_hidden: 0,
             accounts: Vec::new(),
@@ -555,7 +557,7 @@ impl Editor {
         self.has_3d = self.modules.iter().any(|(m, on)| *on && !m.layers_3d().is_empty());
         mapache_validator::set_checks(checks, catalog);
         mapache_validator::set_off_by_default(quiet);
-        self.issues_for = None;
+        self.invalidate_issues();
     }
 
     pub fn module_checks(&self) -> Vec<(&'static str, Vec<(&'static str, &'static str)>)> {
@@ -620,11 +622,11 @@ impl Editor {
         self.layer().map_or(&[], |l| l.selection.as_slice())
     }
     pub fn set_selection(&mut self, sel: Vec<Prim>) {
-        if let Some(l) = self.layer_mut() {
-            if l.selection != sel {
-                l.selection = sel;
-                self.events.push(Event::SelectionChanged);
-            }
+        if let Some(l) = self.layer_mut()
+            && l.selection != sel
+        {
+            l.selection = sel;
+            self.events.push(Event::SelectionChanged);
         }
     }
 
@@ -693,10 +695,10 @@ impl Editor {
         let ti = self.tools.iter().position(|t| t.info().id == id).ok_or("unknown tool")?;
         mapache_tools::check_params(&self.tools[ti].info(), params)?;
         let l = self.active.ok_or("no data open")?;
-        if let Some((uid, from, to)) = self.preview_allocs.take() {
-            if let Some(layer) = self.layers.iter_mut().find(|x| x.uid == uid) {
-                layer.ds.forget_allocs(&from, &to);
-            }
+        if let Some((uid, from, to)) = self.preview_allocs.take()
+            && let Some(layer) = self.layers.iter_mut().find(|x| x.uid == uid)
+        {
+            layer.ds.forget_allocs(&from, &to);
         }
         let sel = self.layers[l].selection.clone();
         let from = self.layers[l].ds.alloc_mark();
@@ -739,6 +741,22 @@ impl Editor {
 
     pub fn invalidate_issues(&mut self) {
         self.issues_for = None;
+        self.object_issues.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+
+    pub fn object_issues(&self, p: Prim) -> Vec<mapache_validator::Issue> {
+        let Some(l) = self.layer() else { return Vec::new() };
+        let key = (l.uid, l.ds.generation(), p);
+        let mut cache = self.object_issues.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((k, found)) = cache.as_ref()
+            && *k == key
+        {
+            return found.clone();
+        }
+        let mut found = if l.ds.is_live(p) { mapache_validator::validate_objects(&l.ds, &[p]) } else { Vec::new() };
+        found.retain(|i| i.severity == mapache_validator::Severity::Error || !is_ignored(&l.ds, &self.ignored, i));
+        *cache = Some((key, found.clone()));
+        found
     }
 
     pub fn merge_report(&mut self, source: Prim, target: Prim) -> Result<MergeReport, String> {
@@ -806,7 +824,7 @@ impl Editor {
         l.history = mapache_core::History::default();
         l.selection.retain(|&p| l.ds.is_live(p));
         let n = results.len();
-        self.issues_for = None;
+        self.invalidate_issues();
         self.emit(Event::DataChanged);
         self.emit(Event::SelectionChanged);
         let msg = match changesets {
@@ -881,7 +899,7 @@ impl Editor {
                 l.history.squash(since, "Merge server changes");
             }
         }
-        self.issues_for = None;
+        self.invalidate_issues();
     }
 
     pub fn apply_conflicts(&mut self) -> usize {

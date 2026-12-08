@@ -122,7 +122,7 @@ pub enum Done {
     Reference { path: PathBuf, data: VectorLayer, meta: RefMeta },
     SignedIn(mapache_editor::Account, Option<mapache_editor::Account>),
     Uploaded { total: usize, sent: mapache_io::upload::Uploaded, server: String },
-    Conflicts(mapache_io::conflicts::Fetched),
+    Conflicts(Box<mapache_io::conflicts::Fetched>),
     History(mapache_core::OsmId, Result<Vec<mapache_io::history::Version>, String>),
     JosmRules(usize, usize),
     StyleInstalled { id: String, title: String, url: String },
@@ -270,7 +270,7 @@ impl Loading {
 
     pub fn conflicts(api: String, objects: Vec<(mapache_core::OsmType, i64, u32)>, ctx: egui::Context) -> Self {
         let name = crate::i18n::trn("Checking {n} object on the server", "Checking {n} objects on the server", objects.len());
-        spawn(name, Kind::Conflicts, ctx, move |_, _| Ok(Done::Conflicts(mapache_io::conflicts::fetch(&api, &objects)?)))
+        spawn(name, Kind::Conflicts, ctx, move |_, _| Ok(Done::Conflicts(Box::new(mapache_io::conflicts::fetch(&api, &objects)?))))
     }
 
     pub fn import(url: String, ctx: egui::Context) -> Self {

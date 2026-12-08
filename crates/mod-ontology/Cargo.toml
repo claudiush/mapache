@@ -3,6 +3,7 @@ name = "mapache-mod-ontology"
 description = "Ontology module: packs describing kinds of things and what each carries; objects classified and checked against them (opt-in)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

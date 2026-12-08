@@ -56,7 +56,7 @@ impl SaveWindow {
                     self.picks.iter_mut().for_each(|p| *p = false);
                 }
             });
-            egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+            crate::ui::Scroll::vertical().max_height(360.0).auto_shrink([false, false]).show(ui, |ui| {
                 for (i, c) in journal.iter().enumerate() {
                     ui.horizontal(|ui| {
                         ui.checkbox(&mut self.picks[i], label(&c.action));
@@ -125,7 +125,7 @@ impl RunWindow {
                 None => ui.label(crate::theme::hint(tr("It only works on the data you have open."))),
             };
             ui.add_space(crate::theme::space::S);
-            egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            crate::ui::Scroll::vertical().max_height(260.0).auto_shrink([false, false]).show(ui, |ui| {
                 for (i, c) in calls.iter().enumerate().take(500) {
                     ui.label(RichText::new(format!("{}. {}", i + 1, label(&c.action))).size(crate::theme::size::SMALL));
                 }

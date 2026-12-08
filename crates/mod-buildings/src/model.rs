@@ -251,30 +251,30 @@ pub fn host(ds: &DataSet, p: Prim) -> Option<Prim> {
 
 pub fn placed(ds: &DataSet, p: Prim) -> Shape {
     let mut shape = shape_of(ds, p);
-    if shape.roof_only && ds.tag(p, "min_height").is_none() && ds.tag(p, "building:min_level").is_none() {
-        if let Some(b) = host(ds, p) {
-            let mid = match p {
-                Prim::Way(w) => ds.mean_of(ds.way(w).ring()),
-                _ => None,
-            };
-            let parts = crate::parts_of(ds, b);
-            let on_parts = mid.and_then(|m| {
-                parts
-                    .iter()
-                    .filter(|&&w| Prim::Way(w) != p && ds.tag(Prim::Way(w), "building:part") != Some("roof") && !crate::underground(ds, Prim::Way(w)))
-                    .filter(|&&w| mapache_core::multipolygon::area_contains(ds, Prim::Way(w), m))
-                    .map(|&w| shape_of(ds, Prim::Way(w)).eaves)
-                    .reduce(f64::max)
-            });
-            let under = shape_of(ds, b);
-            let lift = on_parts.unwrap_or(under.eaves.max(under.base)) - shape.base;
-            shape.base += lift;
-            shape.eaves += lift;
-            shape.top = match ds.tag(p, "height").and_then(meters) {
-                Some(h) => h.max(shape.base + 0.5),
-                None => shape.top + lift,
-            };
-        }
+    if shape.roof_only && ds.tag(p, "min_height").is_none() && ds.tag(p, "building:min_level").is_none()
+        && let Some(b) = host(ds, p)
+    {
+        let mid = match p {
+            Prim::Way(w) => ds.mean_of(ds.way(w).ring()),
+            _ => None,
+        };
+        let parts = crate::parts_of(ds, b);
+        let on_parts = mid.and_then(|m| {
+            parts
+                .iter()
+                .filter(|&&w| Prim::Way(w) != p && ds.tag(Prim::Way(w), "building:part") != Some("roof") && !crate::underground(ds, Prim::Way(w)))
+                .filter(|&&w| mapache_core::multipolygon::area_contains(ds, Prim::Way(w), m))
+                .map(|&w| shape_of(ds, Prim::Way(w)).eaves)
+                .reduce(f64::max)
+        });
+        let under = shape_of(ds, b);
+        let lift = on_parts.unwrap_or(under.eaves.max(under.base)) - shape.base;
+        shape.base += lift;
+        shape.eaves += lift;
+        shape.top = match ds.tag(p, "height").and_then(meters) {
+            Some(h) => h.max(shape.base + 0.5),
+            None => shape.top + lift,
+        };
     }
     shape
 }

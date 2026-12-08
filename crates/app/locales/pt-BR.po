@@ -134,6 +134,10 @@ msgstr ""
 msgid "A changeset and its discussion"
 msgstr ""
 
+#: crates/app/src/props.rs
+msgid "A click on an object adds it, on a member takes it out"
+msgstr ""
+
 #: crates/mod-sidewalks/src/facades.rs
 msgid "A closed sidewalk can't be split by facades"
 msgstr ""
@@ -1320,7 +1324,7 @@ msgstr ""
 msgid "Can't upload: {why}."
 msgstr ""
 
-#: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/theme.rs
+#: crates/app/src/download_object_ui.rs crates/app/src/hours_ui.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/props.rs crates/app/src/query_ui.rs crates/app/src/scripts_ui.rs crates/app/src/settings_ui.rs crates/app/src/shapes_ui.rs crates/app/src/ui/chrome.rs
 msgid "Cancel"
 msgstr ""
 
@@ -1544,7 +1548,7 @@ msgstr ""
 msgid "Clay"
 msgstr ""
 
-#: crates/app/src/outliner.rs crates/app/src/start_ui.rs
+#: crates/app/src/outliner.rs crates/app/src/start_ui.rs crates/app/src/ui/inputs.rs
 msgid "Clear"
 msgstr ""
 
@@ -1700,7 +1704,7 @@ msgstr ""
 msgid "Click: {what}"
 msgstr ""
 
-#: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/outliner.rs crates/app/src/replace_ui.rs crates/app/src/scripts_ui.rs crates/app/src/theme.rs
+#: crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/outliner.rs crates/app/src/replace_ui.rs crates/app/src/scripts_ui.rs crates/app/src/ui/chrome.rs
 msgid "Close"
 msgstr ""
 
@@ -1925,7 +1929,7 @@ msgstr ""
 msgid "Convert to data: {ways} ways, {points} points"
 msgstr ""
 
-#: crates/app/src/agents_ui.rs
+#: crates/app/src/ui/inputs.rs
 msgid "Copied"
 msgstr ""
 
@@ -1937,7 +1941,7 @@ msgstr ""
 msgid "Copper"
 msgstr ""
 
-#: crates/app/src/agents_ui.rs crates/app/src/log_ui.rs
+#: crates/app/src/log_ui.rs crates/app/src/ui/inputs.rs
 msgid "Copy"
 msgstr ""
 
@@ -2791,12 +2795,12 @@ msgstr ""
 msgid "Edit imagery"
 msgstr ""
 
-#: crates/mod-transit/src/lib.rs
-msgid "Edit on the map"
+#: crates/app/src/props.rs
+msgid "Edit in {section}"
 msgstr ""
 
-#: crates/app/src/props.rs
-msgid "Edit on the map: a click on an object adds it, on a member takes it out"
+#: crates/app/src/props.rs crates/mod-transit/src/lib.rs
+msgid "Edit on the map"
 msgstr ""
 
 #: crates/mod-shapes/src/actions.rs
@@ -3876,6 +3880,26 @@ msgstr ""
 msgid "Into the main window"
 msgstr ""
 
+#: crates/mod-hours/src/checks.rs
+msgid "Invalid collection times"
+msgstr ""
+
+#: crates/mod-hours/src/checks.rs
+msgid "Invalid opening hours"
+msgstr ""
+
+#: crates/mod-hours/src/checks.rs
+msgid "Invalid opening hours or times"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Invalid phone number"
+msgstr ""
+
+#: crates/mod-hours/src/checks.rs
+msgid "Invalid service times"
+msgstr ""
+
 #: crates/app/src/outliner.rs
 msgid "Invert: apply to everything that does NOT match"
 msgstr ""
@@ -4267,7 +4291,7 @@ msgstr ""
 msgid "Leave the changeset open after uploading"
 msgstr ""
 
-#: crates/app/src/junction_ui.rs
+#: crates/app/src/settings_ui.rs
 msgid "Left"
 msgstr ""
 
@@ -4699,7 +4723,7 @@ msgstr ""
 msgid "Max stay"
 msgstr ""
 
-#: crates/app/src/theme.rs
+#: crates/app/src/ui/chrome.rs
 msgid "Maximize"
 msgstr ""
 
@@ -4960,6 +4984,10 @@ msgstr ""
 msgid "Move down"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Move it to {target}"
+msgstr ""
+
 #: crates/packs/src/checks.rs
 msgid "Move it to {to}"
 msgstr ""
@@ -5022,6 +5050,10 @@ msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Move to the right key"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Move to {base}"
 msgstr ""
 
 #: crates/app/src/outliner.rs crates/app/src/props.rs crates/app/src/settings_ui.rs crates/mod-transit/src/panel.rs
@@ -5513,6 +5545,10 @@ msgstr ""
 
 #: crates/app/src/props.rs
 msgid "Not a Wikidata item id (Q and a number)"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Not a mobile number in a mobile key"
 msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
@@ -6451,6 +6487,26 @@ msgstr ""
 msgid "Perpendicular"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Phone number in a numbered key"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Phone number written an unusual way"
+msgstr ""
+
+#: crates/mod-phone/src/lib.rs
+msgid "Phone numbers"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Phone numbers not separated by ;"
+msgstr ""
+
+#: crates/mod-phone/src/lib.rs
+msgid "Phone, mobile, fax and WhatsApp numbers checked for the country they are in, with fixes you choose to apply"
+msgstr ""
+
 #: crates/app/src/outliner.rs
 msgid "Photos and notes"
 msgstr ""
@@ -6920,6 +6976,10 @@ msgstr ""
 msgid "Remove from this relation"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Remove it from {k}"
+msgstr ""
+
 #: crates/mod-sidewalks/src/checks.rs
 msgid "Remove kerb=*"
 msgstr ""
@@ -7010,6 +7070,10 @@ msgstr ""
 
 #: crates/validator/src/wikidata.rs
 msgid "Remove wikidata"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "Remove {k}"
 msgstr ""
 
 #: crates/app/src/props.rs crates/editor/src/actions.rs
@@ -7110,7 +7174,7 @@ msgstr ""
 msgid "Rest of the year"
 msgstr ""
 
-#: crates/app/src/settings_ui.rs crates/app/src/theme.rs
+#: crates/app/src/settings_ui.rs crates/app/src/ui/chrome.rs
 msgid "Restore"
 msgstr ""
 
@@ -7202,7 +7266,7 @@ msgstr ""
 msgid "Ridge"
 msgstr ""
 
-#: crates/app/src/junction_ui.rs
+#: crates/app/src/settings_ui.rs
 msgid "Right"
 msgstr ""
 
@@ -7441,6 +7505,10 @@ msgstr ""
 msgid "Same 3D tags as the first"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Same phone number twice"
+msgstr ""
+
 #: crates/app/src/building_ui.rs
 msgid "Sandstone"
 msgstr ""
@@ -7613,7 +7681,7 @@ msgstr ""
 msgid "See the query on a map, to work on it"
 msgstr ""
 
-#: crates/app/src/theme.rs
+#: crates/app/src/ui/chrome.rs
 msgid "See {user}'s edits and notes on {site}, or send a message"
 msgstr ""
 
@@ -7953,6 +8021,10 @@ msgstr ""
 msgid "Separate ways at the selected shared nodes (each way gets its own node)"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Separate with ;"
+msgstr ""
+
 #. TRANSLATORS: column titles of the list of accounts.
 #: crates/app/src/settings_ui.rs
 msgid "Server"
@@ -8266,11 +8338,11 @@ msgstr ""
 msgid "Show it on the map"
 msgstr ""
 
-#: crates/app/src/theme.rs
+#: crates/app/src/ui/headers.rs
 msgid "Show less"
 msgstr ""
 
-#: crates/app/src/theme.rs
+#: crates/app/src/ui/headers.rs
 msgid "Show more"
 msgstr ""
 
@@ -8768,6 +8840,10 @@ msgstr ""
 
 #: crates/app/src/building_ui.rs
 msgid "Steel"
+msgstr ""
+
+#: crates/app/src/agents_ui.rs
+msgid "Step-by-step setup guide"
 msgstr ""
 
 #: crates/app/src/scripts_ui.rs
@@ -9485,6 +9561,10 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "There is only one layer"
+msgstr ""
+
+#: crates/app/src/hours_ui.rs
+msgid "These aren't opening hours as the OSM wiki writes them. Fix them as text in the tags, or start a new week to replace them."
 msgstr ""
 
 #: crates/app/src/hours_ui.rs
@@ -10608,6 +10688,10 @@ msgstr ""
 msgid "Write as"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "Write it the usual way"
+msgstr ""
+
 #: crates/app/src/main.rs
 msgid "Write the note; Move pin to put it elsewhere"
 msgstr ""
@@ -10918,7 +11002,7 @@ msgid_plural "and {n} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/app/src/history_ui.rs crates/app/src/notes_ui.rs
+#: crates/app/src/history_ui.rs crates/app/src/ui/lists.rs
 msgid "anonymous"
 msgstr ""
 
@@ -12828,6 +12912,10 @@ msgstr ""
 msgid "{k} of {n} already in it"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "{k}: numbers go together in {base}, separated by ;"
+msgstr ""
+
 #: crates/mod-lanes/src/checks.rs
 msgid "{k}: {bad}"
 msgstr ""
@@ -12836,12 +12924,32 @@ msgstr ""
 msgid "{k}: {bad} doesn't look like a valid {label}"
 msgstr ""
 
+#: crates/mod-phone/src/checks.rs
+msgid "{k}: {bad} isn't a valid number"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "{k}: {bad} isn't a valid number in {country}"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "{k}: {number} isn't a mobile number"
+msgstr ""
+
 #: crates/validator/src/lib.rs
 msgid "{k}={v} doesn't look like a valid {label}"
 msgstr ""
 
 #: crates/validator/src/lib.rs
 msgid "{k}={v} goes on {list}, says the OSM wiki"
+msgstr ""
+
+#: crates/mod-hours/src/checks.rs
+msgid "{k}={v}: can't be read from “{rest}”"
+msgstr ""
+
+#: crates/mod-hours/src/checks.rs
+msgid "{k}={v}: not in the opening hours syntax"
 msgstr ""
 
 #: crates/app/src/map.rs
@@ -12926,6 +13034,14 @@ msgstr[1] ""
 
 #: crates/app/src/main.rs
 msgid "{name}: {n} features · click a line or polygon to download the OSM data along or inside it"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "{number} is in {other} and in {k}"
+msgstr ""
+
+#: crates/mod-phone/src/checks.rs
+msgid "{number} is twice in {k}"
 msgstr ""
 
 #: crates/app/src/scripts_ui.rs
@@ -13166,7 +13282,7 @@ msgid_plural "{n} members"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/app/src/outliner.rs crates/app/src/props.rs
+#: crates/app/src/outliner.rs
 msgid "{n} member not downloaded. Download it (ways with their nodes; a route master's routes whole)"
 msgid_plural "{n} members not downloaded. Download them (ways with their nodes; a route master's routes whole)"
 msgstr[0] ""
@@ -13221,13 +13337,6 @@ msgstr[1] ""
 #: crates/app/src/review.rs
 msgid "{n} node moved"
 msgid_plural "{n} nodes moved"
-msgstr[0] ""
-msgstr[1] ""
-
-#. TRANSLATORS: button in the Members header: members still to download.
-#: crates/app/src/props.rs
-msgid "{n} not downloaded"
-msgid_plural "{n} not downloaded"
 msgstr[0] ""
 msgstr[1] ""
 

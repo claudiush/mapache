@@ -35,38 +35,38 @@ pub enum Ask {
 
 impl Notes {
     pub fn tick(&mut self, editor: &Editor, ctx: &egui::Context, view: BBox, scale: f64) {
-        if let Some(rx) = &self.rx {
-            if let Some(r) = rx.take() {
-                self.rx = None;
-                match r {
-                    Ok(n) => {
-                        self.loaded = Some(Ok(n.len()));
-                        self.notes = n;
-                        self.error = None;
-                    }
-                    Err(e) => {
-                        self.loaded = Some(Err(e.clone()));
-                        self.error = Some(e);
-                    }
+        if let Some(rx) = &self.rx
+            && let Some(r) = rx.take()
+        {
+            self.rx = None;
+            match r {
+                Ok(n) => {
+                    self.loaded = Some(Ok(n.len()));
+                    self.notes = n;
+                    self.error = None;
+                }
+                Err(e) => {
+                    self.loaded = Some(Err(e.clone()));
+                    self.error = Some(e);
                 }
             }
         }
-        if let Some(rx) = &self.write_rx {
-            if let Some(r) = rx.take() {
-                self.write_rx = None;
-                match r {
-                    Ok(note) => {
-                        self.draft.clear();
-                        self.new_at = None;
-                        self.open = Some(note.id);
-                        match self.notes.iter_mut().find(|n| n.id == note.id) {
-                            Some(n) => *n = note,
-                            None => self.notes.push(note),
-                        }
-                        self.error = None;
+        if let Some(rx) = &self.write_rx
+            && let Some(r) = rx.take()
+        {
+            self.write_rx = None;
+            match r {
+                Ok(note) => {
+                    self.draft.clear();
+                    self.new_at = None;
+                    self.open = Some(note.id);
+                    match self.notes.iter_mut().find(|n| n.id == note.id) {
+                        Some(n) => *n = note,
+                        None => self.notes.push(note),
                     }
-                    Err(e) => self.error = Some(e),
+                    self.error = None;
                 }
+                Err(e) => self.error = Some(e),
             }
         }
         if !self.enabled || scale > MAX_SCALE || view.is_empty() || self.rx.is_some() {
@@ -117,7 +117,7 @@ impl Notes {
                 }
                 if crate::review::offers_pick(&names, default) {
                     // TRANSLATORS: the account a note is written as.
-                    ui.horizontal(|ui| crate::review::account_picker(ui, "new_note_as", &tr("Write as"), &names, default, &mut self.as_user));
+                    ui.horizontal(|ui| crate::review::account_picker(ui, "new_note_as", tr("Write as"), &names, default, &mut self.as_user));
                 }
                 ui.horizontal(|ui| match token {
                     Some(_) => {
@@ -144,41 +144,29 @@ impl Notes {
         let mut open = true;
         crate::theme::window(ctx, trf("Note {id}", &[("id", &id)]), egui::Id::unique("note_window")).open(&mut open).default_size([380.0, 420.0]).collapsible(false).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                let (text, color) = if note.open { ("open", crate::theme::error(ui)) } else { ("resolved", crate::theme::good(ui)) };
-                ui.label(RichText::new(text).color(color).strong());
-                ui.hyperlink_to(icons::with("external-link", tr("Open on the website")), mapache_io::url::note_page(&web, id));
+                let (text, status) = if note.open { ("open", crate::ui::Status::Error) } else { ("resolved", crate::ui::Status::Good) };
+                crate::ui::status_pill(ui, status, text);
+                ui.hyperlink_to(icons::with("external-link", tr("Open on the website")), mapache_io::url::note_page(web, id));
             });
             ui.separator();
-            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+            crate::ui::Scroll::vertical().max_height(220.0).auto_shrink([false, false]).show(ui, |ui| {
                 for c in &note.comments {
-                    ui.horizontal_wrapped(|ui| {
-                        if c.user.is_empty() || c.user == "anonymous" {
-                            ui.label(RichText::new(tr("anonymous")).weak());
-                        } else {
-                            crate::theme::user_link(ui, web, &c.user);
-                        }
-                        ui.label(crate::theme::hint(format!("{} · {}", c.action, c.date)));
-                    });
-                    if !c.text.is_empty() {
-                        ui.label(&c.text);
-                    }
-                    ui.add_space(crate::theme::space::S);
+                    crate::ui::comment_row(ui, web, &c.user, &format!("{} · {}", c.action, c.date), &c.text);
                 }
             });
             ui.separator();
             if let Some(e) = &self.error {
-                crate::theme::problem(ui, e);
+                crate::ui::notice(ui, crate::ui::Status::Warning, e);
                 if e.contains("sign in again") && ui.button(icons::with("log-in", tr("Sign in to write notes…"))).clicked() {
                     ask = Some(Ask::SignInForNotes);
                 }
             }
             if crate::review::offers_pick(&names, default) {
-                ui.horizontal(|ui| crate::review::account_picker(ui, "note_as", &tr("Write as"), &names, default, &mut self.as_user));
+                ui.horizontal(|ui| crate::review::account_picker(ui, "note_as", tr("Write as"), &names, default, &mut self.as_user));
             }
             match token {
                 None => {
-                    ui.label(RichText::new(tr("Sign in to comment or resolve.")).weak());
-                    if ui.button(icons::with("log-in", tr("Sign in to write notes…"))).clicked() {
+                    if crate::ui::sign_in_prompt(ui, tr("Sign in to comment or resolve."), tr("Sign in to write notes…")) {
                         ask = Some(Ask::SignInForNotes);
                     }
                 }

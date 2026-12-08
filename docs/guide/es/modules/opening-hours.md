@@ -11,6 +11,19 @@ seleccionados a la vez). Cada día de lunes a domingo y los festivos
 `opening_hours:*` (`kitchen`, `drive_through`, etc.) tienen su propia
 pestaña.
 
+El botón del reloj junto al campo **Horario** (o a otro campo de
+horario) en **Campos** despliega el editor y te lleva hasta él.
+
+El módulo también revisa el horario: un valor que la sintaxis de la wiki
+de OSM no puede leer (`asdad`, `Mo-Fr 9-17`) aparece como aviso
+**Horario de apertura no válido** en la pestaña **Problemas**, y su campo
+se resalta con el aviso debajo. El detalle indica dónde deja de poder
+leerse. `collection_times` y `service_times`, que usan la misma
+sintaxis, se revisan igual (ahí son válidas las horas sueltas, como en
+`Mo-Fr 09:00,17:00`); el editor es solo para el horario de apertura. Los valores que dicen más que una semana (vacaciones escolares,
+amanecer, comentarios) son válidos: el editor los muestra como texto y la
+comprobación los acepta.
+
 ## Editar una semana
 
 - **Seleccionar días**: haz clic en un día (`Mayús` para un rango,

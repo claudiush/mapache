@@ -424,7 +424,7 @@ impl Outliner {
                             ui.label(RichText::new(label).size(small).weak());
                         };
                         for (s, c) in mapache_mod_sidewalks::SURFACES {
-                            swatch(ui, *c, tr(&s.replace(':', " ").replace('_', " ")).to_string());
+                            swatch(ui, *c, tr(&s.replace([':', '_'], " ")).to_string());
                         }
                         swatch(ui, [0xd0, 0x40, 0xc8], tr("no surface").to_string());
                     });
@@ -584,7 +584,7 @@ impl Outliner {
 
         crate::theme::scroll(ui, |ui| {
             let n = editor.layers().len();
-            if section_header(ui, tr("Data"), tr("Add data"), Some(n), |ui| {
+            if section_header(ui, "data", tr("Data"), tr("Add data"), Some(n), |ui| {
                 if ui.button(icons::with("folder-open", tr("Open file…"))).clicked() {
                     cmds.push("app.open_dialog");
                     ui.close();
@@ -640,7 +640,7 @@ impl Outliner {
                 }
             }
             let n = editor.references().len();
-            if section_header(ui, tr("Reference"), tr("Add a reference layer"), Some(n), |ui| {
+            if section_header(ui, "reference", tr("Reference"), tr("Add a reference layer"), Some(n), |ui| {
                 if ui.button(icons::with("map", tr("Open reference layer…"))).on_hover_text(tr("GeoJSON, KML, KMZ, Shapefile or GPX")).clicked() {
                     cmds.push("app.open_reference");
                     ui.close();
@@ -729,7 +729,7 @@ impl Outliner {
             let mut ask_offsets = None;
             let mut reorder = None;
             let imagery_n = imagery.layers.len();
-            if section_header(ui, tr("Imagery"), tr("Add imagery"), Some(imagery_n), |ui| {
+            if section_header(ui, "imagery", tr("Imagery"), tr("Add imagery"), Some(imagery_n), |ui| {
                 if !self.earth {
                     ui.label(crate::theme::hint(tr("Imagery of real places isn't offered, because this map's places aren't on Earth.")));
                 }
@@ -850,7 +850,7 @@ impl Outliner {
             let Overlays { photos, notes, scale, notes_server, me } = overlays;
             let n = photos.layers.len() + notes.added as usize;
             let (mut toggle_photo, mut remove_photo) = (None, None);
-            if section_header(ui, tr("Photos and notes"), tr("Add photos or notes"), Some(n), |ui| {
+            if section_header(ui, "photos", tr("Photos and notes"), tr("Add photos or notes"), Some(n), |ui| {
                 if ui.button(icons::with("camera", tr("Panoramax photos"))).on_hover_text(tr("Street-level photos from Panoramax, shown when zoomed in")).clicked() {
                     cmds.push("app.add_panoramax");
                     ui.close();
@@ -1027,13 +1027,12 @@ impl Outliner {
             let mut has_parent = vec![false; rows.len()];
             for (i, row) in rows.iter().enumerate() {
                 for m in &ds.relation(row.rel).members {
-                    if let mapache_core::Prim::Relation(c) = m.prim {
-                        if let Some(&j) = at.get(&c) {
-                            if j != i && !children[i].contains(&j) {
-                                children[i].push(j);
-                                has_parent[j] = true;
-                            }
-                        }
+                    if let mapache_core::Prim::Relation(c) = m.prim
+                        && let Some(&j) = at.get(&c)
+                        && j != i && !children[i].contains(&j)
+                    {
+                        children[i].push(j);
+                        has_parent[j] = true;
                     }
                 }
             }
@@ -1077,7 +1076,7 @@ impl Outliner {
         if rows.len() > 12 {
             ui.horizontal(|ui| {
                 ui.add_space(indent);
-                ui.add(egui::TextEdit::singleline(&mut self.rels_filter).hint_text(icons::with("search", tr("Filter relations"))).desired_width(ui.available_width()));
+                crate::ui::search_field(ui, &mut self.rels_filter, tr("Filter relations"), ui.available_width());
             });
         }
         let q = crate::i18n::Search::new(&self.rels_filter);
@@ -1133,8 +1132,8 @@ impl Outliner {
             }
             if row.missing > 0 {
                 let color = if selected { child.visuals().selection.stroke.color } else { crate::theme::warning(&child) };
-                let text = RichText::new(icons::with("cloud-download", &row.missing.to_string())).size(crate::theme::size::SMALL).color(color);
-                let tip = crate::i18n::trn("{n} member not downloaded. Download it (ways with their nodes; a route master's routes whole)", "{n} members not downloaded. Download them (ways with their nodes; a route master's routes whole)", row.missing);
+                let (text, tip) = missing_members(row.missing);
+                let text = RichText::new(text).size(crate::theme::size::SMALL).color(color);
                 if child.add(egui::Button::new(text).frame(false)).on_hover_text(tip).clicked() {
                     if !active {
                         calls.push(ActionCall::new("layer.activate", json!({ "index": index })));
@@ -1192,6 +1191,7 @@ impl Outliner {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn row(
         &mut self,
         ui: &mut egui::Ui,
@@ -1334,8 +1334,8 @@ impl Outliner {
     }
 }
 
-fn section_header(ui: &mut egui::Ui, title: &str, add_tip: &str, count: Option<usize>, add: impl FnOnce(&mut egui::Ui)) -> bool {
-    crate::theme::collapsible_with(ui, &format!("layers.{title}"), title, count, true, |ui| {
+fn section_header(ui: &mut egui::Ui, id: &str, title: &str, add_tip: &str, count: Option<usize>, add: impl FnOnce(&mut egui::Ui)) -> bool {
+    crate::theme::collapsible_with(ui, &format!("layers.{id}"), title, count, true, |ui| {
         let button = egui::Button::new(RichText::new(icons::icon("plus")).size(crate::theme::size::ROW_ICON)).frame(false);
         egui::containers::menu::MenuButton::from_button(button).ui(ui, add).0.on_hover_text(add_tip);
     })
@@ -1523,7 +1523,7 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             }
             if let Some(fix) = &issue.fix {
                 let b = egui::Rect::from_min_size(egui::pos2(rect.right() - fix_w, fix_mid - 11.0), Vec2::new(fix_w - 4.0, 22.0));
-                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(tr(&fix.label));
+                let r = ui.put(b, egui::Button::new(fix_text)).on_hover_text(crate::i18n::tr_msg(&fix.label));
                 if r.clicked() {
                     calls.push(ActionCall::new("issue.fix", json!({ "index": idx })));
                     fixed = true;
@@ -1568,6 +1568,11 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
             }
         }
     });
+}
+
+pub fn missing_members(n: usize) -> (String, String) {
+    let tip = crate::i18n::trn("{n} member not downloaded. Download it (ways with their nodes; a route master's routes whole)", "{n} members not downloaded. Download them (ways with their nodes; a route master's routes whole)", n);
+    (icons::with("cloud-download", &n.to_string()), tip)
 }
 
 #[cfg(test)]

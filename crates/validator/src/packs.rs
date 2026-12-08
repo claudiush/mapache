@@ -72,7 +72,7 @@ fn mapcss_findings(c: &Compiled, ds: &DataSet, p: Prim, pack: &str) -> Vec<Findi
                 severity: h.severity,
                 element: mapache_packs::pack::Element::NonQuantitativeAttribute,
                 class: None,
-                key: None,
+                key: h.key.clone(),
                 message: format!("{pack}: {}", h.message),
                 detail,
                 fix,
@@ -84,7 +84,10 @@ fn mapcss_findings(c: &Compiled, ds: &DataSet, p: Prim, pack: &str) -> Vec<Findi
 }
 
 pub fn to_issue(c: &Compiled, f: Finding, p: Prim) -> Issue {
-    issue(f.severity, f.code, &f.message, f.detail, vec![p], f.fix).from_rule(&c.pack.id, &f.rule)
+    let key = f.key;
+    let mut i = issue(f.severity, f.code, &f.message, f.detail, vec![p], f.fix).from_rule(&c.pack.id, &f.rule);
+    i.key = key;
+    i
 }
 
 pub fn issues_of(ds: &DataSet, objects: &[Prim], packs: &[std::sync::Arc<Compiled>]) -> Vec<Issue> {

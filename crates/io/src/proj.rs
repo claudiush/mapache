@@ -22,7 +22,7 @@ pub struct Params {
     pub unit: f64,
 }
 
-fn entries<'a>(wkt: &'a str, name: &str) -> Vec<(String, Vec<f64>)> {
+fn entries(wkt: &str, name: &str) -> Vec<(String, Vec<f64>)> {
     let mut out = Vec::new();
     let upper = wkt.to_ascii_uppercase();
     let pat = format!("{}[", name.to_ascii_uppercase());
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn utm_inverse_matches_reference() {
         let crs = parse_wkt(UTM14N).unwrap();
-        let (lat, lon) = crs.to_latlon(486_017.3309, 2_148_700.2198);
+        let (lat, lon) = crs.to_latlon(486017.3309, 2148700.2198);
         assert!((lat - 19.4326).abs() < 1e-7 && (lon + 99.1332).abs() < 1e-7, "{lat} {lon}");
     }
 
@@ -274,16 +274,16 @@ mod tests {
         let crs = parse_wkt(MX_LCC).unwrap();
         let (lat, lon) = crs.to_latlon(2_500_000.0, 0.0);
         assert!((lat - 12.0).abs() < 1e-7 && (lon + 102.0).abs() < 1e-7, "{lat} {lon}");
-        let (lat, lon) = crs.to_latlon(2_800_163.3258, 829_057.5194);
+        let (lat, lon) = crs.to_latlon(2800163.3258, 829057.5194);
         assert!((lat - 19.4326).abs() < 1e-7 && (lon + 99.1332).abs() < 1e-7, "{lat} {lon}");
     }
 
     #[test]
     fn forward_matches_reference_and_inverse() {
         let (x, y) = parse_wkt(UTM14N).unwrap().from_latlon(19.4326, -99.1332);
-        assert!((x - 486_017.3309).abs() < 0.01 && (y - 2_148_700.2198).abs() < 0.01, "{x} {y}");
+        assert!((x - 486017.3309).abs() < 0.01 && (y - 2148700.2198).abs() < 0.01, "{x} {y}");
         let (x, y) = from_epsg("EPSG:6372").unwrap().from_latlon(19.4326, -99.1332);
-        assert!((x - 2_800_163.3258).abs() < 0.01 && (y - 829_057.5194).abs() < 0.01, "{x} {y}");
+        assert!((x - 2800163.3258).abs() < 0.01 && (y - 829057.5194).abs() < 0.01, "{x} {y}");
         for code in ["EPSG:4326", "EPSG:3857", "EPSG:25830", "EPSG:32719", "EPSG:2154", "EPSG:6369", "EPSG:2193", "EPSG:7856"] {
             let crs = from_epsg(code).unwrap();
             let (lat, lon) = match code {

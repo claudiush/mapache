@@ -40,6 +40,8 @@ terceros**, o **Mapache → Licencias de terceros** en macOS).
 
 ### La ventana de inicio
 
+![La ventana de inicio: versión, aviso del servidor de desarrollo, archivos y descargas recientes y un consejo](images/start.jpg)
+
 Al abrir Mapache, la **ventana de inicio** te ayuda a retomar el trabajo:
 
 - **Ediciones sin guardar**: si una sesión se cerró de forma inesperada,
@@ -83,6 +85,33 @@ una actualización.
 3. **Revisa y sube tus cambios**: añade tu cuenta e inicia sesión en
    **Ajustes → Servicios**, luego revisa lo que cambiaste y súbelo
    ([Comprobar y subir](checking-and-uploading.md)).
+
+## Si vienes de JOSM o iD
+
+Mapache te permite conservar costumbres y recursos de ambos editores:
+
+- **Si vienes de JOSM:**
+  - **Atajos de teclado**: activa **Ajustes → Teclado y ratón → Atajos
+    al estilo de JOSM** (puedes ver la comparativa completa en
+    [Atajos de teclado](shortcuts.md#atajos-al-estilo-de-josm)).
+  - **Control remoto**: los botones «Editar en JOSM» de
+    openstreetmap.org, Osmose, MapRoulette y el Tasking Manager se abren
+    directamente en Mapache ([Control remoto](remote-control.md)).
+  - **Reglas, preajustes y estilos**: instala las reglas del validador
+    de JOSM o tus archivos `.mapcss` / `.xml` de preajustes en
+    **Ajustes → Packs** ([Comprobar y
+    subir](checking-and-uploading.md#packs)), y añade estilos de mapa de
+    JOSM en **Ajustes → Mapa → Obtener estilos de JOSM…**.
+  - **Sesiones**: las sesiones `.mapache` cumplen el mismo papel que los
+    `.joz` de JOSM, y los archivos `.osm` y `.osc` siguen siendo
+    compatibles.
+- **Si vienes de iD:**
+  - **Preajustes**: todos los preajustes y campos de iD vienen incluidos
+    de serie ([Preajustes y etiquetas](presets-and-tags.md)).
+  - **Mover el mapa arrastrando**: en **Ajustes → Teclado y ratón →
+    Ratón y panel táctil**, cambia el arrastre sobre mapa vacío a
+    **Mover** (y, si usas portátil, también puedes mover el mapa con dos
+    dedos en el panel táctil).
 
 ## Cuando algo falla
 

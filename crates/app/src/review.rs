@@ -231,7 +231,7 @@ impl ReviewPanel {
                 });
             };
             ui.horizontal(|ui| {
-                cell(ui, key_w, text(k), &tr("Set by the fields above"));
+                cell(ui, key_w, text(k), tr("Set by the fields above"));
                 cell(ui, val_w, text(v), v);
             });
         }
@@ -284,7 +284,7 @@ impl ReviewPanel {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icons::icon("user")));
                     // TRANSLATORS: the account a changeset is uploaded as.
-                    if account_picker(ui, "upload_as", &tr("Upload as"), &acc.accounts, acc.default, &mut self.upload_as) {
+                    if account_picker(ui, "upload_as", tr("Upload as"), &acc.accounts, acc.default, &mut self.upload_as) {
                         self.upload_into = None;
                     }
                 });
@@ -351,7 +351,7 @@ impl ReviewPanel {
         let left_w = (ui.available_width() * 0.5).clamp(300.0, 460.0);
         ui.horizontal_top(|ui| {
             ui.allocate_ui_with_layout(Vec2::new(left_w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
-                egui::ScrollArea::vertical().id_salt("review_summary").auto_shrink([false, false]).show(ui, |ui| {
+                crate::ui::Scroll::vertical().id_salt("review_summary").auto_shrink([false, false]).show(ui, |ui| {
                     kind_filters(ui, self.review.listed(), &mut self.filter);
                     ui.add_space(crate::theme::space::M);
 
@@ -601,7 +601,7 @@ pub fn change_rows(ui: &mut egui::Ui, l: &mapache_editor::Layer, web: &str, item
         rows.extend(group.iter().map(|i| Row::Item(i, true)));
     }
     let sel = &l.selection;
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, rows.len(), |ui, range| {
+    crate::ui::Scroll::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, rows.len(), |ui, range| {
         for row in &rows[range] {
             let (item, agent) = match row {
                 Row::Yours(text) => {
@@ -633,7 +633,7 @@ pub fn change_rows(ui: &mut egui::Ui, l: &mapache_editor::Layer, web: &str, item
             };
             let (rect, resp) = crate::theme::row_sized(ui, Vec2::new(ui.available_width(), 30.0), sel.contains(&item.prim), true);
             let p = ui.painter_at(rect);
-            let color = kind_color(item.kind);
+            let color = ink(ui, kind_color(item.kind));
             p.rect_filled(egui::Rect::from_min_size(rect.left_top() + Vec2::new(2.0, 6.0), Vec2::new(3.0, 18.0)), 1.5, color);
             let icon = icons::prim(&l.ds, item.prim);
             p.text(rect.left_center() + Vec2::new(12.0, 0.0), egui::Align2::LEFT_CENTER, icons::icon(icon), egui::FontId::proportional(crate::theme::size::ROW_ICON), ui.visuals().weak_text_color());
@@ -710,8 +710,7 @@ pub fn kind_filters(ui: &mut egui::Ui, counts: (usize, usize, usize), filter: &m
 }
 
 fn conflicts_ui(ui: &mut egui::Ui, editor: &Editor, out: &mut Vec<Out>) {
-    egui::Frame::group(ui.style()).inner_margin(crate::theme::space::M).stroke(egui::Stroke::new(1.0, MODIFIED)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    crate::ui::alert_card(ui, crate::ui::Status::Warning, |ui| {
         ui.label(crate::theme::strong(icons::with("git-merge", &crate::i18n::trn("{n} conflict with the server", "{n} conflicts with the server", editor.conflicts.len())), crate::theme::size::SECTION));
         ui.label(crate::theme::hint(tr("Changed here and on the server since you downloaded. Pick what to keep; everything else was merged.")));
         ui.add_space(crate::theme::space::S);

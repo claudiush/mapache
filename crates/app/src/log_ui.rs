@@ -1,4 +1,4 @@
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
 use crate::i18n::tr;
 use crate::icons;
@@ -50,16 +50,10 @@ impl LogWindow {
             ui.add_space(crate::theme::space::S);
             match &self.error {
                 Some(e) => {
-                    crate::theme::problem(ui, e);
+                    crate::ui::notice(ui, crate::ui::Status::Warning, e);
                 }
                 None => {
-                    let (lines, row) = (&self.lines, ui.text_style_height(&egui::TextStyle::Monospace));
-                    egui::ScrollArea::both().auto_shrink([false, false]).stick_to_bottom(true).show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        crate::theme::virtual_rows(ui, row, lines.len(), |ui, i| {
-                            ui.label(RichText::new(&lines[i]).monospace());
-                        });
-                    });
+                    crate::ui::text_viewer(ui, &self.lines, true);
                 }
             }
         });

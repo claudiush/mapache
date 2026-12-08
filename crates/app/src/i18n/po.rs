@@ -60,7 +60,7 @@ pub fn parse(src: &str) -> Result<Vec<Entry>, String> {
             field = Field::None;
             continue;
         }
-        if line.starts_with('#') {
+        if let Some(comment) = line.strip_prefix('#') {
             if matches!(field, Field::Str(_)) {
                 finish(&mut e, &mut has_id, &mut out);
                 field = Field::None;
@@ -70,7 +70,7 @@ pub fn parse(src: &str) -> Result<Vec<Entry>, String> {
                 "#:" => e.refs.extend(line[2..].split_whitespace().map(str::to_string)),
                 "#." => e.notes.push(line[2..].trim().to_string()),
                 "#~" | "#|" => {}
-                _ => e.comments.push(line[1..].trim().to_string()),
+                _ => e.comments.push(comment.trim().to_string()),
             }
             continue;
         }

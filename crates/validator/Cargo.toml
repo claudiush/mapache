@@ -3,6 +3,7 @@ name = "mapache-validator"
 description = "Data checks with fixes, run while editing and before upload"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

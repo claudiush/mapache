@@ -20,6 +20,7 @@ pero siguen evolucionando.
 | [Edificios](buildings.md) | etiquetas 3D de edificios, partes de edificio y vista lateral |
 | [Horario de apertura](opening-hours.md) | edita `opening_hours` como un calendario semanal visual |
 | [Marcas](brands.md) | etiqueta marcas y operadores según el Name Suggestion Index |
+| [Números de teléfono](phone-numbers.md) | revisa números de teléfono, móvil, fax y WhatsApp según el país donde están |
 | [Restricciones de giro](turn-restrictions.md) | consulta y edita giros permitidos, prohibidos y obligatorios en intersecciones |
 | [Vista 3D](3d-view.md) | recorre los datos de OSM de tu zona en 3D con terreno real y expórtalos |
 | [Análisis](analysis.md) | **En fase inicial** · analiza la calidad y completitud de los datos en una cuadrícula |

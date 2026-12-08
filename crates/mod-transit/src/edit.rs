@@ -424,10 +424,10 @@ fn end_names(ds: &DataSet, members: &[Member]) -> (Option<String>, Option<String
         if !ds.is_live(m.prim) || !matches!(route::role_of(ds.str(m.role), m.prim), Role::Stop | Role::Platform) {
             continue;
         }
-        if let Some(n) = ds.tag(m.prim, "name").filter(|n| !n.trim().is_empty()) {
-            if names.last() != Some(&n) {
-                names.push(n);
-            }
+        if let Some(n) = ds.tag(m.prim, "name").filter(|n| !n.trim().is_empty())
+            && names.last() != Some(&n)
+        {
+            names.push(n);
         }
     }
     let from = names.first().map(|s| s.to_string());
@@ -480,7 +480,7 @@ pub fn named(ds: &mut DataSet, r: RelIdx, old: &[Member], new: &[Member]) -> Opt
     if (&from2, &to2, &name2) == (&from, &to, &name) {
         return None;
     }
-    Some(ds.tags_with(rp, &[("from", from2.as_deref()), ("to", to2.as_deref()), ("name", name2.as_deref())]))
+    Some(ds.tags_with(rp, [("from", from2.as_deref()), ("to", to2.as_deref()), ("name", name2.as_deref())]))
 }
 
 fn add_stop(ds: &mut DataSet, r: RelIdx, a: &Analysis, p: Prim, role: &str) -> Command {
@@ -550,12 +550,11 @@ pub fn reversed(ds: &mut DataSet, r: RelIdx) -> Result<(Vec<Member>, Vec<(String
 }
 
 pub fn swap_name(name: &str, from: Option<&str>, to: Option<&str>) -> String {
-    if let (Some(f), Some(t)) = (from, to) {
-        if let Some(i) = name.find(f) {
-            if let Some(j) = name[i + f.len()..].find(t).map(|j| j + i + f.len()) {
-                return format!("{}{}{}{}{}", &name[..i], t, &name[i + f.len()..j], f, &name[j + t.len()..]);
-            }
-        }
+    if let (Some(f), Some(t)) = (from, to)
+        && let Some(i) = name.find(f)
+        && let Some(j) = name[i + f.len()..].find(t).map(|j| j + i + f.len())
+    {
+        return format!("{}{}{}{}{}", &name[..i], t, &name[i + f.len()..j], f, &name[j + t.len()..]);
     }
     for arrow in [" → ", " -> ", " => ", " ⇒ ", " ↔ "] {
         let Some(at) = name.find(arrow) else { continue };

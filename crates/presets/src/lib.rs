@@ -130,9 +130,48 @@ fn once_per_key(fields: Vec<&Field>, here: bool) -> Vec<&Field> {
     out
 }
 
-fn phone_extension(part: &str) -> Option<&str> {
+pub fn phone_extension(part: &str) -> Option<&str> {
     let part = part.trim();
-    part.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("ext=")).then(|| &part[4..])
+    part.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("ext=")).then(|| part[4..].trim()).filter(|e| !e.is_empty())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PhoneParts<'a> {
+    pub number: &'a str,
+    pub marker: &'a str,
+    pub extension: Option<&'a str>,
+}
+
+const EXTENSION_MARKERS: &[&str] = &["extension", "ext.", "ext", "poste", "wewn.", "wewn", "wew.", "wew", "w.", "x"];
+
+pub fn phone_parts(value: &str) -> PhoneParts<'_> {
+    let value = value.trim();
+    let none = PhoneParts { number: value, marker: "", extension: None };
+    if let Some((n, e)) = value.split_once(';') {
+        let Some(ext) = phone_extension(e) else { return none };
+        let number = n.trim_end().trim_end_matches('\\').trim_end();
+        return PhoneParts { number, marker: &value[number.len()..value.len() - ext.len()], extension: Some(ext) };
+    }
+    let (body, closed) = match value.strip_suffix(')') {
+        Some(b) => (b, true),
+        None => (value, false),
+    };
+    let digits = body.len() - body.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    if digits == 0 {
+        return none;
+    }
+    let before = body[..body.len() - digits].trim_end();
+    let lower = before.to_ascii_lowercase();
+    let Some(m) = EXTENSION_MARKERS.iter().find(|m| lower.ends_with(**m)) else { return none };
+    let mut number = before[..before.len() - m.len()].trim_end().trim_end_matches(',').trim_end();
+    if closed {
+        let Some(n) = number.strip_suffix('(') else { return none };
+        number = n.trim_end();
+    }
+    if !number.ends_with(|c: char| c.is_ascii_digit() || c == ')') {
+        return none;
+    }
+    PhoneParts { number, marker: &value[number.len()..body.len() - digits], extension: Some(&body[body.len() - digits..]) }
 }
 
 impl Field {
@@ -172,11 +211,7 @@ impl Field {
                 format!("mailto:{address}")
             }
             (None, FieldKind::Tel) => {
-                let (number, ext) = match value.split_once(';') {
-                    Some((n, e)) => (n, phone_extension(e)),
-                    None => (value, None),
-                };
-                let number = number.trim();
+                let PhoneParts { number, extension: ext, .. } = phone_parts(value);
                 let digits: String = number.chars().filter(char::is_ascii_digit).collect();
                 if digits.is_empty() {
                     return None;
@@ -776,6 +811,29 @@ mod tests {
     use mapache_core::{LatLon, Meta, Tags};
 
     #[test]
+    fn phone_extensions_however_written() {
+        let parts = |v| {
+            let p = phone_parts(v);
+            (p.number, p.marker, p.extension)
+        };
+        assert_eq!(parts("+34 912 34 56 78"), ("+34 912 34 56 78", "", None));
+        assert_eq!(parts("+34 912 34 56 78;ext=100"), ("+34 912 34 56 78", ";ext=", Some("100")));
+        assert_eq!(parts("+34 912 34 56 78 ; EXT=100"), ("+34 912 34 56 78", " ; EXT=", Some("100")));
+        assert_eq!(parts("+1-978-750-1900 ext. 4309"), ("+1-978-750-1900", " ext. ", Some("4309")));
+        assert_eq!(parts("+1-905-688-5550x3369"), ("+1-905-688-5550", "x", Some("3369")));
+        assert_eq!(parts("+1 (905) 688-5550 (x 12)"), ("+1 (905) 688-5550", " (x ", Some("12")));
+        assert_eq!(parts("+48 22 123 45 67 wewn. 12"), ("+48 22 123 45 67", " wewn. ", Some("12")));
+        assert_eq!(parts("+1 514 555 0000 poste 7"), ("+1 514 555 0000", " poste ", Some("7")));
+        assert_eq!(parts("+44 20 7946 0000, ext 123"), ("+44 20 7946 0000", ", ext ", Some("123")));
+        assert_eq!(parts("+44 20 7946 0000\\;ext=123"), ("+44 20 7946 0000", "\\;ext=", Some("123")));
+        assert_eq!(phone_parts("1-800-FLOWERS").extension, None);
+        assert_eq!(phone_parts("+34 1;+34 2").extension, None);
+        assert_eq!(phone_parts("ext 12").extension, None);
+        assert_eq!(phone_parts("+34 912 34 56 78;ext=").extension, None);
+        assert_eq!(phone_parts("+34 91 (x 12").extension, None);
+    }
+
+    #[test]
     fn usual_presets_on_a_vertex() {
         use mapache_core::testkit::Builder;
         let idx = PresetIndex::builtin();
@@ -1147,6 +1205,8 @@ mod tests {
         assert_eq!(phone.values("+34 91 123 45 67; Ext=100"), ["+34 91 123 45 67; Ext=100"]);
         assert_eq!(phone.link("+34 91 123 45 67; Ext=100").as_deref(), Some("tel:+34911234567;ext=100"));
         assert_eq!(phone.values(";a;;b;"), ["a", "b"]);
+        assert_eq!(phone.link("+1-978-750-1900 ext. 4309").as_deref(), Some("tel:+19787501900;ext=4309"));
+        assert_eq!(phone.link("+1-905-688-5550x3369").as_deref(), Some("tel:+19056885550;ext=3369"));
         let email = idx.value_field("email").expect("iD's email field");
         assert_eq!(email.link("info@example.com").as_deref(), Some("mailto:info@example.com"));
         assert_eq!(email.link("mailto:info@example.com").as_deref(), Some("mailto:info@example.com"));

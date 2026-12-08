@@ -41,7 +41,7 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>) -> Ou
         return out;
     }
     let n_done = done.len();
-    egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
+    crate::ui::Scroll::vertical().show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let rows = undone
             .iter()
@@ -53,10 +53,10 @@ pub fn ui(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>) -> Ou
         let total = done.len() + undone.len() + 1;
         for (k, (step, target, place)) in rows.enumerate() {
             let r = row(ui, target, step, place, k == 0, k + 1 == total);
-            if r.hovered() {
-                if let Some(s) = step {
-                    out.hover = s.summary.touched.iter().copied().filter(|&p| l.ds.is_live(p)).collect();
-                }
+            if r.hovered()
+                && let Some(s) = step
+            {
+                out.hover = s.summary.touched.iter().copied().filter(|&p| l.ds.is_live(p)).collect();
             }
             if r.double_clicked() {
                 if let Some(s) = step {
@@ -99,7 +99,8 @@ fn row(ui: &mut egui::Ui, key: usize, step: Option<&Step>, place: Place, first: 
         let (icon, color) = look(s);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = crate::theme::space::S;
-            ui.label(RichText::new(icons::icon(icon)).color(dim(color.unwrap_or(text_color))));
+            let icon_color = color.map(|c| crate::review::ink(ui, c)).unwrap_or(text_color);
+            ui.label(RichText::new(icons::icon(icon)).color(dim(icon_color)));
             let name = crate::i18n::tr_msg(step.name);
             let title = RichText::new(&name).color(text_color);
             let title = if place == Place::Current { title.strong() } else { title };
@@ -113,7 +114,7 @@ fn row(ui: &mut egui::Ui, key: usize, step: Option<&Step>, place: Place, first: 
         ui.label(RichText::new(line).color(dim(ui.visuals().weak_text_color())).size(crate::theme::size::SMALL));
         if s.retagged + s.created <= 3 {
             for t in s.tags.iter().take(3) {
-                ui.label(tag_line(t, weak).size(crate::theme::size::SMALL));
+                ui.label(tag_line(ui, t, weak).size(crate::theme::size::SMALL));
             }
         }
     });
@@ -201,7 +202,7 @@ fn what_it_did(s: &Summary) -> String {
     parts.join(" · ")
 }
 
-fn tag_line(t: &TagChange, weak: bool) -> RichText {
+fn tag_line(ui: &egui::Ui, t: &TagChange, weak: bool) -> RichText {
     let short = |v: &str| crate::theme::ellipsize(v, 28);
     let (text, color) = match (&t.old, &t.new) {
         (None, Some(n)) => (format!("+ {}={}", t.key, short(n)), CREATED),
@@ -209,6 +210,7 @@ fn tag_line(t: &TagChange, weak: bool) -> RichText {
         (Some(o), Some(n)) => (format!("{}: {} → {}", t.key, short(o), short(n)), MODIFIED),
         (None, None) => (t.key.clone(), MODIFIED),
     };
+    let color = crate::review::ink(ui, color);
     RichText::new(text).monospace().color(if weak { color.gamma_multiply(0.5) } else { color })
 }
 

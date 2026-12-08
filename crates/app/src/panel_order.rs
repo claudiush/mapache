@@ -67,7 +67,7 @@ pub fn drop(ui: &egui::Ui, shown: &[String], spans: &[(String, egui::Rangef)]) {
         0 => others.first().map_or(span.min, |r| r.min),
         _ => others[to - 1].max,
     };
-    p.hline(x, at, egui::Stroke::new(2.0, ui.visuals().selection.bg_fill));
+    crate::ui::drop_line(ui, x, at);
 }
 
 #[cfg(test)]

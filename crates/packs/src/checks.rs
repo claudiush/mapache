@@ -666,6 +666,28 @@ mod tests {
     }
 
     #[test]
+    fn phone_values() {
+        let pack = crate::catalog::bundled_file("mapache/pack.json").unwrap();
+        let c = crate::Compiled::new(crate::Pack::parse(pack).unwrap());
+        let mut b = B::new();
+        let mut said = |k: &str, v: &str| {
+            let n = b.node(&[("shop", "bakery"), (k, v)]);
+            evaluate(&c, &b.0.ds, Prim::Node(n), "en").1.into_iter().map(|f| (f.rule, f.key, f.fix.map(|f| f.params["tags"][k].clone()))).collect::<Vec<_>>()
+        };
+        let separated = |k: &str, to: &str| vec![("phone-separator".to_string(), Some(k.to_string()), Some(json!(to)))];
+        assert_eq!(said("phone", "+34 912 34 56 78, +34 600 00 00 00"), separated("phone", "+34 912 34 56 78;+34 600 00 00 00"));
+        assert_eq!(said("contact:mobile", "600 000 000 o 611 111 111 or (55) 1234 5678"), separated("contact:mobile", "600 000 000;611 111 111;(55) 1234 5678"));
+        assert_eq!(said("phone", "600 000 000 OR 611 111 111 Oder 622 222 222 y 633 333 333"), separated("phone", "600 000 000;611 111 111;622 222 222;633 333 333"));
+        assert_eq!(said("phone", "+1 555 123 4567, +1 555 987 6543, 12"), separated("phone", "+1 555 123 4567;+1 555 987 6543, 12"));
+        for fine in ["+34 912 34 56 78;+34 600 00 00 00", "+1 555 123 4567, ext 12", "+1 555 123 4567, 12", "+49 30 1234567-89"] {
+            assert!(said("phone", fine).is_empty(), "{fine}");
+        }
+        for not_a_number in ["info@example.com", "https://wa.me/34600000000", "www.example.com", "HTTPS://EXAMPLE.COM", "WWW.EXAMPLE.COM"] {
+            assert_eq!(said("fax", not_a_number), [("phone-not-a-number".to_string(), Some("fax".to_string()), None)], "{not_a_number}");
+        }
+    }
+
+    #[test]
     fn plain_rules() {
         let pack = r#"{"format":"mapache-ontology/1","id":"p","name":"P","rules":[
           {"id":"mph","when":"highway maxspeed~/mph$/","say":{"en":"{1.tag} in miles","es":"{1.tag} en millas"},"severity":"info","reason":"km/h here"},

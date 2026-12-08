@@ -6,8 +6,9 @@ Everything Mapache does is an action: menus, shortcuts, `Ctrl+K` / `⌘K`,
 macros, `mapache-cli`, and AI agents all invoke the same set of actions.
 This page lists the high-level MCP tools an AI agent sees, followed by
 every action in the app. Run `mapache-cli describe <action>` for full
-parameter details. See [Automation](automation.md) for how to connect an
-agent or run actions.
+parameter details. See [AI agents (MCP)](ai-agents.md) for the
+step-by-step setup guide across Linux, Windows, and macOS, and
+[Automation](automation.md) for macros and scripting.
 
 `Ctrl+K` / `⌘K` and keyboard shortcuts omit actions that only make sense
 for scripts: queries that return data already shown elsewhere in the UI

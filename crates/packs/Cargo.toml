@@ -3,6 +3,7 @@ name = "mapache-packs"
 description = "Packs in Mapache's own format: classes, constraints and rules, compiled and run on objects"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

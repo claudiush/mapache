@@ -408,8 +408,8 @@ fn orthogonalize(ps: &[EastNorth], closed: bool) -> Result<Vec<EastNorth>, Strin
         })
         .collect();
     let mut out = Vec::with_capacity(n);
-    for v in 0..n {
-        let (mut x, mut y) = local[v];
+    for (v, &p) in local.iter().enumerate() {
+        let (mut x, mut y) = p;
         let incoming = if closed { Some((v + edges - 1) % edges) } else { v.checked_sub(1) };
         let outgoing = (v < edges).then_some(v);
         for ei in [incoming, outgoing].into_iter().flatten() {

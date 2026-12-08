@@ -345,11 +345,11 @@ fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mu
         } else if name.starts_with("set ") || name.starts_with("set.") {
             sets.push(name[3..].trim().trim_start_matches('.').to_string());
         } else if let Some(e) = raw.trim().strip_prefix("eval(").and_then(|r| r.strip_suffix(')')) {
-            if name == "text" {
-                if let Some(k) = eval_tag(raw.trim()) {
-                    props.text = Some(TextSrc::Tag(k));
-                    continue;
-                }
+            if name == "text"
+                && let Some(k) = eval_tag(raw.trim())
+            {
+                props.text = Some(TextSrc::Tag(k));
+                continue;
             }
             if let Ok(expr) = mapache_mapcss::eval::parse(e) {
                 dynamic.push((name, expr));
@@ -532,10 +532,10 @@ impl Style {
             }
             if selectors.is_empty() {
                 skipped += 1;
-                if let Some(e) = bad {
-                    if warnings.len() < 50 {
-                        warnings.push(format!("line {line}: {e}"));
-                    }
+                if let Some(e) = bad
+                    && warnings.len() < 50
+                {
+                    warnings.push(format!("line {line}: {e}"));
                 }
                 continue;
             }
@@ -549,10 +549,10 @@ impl Style {
             return Err(warnings.first().cloned().unwrap_or_else(|| "no usable rules".into()));
         }
         for st in &mut settings {
-            if let Some(g) = &mut st.group {
-                if let Some((_, label)) = groups.iter().find(|(n, _)| n == g) {
-                    *g = label.clone();
-                }
+            if let Some(g) = &mut st.group
+                && let Some((_, label)) = groups.iter().find(|(n, _)| n == g)
+            {
+                *g = label.clone();
             }
         }
         let mut style = Style::from_rules(title, palette, rules, skipped, warnings, Default::default());

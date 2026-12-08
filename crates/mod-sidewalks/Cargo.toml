@@ -3,6 +3,7 @@ name = "mapache-mod-sidewalks"
 description = "Sidewalks module: street profile, sidewalk tags (opt-in)"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 

@@ -38,6 +38,8 @@ licenses**, or **Mapache → Third-party licenses** on macOS).
 
 ### The Start Window
 
+![The Start Window: version, development server notice, recent files and downloads, and a mapping tip](images/start.jpg)
+
 When Mapache launches, the **Start Window** helps you jump right in:
 
 - **Unsaved edits**: if a previous session closed unexpectedly, you can
@@ -78,6 +80,30 @@ shows a link beside your version when an update is available.
 3. **Check and upload**: add and sign in to your account in **Settings →
    Services**, then review and upload your changes
    ([Checking and uploading](checking-and-uploading.md)).
+
+## Coming from JOSM or iD
+
+Mapache lets you keep familiar habits and resources from both editors:
+
+- **Coming from JOSM:**
+  - **Shortcuts**: switch to **Settings → Keyboard and mouse → Shortcuts
+    like JOSM** (see the full comparison in
+    [Keyboard shortcuts](shortcuts.md#shortcuts-like-josm)).
+  - **Remote control**: "Edit in JOSM" buttons on openstreetmap.org,
+    Osmose, MapRoulette, and the Tasking Manager open directly in
+    Mapache ([Remote control](remote-control.md)).
+  - **Rules, presets, and map styles**: install JOSM's validator rules
+    or custom `.mapcss` / `.xml` preset files in **Settings → Packs**
+    ([Checking and uploading](checking-and-uploading.md#packs)), and add
+    JOSM map paint styles in **Settings → Map → Get JOSM styles…**.
+  - **Sessions**: `.mapache` sessions work like JOSM's `.joz`, and `.osm`
+    / `.osc` files remain compatible.
+- **Coming from iD:**
+  - **Presets**: all of iD's presets and fields are built in by default
+    ([Presets and tags](presets-and-tags.md)).
+  - **Panning on empty map**: in **Settings → Keyboard and mouse → Mouse
+    and trackpad**, set empty-map drag to **Pan** (and optionally let
+    two-finger trackpad scrolling pan the map).
 
 ## When something goes wrong
 

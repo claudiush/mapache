@@ -27,7 +27,8 @@ pub fn group_of(ds: &DataSet, p: Prim) -> u8 {
         || t("aeroway").is_some()
         || matches!(t("highway"), Some("bus_stop" | "traffic_signals" | "crossing" | "stop" | "give_way" | "street_lamp" | "speed_camera"))
         || matches!(t("amenity"), Some("parking" | "parking_entrance" | "fuel" | "bicycle_parking" | "bicycle_rental" | "charging_station" | "bus_station" | "taxi" | "ferry_terminal" | "car_rental" | "motorcycle_parking"));
-    let i = if food {
+
+    if food {
         0
     } else if t("shop").is_some() {
         1
@@ -39,8 +40,7 @@ pub fn group_of(ds: &DataSet, p: Prim) -> u8 {
         4
     } else {
         5
-    };
-    i
+    }
 }
 
 pub fn atlas(ctx: &egui::Context) -> &'static Atlas {

@@ -71,11 +71,21 @@ enum Drag {
     Edge { day: usize, span: usize, end: usize },
 }
 
+fn tab_id() -> egui::Id {
+    egui::Id::unique("hours_tab")
+}
+
+pub fn open_tab(ctx: &egui::Context, f: &HoursForm, key: &str) {
+    if let Some(i) = f.fields.iter().position(|x| x.key == key) {
+        ctx.data_mut(|d| d.insert_temp(tab_id(), i));
+    }
+}
+
 pub fn show(ui: &mut egui::Ui, f: &HoursForm, out: &mut Vec<ActionCall>) {
     if f.fields.is_empty() {
         return;
     }
-    let tab_id = egui::Id::unique("hours_tab");
+    let tab_id = tab_id();
     let mut tab: usize = ui.data(|d| d.get_temp(tab_id)).unwrap_or(0).min(f.fields.len() - 1);
     if f.fields.len() > 1 {
         ui.horizontal_wrapped(|ui| {
@@ -116,7 +126,11 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
                 if let Some(v) = &field.value {
                     ui.add(egui::Label::new(RichText::new(v).monospace()).wrap());
                 }
-                ui.label(theme::hint(tr("These hours say more than weeks can show (school holidays, sunrise, comments…). Edit them as text in the tags, or start a new week to replace them.")));
+                if field.unreadable {
+                    theme::notice_raw(ui, theme::Status::Warning, tr("These aren't opening hours as the OSM wiki writes them. Fix them as text in the tags, or start a new week to replace them."));
+                } else {
+                    ui.label(theme::hint(tr("These hours say more than weeks can show (school holidays, sunrise, comments…). Edit them as text in the tags, or start a new week to replace them.")));
+                }
                 if ui.button(icons::with("calendar", tr("Start a new week"))).clicked() {
                     ui.data_mut(|d| d.insert_temp(fresh_id, (field.value.clone(), field.mixed)));
                 }

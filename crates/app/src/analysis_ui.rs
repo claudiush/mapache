@@ -458,7 +458,7 @@ fn heatmap(ui: &mut egui::Ui, t: &mut AnalysisTab, ds: &DataSet, packs: &[std::s
         rebuild_grid(t, ds, packs, |i| mapache_editor::is_ignored(ds, &editor.ignored, i));
     }
     if let Some(e) = &t.grid_error {
-        ui.label(crate::theme::hint(crate::i18n::tr_msg(e)));
+        crate::ui::notice(ui, crate::ui::Status::Warning, e);
     }
     if let Some(g) = &t.grid {
         ui.horizontal_wrapped(|ui| {
@@ -618,10 +618,7 @@ pub fn tab(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, 
             t.running = Some((run, t.area, packs_key, grid_area));
         }
         if t.running.is_some() {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(crate::theme::hint(tr("Analyzing…")));
-            });
+            crate::ui::loading_row(ui, tr("Analyzing…"));
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
         } else if stale {
             ui.label(crate::theme::hint(tr("The data, the area or the packs changed, so analyze again")));
@@ -1025,11 +1022,11 @@ fn gaps(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, aft
         }
     });
     if let Some(e) = &g.error {
-        ui.label(crate::theme::hint(crate::i18n::tr_msg(e)));
+        crate::ui::notice(ui, crate::ui::Status::Warning, e);
     }
     let Some((found, _)) = &g.found else { return };
     if found.is_empty() {
-        ui.label(crate::theme::hint(tr("None found.")));
+        crate::ui::empty_state(ui, tr("None found."));
         return;
     }
     let all: Vec<Prim> = found.iter().flat_map(|c| c.prims.iter().copied()).collect();

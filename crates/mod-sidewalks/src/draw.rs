@@ -370,7 +370,6 @@ fn along_in(line: &[LatLon], from: f64, dist: f64, u: (f64, f64), back: bool) ->
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 fn stretches_of(ds: &DataSet, w: WayIdx, ns: &[NodeIdx], line: &[LatLon], side: usize, d0: f64, d1: f64, shape: &Shape) -> Vec<(f64, f64)> {
     let total = mapache_core::geodesy::line_length(line);
     let (first, last) = (ns[0], ns[ns.len() - 1]);
@@ -481,6 +480,7 @@ pub(crate) fn side_offsets(ds: &DataSet, w: WayIdx, side: usize, offset: Option<
     stretch_offsets(ds, &pts, &asked_line, side, asked, road_width(ds, w) / 2.0 + 0.5, shape.buildings, &asked_stretches)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn draw_side(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pending, w: WayIdx, side: usize, attrs: &tags::Side, offset: Option<f64>, shape: &Shape) -> Result<Vec<WayIdx>, String> {
     draw_side_except(ds, cmd, pending, w, side, attrs, offset, shape, &[])
 }
@@ -571,8 +571,7 @@ pub fn draw_side_except(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pendi
             let n = match s {
                 St::Node(n) => n,
                 St::At(p) => {
-                    let n = cmd.add_node(ds, p);
-                    n
+                    cmd.add_node(ds, p)
                 }
                 St::Share(i, given) => {
                     let h = shared[i];
@@ -582,8 +581,7 @@ pub fn draw_side_except(ds: &mut DataSet, cmd: &mut Command, pending: &mut Pendi
                         Some(x) => x,
                         None => {
                             let n = given.unwrap_or_else(|| {
-                                let n = cmd.add_node(ds, h.at);
-                                n
+                                cmd.add_node(ds, h.at)
                             });
                             let orig = &ds.way(h.way).nodes;
                             let (p, q) = (orig[h.seg], orig[h.seg + 1]);
@@ -671,10 +669,10 @@ fn crossing_ends_near(ds: &DataSet, line: &[LatLon]) -> Vec<(f64, NodeIdx)> {
             if on_sidewalk {
                 continue;
             }
-            if let Some((dist, along)) = on_line(line, ds.coord(e)) {
-                if dist < 3.0 {
-                    out.push((along, e));
-                }
+            if let Some((dist, along)) = on_line(line, ds.coord(e))
+                && dist < 3.0
+            {
+                out.push((along, e));
             }
         }
     }

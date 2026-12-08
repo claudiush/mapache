@@ -162,8 +162,7 @@ fn section(ui: &mut egui::Ui, icon: &str, title: &str) {
 }
 
 fn recover(ui: &mut egui::Ui, list: &mut [(autosave::Found, bool)], out: &mut Vec<StartOut>) {
-    egui::Frame::new().stroke(egui::Stroke::new(1.0, theme::warning(ui))).corner_radius(theme::ROW_RADIUS * 1.5).inner_margin(theme::MARGIN).show(ui, |ui| {
-        ui.set_width(ui.available_width());
+    crate::ui::alert_card(ui, crate::ui::Status::Warning, |ui| {
         section(ui, "life-buoy", tr("Recover unsaved edits"));
         ui.label(egui::RichText::new(tr("Mapache closed without saving these layers. Their last autosave can be reopened.")).weak());
         for (f, on) in list.iter_mut() {
@@ -172,10 +171,10 @@ fn recover(ui: &mut egui::Ui, list: &mut [(autosave::Found, bool)], out: &mut Ve
         }
         let any = list.iter().any(|(_, on)| *on);
         ui.horizontal(|ui| {
-            if ui.add_enabled(any, egui::Button::new(egui::RichText::new(icons::with("rotate-ccw", tr("Recover"))).strong())).clicked() {
+            if crate::ui::primary_button_if(ui, any, icons::with("rotate-ccw", tr("Recover"))).clicked() {
                 out.push(StartOut::Recover);
             }
-            if ui.add_enabled(any, egui::Button::new(icons::with("trash-2", tr("Discard")))).on_hover_text(tr("Delete the selected autosaves for good")).clicked() {
+            if crate::ui::destructive_button_if(ui, any, icons::with("trash-2", tr("Discard"))).on_hover_text(tr("Delete the selected autosaves for good")).clicked() {
                 out.push(StartOut::Discard);
             }
         });
@@ -191,7 +190,7 @@ fn resume(ui: &mut egui::Ui, last: &LastWork, out: &mut Vec<StartOut>) {
         if !last.downloads.is_empty() {
             what.push(trn("{n} download", "{n} downloads", last.downloads.len()));
         }
-        if ui.button(egui::RichText::new(icons::with("history", tr("Pick up where you left off"))).strong()).on_hover_text(tr("Open the files again and download the same areas again (fresh data), with the imagery and the view; edits left unsaved are offered above")).clicked() {
+        if crate::ui::primary_button(ui, icons::with("history", tr("Pick up where you left off"))).on_hover_text(tr("Open the files again and download the same areas again (fresh data), with the imagery and the view; edits left unsaved are offered above")).clicked() {
             out.push(StartOut::Resume);
         }
         ui.label(egui::RichText::new(what.join(" · ")).weak());
