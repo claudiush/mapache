@@ -40,8 +40,13 @@ impl ReplaceWindow {
             self.all = true;
         }
         crate::theme::window(ctx, tr("Find and replace in tags"), egui::Id::unique("replace_tags_window")).open(&mut open).collapsible(false).default_width(480.0).show(ctx, |ui| {
-            let field = |ui: &mut egui::Ui, label: &str, text: &mut String, hint: &str| {
-                ui.label(crate::theme::hint(label));
+            let field = |ui: &mut egui::Ui, label: &str, text: &mut String, hint: &str, query: bool| {
+                ui.horizontal(|ui| {
+                    ui.label(crate::theme::hint(label));
+                    if query {
+                        crate::query_help::button(ui);
+                    }
+                });
                 ui.add(egui::TextEdit::singleline(text).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY).hint_text(hint))
             };
             ui.horizontal(|ui| {
@@ -50,13 +55,13 @@ impl ReplaceWindow {
             });
             ui.add_space(crate::theme::space::S);
             if !self.keys {
-                field(ui, tr("Keys (whole key, a regular expression; empty for any)"), &mut self.key, "name|addr:street");
+                field(ui, tr("Keys (whole key, a regular expression; empty for any)"), &mut self.key, "name|addr:street", false);
             }
-            let f = field(ui, tr("Find (regular expression)"), &mut self.find, "^C/\\s*");
+            let f = field(ui, tr("Find (regular expression)"), &mut self.find, "^C/\\s*", false);
             if std::mem::take(&mut self.focus) {
                 f.request_focus();
             }
-            field(ui, tr("Replace with ($1 for a group; empty removes what matches)"), &mut self.replace, "Calle ");
+            field(ui, tr("Replace with ($1 for a group; empty removes what matches)"), &mut self.replace, "Calle ", false);
             ui.add_space(crate::theme::space::S);
             ui.horizontal(|ui| {
                 ui.label(crate::theme::hint(tr("Where")));
@@ -64,7 +69,7 @@ impl ReplaceWindow {
                     crate::theme::switch(ui, &mut self.all, tr("Selection"), tr("All data"));
                 });
             });
-            field(ui, tr("Only objects matching (optional)"), &mut self.query, "highway type:way");
+            field(ui, tr("Only objects matching (optional)"), &mut self.query, "highway type:way", true);
 
             let params = self.params();
             let key = params.to_string();

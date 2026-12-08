@@ -37,6 +37,7 @@ mod traces_ui;
 mod reference_doc;
 mod keymap;
 mod licenses_ui;
+mod query_help;
 mod notes_ui;
 mod object_menu;
 mod ontology_ui;
@@ -170,6 +171,7 @@ struct App {
     changesets: changesets_ui::ChangesetsWindow,
     to_upload: throttle::Throttled<(u64, u64), bool>,
     applicable: std::cell::RefCell<Option<(ApplicableKey, Vec<&'static str>)>>,
+    shape_areas: std::cell::RefCell<(Option<SelectionKey>, Vec<String>)>,
     view3d: view3d::View3d,
     shapes_win: shapes_ui::ShapesWindow,
     shapes_reopen: bool,
@@ -196,6 +198,7 @@ struct App {
     note_pin: bool,
     counts: throttle::Throttled<Option<(u64, u64)>, (usize, usize, usize)>,
     show_left: bool,
+    filtered: Option<((u64, u64, u64), (usize, usize))>,
     show_right: bool,
     outliner: outliner::Outliner,
     review: review::ReviewPanel,
@@ -212,6 +215,7 @@ struct App {
     native_menu: menus::native::NativeMenu,
     show_about: bool,
     licenses: licenses_ui::Licenses,
+    query_help: query_help::QueryHelp,
     log_window: log_ui::LogWindow,
     script_save: scripts_ui::SaveWindow,
     script_run: scripts_ui::RunWindow,
@@ -283,7 +287,23 @@ fn menu_ids(menus: &[menus::Menu]) -> Vec<String> {
 }
 
 type ToolEntry = (String, String, Option<String>, &'static str);
-type ApplicableKey = (u64, u64, Vec<mapache_core::Prim>, usize);
+type ApplicableKey = (SelectionKey, usize);
+
+struct SelectionKey {
+    layer: u64,
+    generation: u64,
+    selection: Vec<Prim>,
+}
+
+impl SelectionKey {
+    fn of(l: &mapache_editor::Layer) -> Self {
+        SelectionKey { layer: l.uid, generation: l.ds.generation(), selection: l.selection.clone() }
+    }
+
+    fn fits(&self, l: &mapache_editor::Layer, any_data: bool) -> bool {
+        self.layer == l.uid && (any_data || self.generation == l.ds.generation()) && self.selection[..] == l.selection[..]
+    }
+}
 
 #[derive(Clone, Debug)]
 struct ModeChange {
@@ -349,6 +369,7 @@ impl App {
             changesets: Default::default(),
             to_upload: Default::default(),
             applicable: Default::default(),
+            shape_areas: Default::default(),
             view3d: Default::default(),
             shapes_win: Default::default(),
             shapes_reopen: false,
@@ -375,6 +396,7 @@ impl App {
             note_pin: false,
             counts: Default::default(),
             show_left: true,
+            filtered: None,
             show_right: true,
             outliner: outliner::Outliner::default(),
             review: review::ReviewPanel::default(),
@@ -391,6 +413,7 @@ impl App {
             native_menu,
             show_about: false,
             licenses: Default::default(),
+            query_help: Default::default(),
             log_window: Default::default(),
             script_save: Default::default(),
             script_run: Default::default(),
@@ -1329,6 +1352,44 @@ impl App {
         self.start_next_load();
     }
 
+    fn filter_parts(&self) -> Vec<String> {
+        let f = &self.editor.view.filters;
+        let mut parts: Vec<String> = f.filters.iter().filter(|x| x.enabled).map(|x| if x.invert { trf("not {query}", &[("query", &x.text)]) } else { x.text.clone() }).collect();
+        if !f.hidden_levels.is_empty() {
+            let mut levels = f.hidden_levels.clone();
+            levels.sort_unstable();
+            let names: Vec<String> = levels.into_iter().map(outliner::level_name).collect();
+            parts.push(trf("Levels hidden: {levels}", &[("levels", &names.join(", "))]));
+        }
+        parts
+    }
+
+    fn filtered_counts(&mut self) -> (usize, usize) {
+        use mapache_core::filter::Visibility;
+        let Some(l) = self.editor.layer() else { return (0, 0) };
+        let key = (l.uid, l.ds.generation(), self.editor.view.version);
+        if let Some((k, counts)) = self.filtered
+            && k == key
+        {
+            return counts;
+        }
+        let mut f = self.editor.view.filters.clone();
+        f.only = Default::default();
+        let ds = &l.ds;
+        let (mut hidden, mut dimmed) = (0, 0);
+        let nodes = ds.node_indices().filter(|&n| !ds.tags(Prim::Node(n)).is_empty() || ds.is_standalone(n)).map(Prim::Node);
+        let prims = nodes.chain(ds.way_indices().map(Prim::Way)).chain(ds.relation_indices().map(Prim::Relation));
+        for p in prims.filter(|&p| ds.is_live(p)) {
+            match f.visibility(ds, p) {
+                Visibility::Hidden => hidden += 1,
+                Visibility::Dimmed => dimmed += 1,
+                Visibility::Normal => {}
+            }
+        }
+        self.filtered = Some((key, (hidden, dimmed)));
+        (hidden, dimmed)
+    }
+
     fn download_pending_area(&mut self) {
         if let Some(b) = self.map.pending_bbox() {
             self.map.pending_area = None;
@@ -2242,6 +2303,7 @@ impl App {
             "app.cycle_imagery" => self.imagery.layers.iter().filter(|l| !l.source.overlay).count() > 1,
             "app.paste" | "app.paste_in_place" => self.editor.clipboard.is_some() && self.editor.layer().is_some(),
             _ if id.starts_with("app.") || id.starts_with("view.") || id.starts_with("ui.") => true,
+            _ if let Some(t) = id.strip_prefix("tool.") => self.tool_applies(t),
             _ => self.editor.check(id).is_ok(),
         }
     }
@@ -2282,6 +2344,7 @@ impl App {
             }
             "app.about" => self.show_about = true,
             "app.licenses" => self.licenses.open = true,
+            "app.query_help" => query_help::request(&self.ctx),
             "app.start_window" => {
                 self.start.open = true;
                 if self.settings.check_updates && std::env::var_os("MAPACHE_LATEST").is_none() {
@@ -2346,7 +2409,7 @@ impl App {
                 let ids: Vec<String> = self.selected_ids();
                 let same = self.editor.layer().is_some_and(|l| {
                     let mut a: Vec<_> = l.selection.iter().map(|&p| l.ds.osm_id(p)).collect();
-                    let mut b = self.editor.view.filters.only.clone();
+                    let mut b = self.editor.view.filters.only.to_vec();
                     a.sort();
                     b.sort();
                     a == b
@@ -2870,31 +2933,47 @@ impl App {
         self.preview = Some((key, r));
     }
 
-    fn tool_groups(&self) -> Vec<Vec<ToolEntry>> {
-        let Some(l) = self.editor.layer().filter(|l| !l.selection.is_empty()) else { return Vec::new() };
-        let key: ApplicableKey = (l.uid, l.ds.generation(), l.selection.clone(), self.editor.tools().len());
+    fn refresh_tool_checks(&self) {
+        let Some(l) = self.editor.layer() else {
+            *self.applicable.borrow_mut() = None;
+            return;
+        };
+        let tools = self.editor.tools().len();
         let held = self.ctx.input(|i| i.pointer.any_down());
-        let fresh = self.applicable.borrow().as_ref().is_some_and(|(k, _)| *k == key || (held && k.0 == key.0 && k.2 == key.2 && k.3 == key.3));
+        let fresh = self.applicable.borrow().as_ref().is_some_and(|((k, n), _)| k.fits(l, held) && *n == tools);
         if !fresh {
-            let ids = self
-                .editor
-                .tools()
-                .iter()
-                .map(|t| t.info())
-                .filter(|i| i.category != mapache_tools::Category::Panel && !matches!(i.id, "move" | "purge"))
-                .map(|i| i.id)
-                .filter(|id| self.editor.check(&format!("tool.{id}")).is_ok())
-                .collect();
-            *self.applicable.borrow_mut() = Some((key, ids));
+            let ids = self.editor.tools().iter().map(|t| t.info().id).filter(|id| self.editor.check(&format!("tool.{id}")).is_ok()).collect();
+            *self.applicable.borrow_mut() = Some(((SelectionKey::of(l), tools), ids));
         }
-        let cached = self.applicable.borrow();
-        let applies = |id: &str| cached.as_ref().is_some_and(|(_, ids)| ids.contains(&id));
+    }
+
+    fn shape_areas(&self) -> std::cell::Ref<'_, Vec<String>> {
+        let l = self.editor.layer();
+        let fresh = self.shape_areas.borrow().0.as_ref().is_some_and(|k| l.is_some_and(|l| k.fits(l, false)));
+        if !fresh {
+            *self.shape_areas.borrow_mut() = match l {
+                Some(l) => (Some(SelectionKey::of(l)), l.ds.id_strings(mapache_mod_shapes::existing::areas_of(&l.ds, &l.selection))),
+                None => Default::default(),
+            };
+        }
+        std::cell::Ref::map(self.shape_areas.borrow(), |c| &c.1)
+    }
+
+    fn tool_applies(&self, id: &str) -> bool {
+        self.applicable.borrow().as_ref().is_some_and(|(_, ids)| ids.contains(&id))
+    }
+
+    fn tool_groups(&self) -> Vec<Vec<ToolEntry>> {
+        if self.editor.layer().is_none_or(|l| l.selection.is_empty()) {
+            return Vec::new();
+        }
+        self.refresh_tool_checks();
         let mut groups = Vec::new();
         let mut delete = Vec::new();
         for (_, list) in self.editor.tool_sections() {
             let mut group = Vec::new();
             for i in list {
-                if matches!(i.id, "move" | "purge") || !applies(i.id) {
+                if matches!(i.id, "move" | "purge") || i.category == mapache_tools::Category::Panel || !self.tool_applies(i.id) {
                     continue;
                 }
                 let t = (i.id.to_string(), i.name.to_string(), keymap::display(&format!("tool.{}", i.id)), i.icon);
@@ -3830,6 +3909,7 @@ impl eframe::App for App {
                     }
                 }
                 Some("imagery-address") => self.imagery.address.open = true,
+                Some("query-help") => self.run_app_command("app.query_help"),
                 Some("quit") => self.quit_asking = true,
                 Some("download-objects") => {
                     self.object_win.show(std::env::var("MAPACHE_OBJECTS").ok().as_deref());
@@ -3878,6 +3958,7 @@ impl eframe::App for App {
         self.poll_wikidata_facts();
         self.map.loading = self.loading.is_some();
         self.refresh_upload(&ctx);
+        self.refresh_tool_checks();
         #[cfg(target_os = "macos")]
         {
             for id in self.native_menu.poll() {
@@ -3976,13 +4057,15 @@ impl eframe::App for App {
                 }
                 if shapes_on {
                     let open = self.shapes_win.open;
-                    let areas: Vec<String> = self.editor.layer().map(|l| l.ds.id_strings(mapache_mod_shapes::existing::areas_of(&l.ds, &l.selection))).unwrap_or_default();
-                    let to_edit = !areas.is_empty() && !(open && self.shapes_win.sources() == areas);
+                    let to_edit = {
+                        let areas = self.shape_areas();
+                        !areas.is_empty() && !(open && self.shapes_win.sources() == &areas[..])
+                    };
                     let tip = if to_edit { tr("Edit the selection precisely") } else { tr("Precision shapes") };
                     let b = egui::Button::new(RichText::new(icons::icon("drafting-compass")).size(theme::size::ICON + 1.0)).selected(open).min_size(Vec2::new(28.0, 28.0));
                     if ui.add(b).on_hover_text(tip).clicked() {
                         if to_edit {
-                            calls.push(ActionCall::new("shapes.edit", json!({ "ids": areas })));
+                            calls.push(ActionCall::new("shapes.edit", json!({ "ids": *self.shape_areas() })));
                         } else if open {
                             self.shapes_win.close();
                         } else {
@@ -4455,7 +4538,7 @@ impl eframe::App for App {
 
         if !self.show_right && !self.editor.view.filters.only.is_empty() {
             let only = &self.editor.view.filters.only;
-            let name = match only.as_slice() {
+            let name = match &only[..] {
                 [id] => self
                     .editor
                     .layer()
@@ -4463,8 +4546,9 @@ impl eframe::App for App {
                     .unwrap_or_else(|| id.to_string()),
                 ids => trn("{n} object", "{n} objects", ids.len()),
             };
-            let pos = egui::pos2(self.map.rect.center().x, self.map.rect.top() + 12.0);
-            egui::Area::new(egui::Id::unique("only_bar")).fixed_pos(pos).pivot(egui::Align2::CENTER_TOP).order(egui::Order::Background).show(&ctx, |ui| {
+            let id = egui::Id::unique("only_bar");
+            let pos = self.map.top_bar_pos(self.map.rect.top() + 12.0, ctx.memory(|m| m.area_rect(id)).map(|r| r.width()));
+            egui::Area::new(id).fixed_pos(pos).pivot(egui::Align2::CENTER_TOP).order(egui::Order::Background).show(&ctx, |ui| {
                 theme::bar_frame(ui.style()).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(icons::with("focus", &trf("Focus mode: {name}", &[("name", &name)])));
@@ -4472,6 +4556,37 @@ impl eframe::App for App {
                             calls.push(ActionCall::new("filter.only", json!({})));
                         }
                     });
+                });
+            });
+        }
+
+        let parts = self.filter_parts();
+        if !parts.is_empty() {
+            let off = self.editor.view.filters.off;
+            let (hidden, dimmed) = if off { (0, 0) } else { self.filtered_counts() };
+            let mut tip = if off {
+                vec![trf("Filters off: {filters}", &[("filters", &parts.join(" · "))])]
+            } else {
+                vec![trf("Filters on: {filters}", &[("filters", &parts.join(" · "))])]
+            };
+            if hidden > 0 {
+                tip.push(trn("{n} object hidden", "{n} objects hidden", hidden));
+            }
+            if dimmed > 0 {
+                tip.push(trn("{n} object dimmed", "{n} objects dimmed", dimmed));
+            }
+            tip.push(keymap::with_key(if off { tr("Turn filters on") } else { tr("Turn filters off") }, "filter.toggle"));
+            let id = egui::Id::unique("filters_mark");
+            let pos = self.map.top_right_pos(ctx.memory(|m| m.area_rect(id)).map(|r| r.width()));
+            egui::Area::new(id).fixed_pos(pos).pivot(egui::Align2::RIGHT_TOP).order(egui::Order::Background).show(&ctx, |ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(theme::space::S as i8, theme::space::XS as i8)).show(ui, |ui| {
+                    ui.spacing_mut().button_padding = egui::Vec2::ZERO;
+                    let text = if off { RichText::new(icons::icon("filter-x")).color(ui.visuals().weak_text_color()) } else { RichText::new(icons::with("filter", &(hidden + dimmed).to_string())).color(theme::warning(ui)) };
+                    let text = text.size(theme::size::SMALL);
+                    if ui.add(egui::Button::new(text).frame(false)).on_hover_text(tip.join("\n")).clicked() {
+                        app_cmds.push("ui.show_view");
+                    }
                 });
             });
         }
@@ -4723,6 +4838,7 @@ impl eframe::App for App {
             });
         }
         self.licenses.ui(&ctx);
+        self.query_help.ui(&ctx);
         if let Some(log_ui::Out::ShowFolder(dir)) = self.log_window.ui(&ctx) {
             self.open_with_system(&dir);
         }
@@ -5292,6 +5408,10 @@ impl eframe::App for App {
             Some(Pick::App(id)) => app_cmds.push(id),
             Some(Pick::GoTo(b)) => self.zoom_target = Some(b),
             Some(Pick::Objects(text)) => self.object_win.show(Some(&text)),
+            Some(Pick::Query(text)) => {
+                self.query_win.text = text;
+                self.query_win.show();
+            }
             None => {}
         }
 

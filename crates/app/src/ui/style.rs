@@ -17,7 +17,7 @@ pub fn apply(ctx: &egui::Context) {
     };
     add("inter", include_bytes!("../../assets/fonts/Inter-Regular.ttf"));
     add("inter-semibold", include_bytes!("../../assets/fonts/Inter-SemiBold.ttf"));
-    add("jetbrains-mono", include_bytes!("../../assets/fonts/JetBrainsMono-Regular.ttf"));
+    add("jetbrains-mono", include_bytes!("../../assets/fonts/JetBrainsMonoNL-Regular.ttf"));
     fonts.font_data.insert(
         "lucide".to_string(),
         Arc::new(FontData::from_static(include_bytes!("../../assets/fonts/lucide.ttf")).tweak(egui::FontTweak {

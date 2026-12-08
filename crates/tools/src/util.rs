@@ -119,6 +119,27 @@ pub fn collect_nodes(ds: &DataSet, sel: &[Prim]) -> Vec<NodeIdx> {
     out
 }
 
+pub fn has_nodes(ds: &DataSet, sel: &[Prim], k: usize) -> bool {
+    let mut seen = rustc_hash::FxHashSet::default();
+    for &p in sel {
+        let one;
+        let nodes: &[NodeIdx] = match p {
+            Prim::Node(n) => {
+                one = [n];
+                &one
+            }
+            Prim::Way(w) => &ds.way(w).nodes,
+            Prim::Relation(_) => continue,
+        };
+        for &n in nodes {
+            if ds.node(n).meta.is_live() && seen.insert(n) && seen.len() >= k {
+                return true;
+            }
+        }
+    }
+    seen.len() >= k
+}
+
 pub fn ways(sel: &[Prim]) -> Vec<WayIdx> {
     sel.iter()
         .filter_map(|p| p.way())
@@ -243,6 +264,23 @@ mod tests {
         assert_eq!(prims_param(&ds, &sel, &json!({}), "ids"), Ok(sel.to_vec()));
         assert!(prims_param(&ds, &[], &json!({}), "ids").is_err(), "nothing at all");
         assert!(prims_param(&ds, &sel, &json!({ "ids": ["w1", "nope"] }), "ids").is_err());
+    }
+
+    #[test]
+    fn has_nodes_counts_as_collect_nodes() {
+        let mut b = B::new();
+        let (x, y, z) = (b.point(0.0, 0.0), b.point(0.0, 0.001), b.point(0.001, 0.0));
+        let ring = b.way(&[x, y, z, x], &[]);
+        let gone = b.point(0.002, 0.0);
+        let mut ds = b.done();
+        ds.apply(mapache_core::edit::Edit::Flags { prim: Prim::Node(gone), flags: mapache_core::flags::DELETED }, &mut Vec::new());
+        let sels: [&[Prim]; 5] = [&[Prim::Way(ring)], &[Prim::Node(x), Prim::Way(ring)], &[Prim::Node(x), Prim::Node(x)], &[Prim::Node(gone), Prim::Node(x)], &[]];
+        for sel in sels {
+            let n = collect_nodes(&ds, sel).len();
+            for k in 0..=4 {
+                assert_eq!(has_nodes(&ds, sel, k), n >= k, "{sel:?}, {k}");
+            }
+        }
     }
 }
 

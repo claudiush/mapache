@@ -251,6 +251,7 @@ fn icon_for(id: &str) -> Option<&'static str> {
         "relation.add_member" | "relation.toggle_member" | "relation.remove_member" | "relation.set_role" | "relation.set_roles" | "relation.move_member" | "relation.move_members" | "relation.shift_members" | "relation.reverse_members" | "relation.remove_members" => "network",
         "osm.conflicts" | "conflict.choose" | "conflict.apply" | "conflict.list" => "git-merge",
         "filter.add" | "filter.set" | "filter.remove" | "filter.clear" | "filter.list" => "filter",
+        "filter.toggle" => "filter-x",
         "filter.levels" => "layers",
         "filter.only" => "focus",
         "tag.wiki" | "tag.wiki_offline" => "book-open",
@@ -409,6 +410,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("filter.set", "Change view filter", "View", "Turn a filter on or off, or change it", None, &[("index", "filter position", true), ("enabled", "true or false; default toggles", false), ("mode", "hide or dim", false), ("invert", "true or false", false)], false),
         spec("filter.remove", "Remove view filter", "View", "Removes a filter", None, &[("index", "filter position", true)], false),
         spec("filter.clear", "Remove all view filters", "View", "Shows everything again", None, &[], false),
+        spec("filter.toggle", "View filters: on/off", "View", "Turn all view filters off for now, or back on: each filter and hidden level stays as it is (focus mode apart)", Some("Shift+F"), &[("on", "true or false; default toggles", false)], false),
         spec("reference.to_data", "Convert to data", "Layers", "Copies a reference layer's lines, areas and points (a GPS trace's tracks and waypoints) into the active layer as new ways and nodes, simplified (one undo step). Only from sources whose license allows it in OSM", None, &[("index", "the reference layer; default: the selected feature's", false), ("feature", "only this feature of it", false), ("tolerance", "meters of simplification (0 keeps every point; default 3)", false)], true),
         spec("reference.transfer_tag", "Copy a property from reference points to ways", "Data", "For each way matching a query (default footway=sidewalk), the most common value of a property among a reference layer's points within some meters, written as a tag where the way has none (e.g. surfaces suggested by an AI classifier such as Deep Pavements)", None, &[("property", "the points' property, e.g. surface", true), ("key", "the tag to write; default the property's name", false), ("layer", "reference layer index; default the selected or first one", false), ("match", "which ways (search syntax); default footway=sidewalk", false), ("meters", "how far points count; default 5", false), ("overwrite", "true: replace existing values too", false)], true),
         spec("tag.wiki_card", "Tag documentation (offline)", "Data", "What the downloaded OSM wiki says about a key or tag: description, status, replacements, where it goes, what it implies and goes with; no network (see tag.wiki_offline)", None, &[("key", "key", true), ("value", "value (optional)", false), ("lang", "language; default the interface's", false)], false),
@@ -2052,6 +2054,7 @@ impl Editor {
                         self.view.filters.filters.len() - 1
                     }
                 };
+                self.view.filters.off = false;
                 self.view.version += 1;
                 self.drop_filtered_selection();
                 Ok(json!({ "index": i }))
@@ -2068,6 +2071,7 @@ impl Editor {
                     f.invert = inv;
                 }
                 let enabled = f.enabled;
+                self.view.filters.off &= !enabled;
                 self.view.version += 1;
                 self.drop_filtered_selection();
                 Ok(json!({ "enabled": enabled }))
@@ -2099,7 +2103,7 @@ impl Editor {
                     let prim = self.resolve(s)?;
                     ids.push(self.layer().ok_or("no layer")?.ds.osm_id(prim));
                 }
-                self.view.filters.only = ids.clone();
+                self.view.filters.only = ids.clone().into();
                 self.view.version += 1;
                 self.drop_filtered_selection();
                 Ok(json!({ "only": ids.iter().map(|i| i.to_string()).collect::<Vec<_>>() }))
@@ -2109,6 +2113,7 @@ impl Editor {
                     let mut levels: Vec<i32> = h.iter().filter_map(|v| v.as_i64()).map(|v| v as i32).collect();
                     levels.sort_unstable();
                     levels.dedup();
+                    self.view.filters.off &= levels.iter().all(|l| self.view.filters.hidden_levels.contains(l));
                     self.view.filters.hidden_levels = levels;
                     self.view.version += 1;
                     self.drop_filtered_selection();
@@ -2119,10 +2124,19 @@ impl Editor {
                 };
                 Ok(json!({ "hidden": self.view.filters.hidden_levels, "present": present.into_iter().collect::<Vec<_>>() }))
             }
+            "filter.toggle" => {
+                let f = &mut self.view.filters;
+                f.off = !p.get("on").and_then(Value::as_bool).unwrap_or(f.off);
+                let on = !f.off;
+                self.view.version += 1;
+                self.drop_filtered_selection();
+                Ok(json!({ "on": on }))
+            }
             "filter.clear" => {
                 self.view.filters.filters.clear();
-                self.view.filters.only.clear();
+                self.view.filters.only = Default::default();
                 self.view.filters.hidden_levels.clear();
+                self.view.filters.off = false;
                 self.view.version += 1;
                 Ok(Value::Null)
             }
@@ -3192,6 +3206,12 @@ mod tests {
         e.run_id("filter.set", json!({"index": 0})).unwrap();
         assert_eq!(e.run_id("filter.list", Value::Null).unwrap()[0]["enabled"], false);
         assert!(e.run_id("filter.add", json!({"query": "a |"})).is_err());
+        assert_eq!(e.run_id("filter.toggle", Value::Null).unwrap()["on"], false);
+        assert!(e.view.filters.off && e.view.filters.filters.len() == 1, "kept while off");
+        assert_eq!(e.run_id("filter.toggle", json!({"on": true})).unwrap()["on"], true);
+        e.run_id("filter.toggle", Value::Null).unwrap();
+        e.run_id("filter.add", json!({"query": "shop"})).unwrap();
+        assert!(!e.view.filters.off, "a filter added turns them on");
         assert!(e.run_id("map.style", json!({"style": "light"})).is_ok());
         assert!(e.run_id("map.style", json!({"style": "/nope.mapcss"})).is_err());
     }

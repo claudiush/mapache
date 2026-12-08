@@ -3,7 +3,7 @@ use std::f64::consts::TAU;
 use mapache_core::{plane, Command, DataSet, EastNorth, Edit, NodeIdx, Prim, WayIdx};
 use serde_json::Value;
 
-use crate::util::{centroid, collect_nodes, dist, is_important, signed_area, ways, xy, Local};
+use crate::util::{centroid, collect_nodes, dist, has_nodes, is_important, signed_area, ways, xy, Local};
 use crate::{param_f64, Category, Output, ParamKind, ParamSpec, Tool, ToolInfo};
 
 fn move_edits(ds: &DataSet, l: &Local, moves: &[(NodeIdx, EastNorth)]) -> Vec<Edit> {
@@ -32,7 +32,7 @@ impl Tool for Move {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if collect_nodes(ds, sel).is_empty() {
+        if !has_nodes(ds, sel, 1) {
             Err("Select nodes or ways".into())
         } else {
             Ok(())
@@ -159,7 +159,7 @@ impl Tool for AlignLine {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if collect_nodes(ds, sel).len() < 3 {
+        if !has_nodes(ds, sel, 3) {
             Err("At least 3 nodes are needed".into())
         } else {
             Ok(())
@@ -294,7 +294,7 @@ impl Tool for AlignCircle {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if collect_nodes(ds, sel).len() < 3 {
+        if !has_nodes(ds, sel, 3) {
             Err("At least 3 nodes or a closed way are needed".into())
         } else {
             Ok(())

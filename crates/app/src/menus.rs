@@ -188,7 +188,7 @@ pub fn egui_bar(ui: &mut egui::Ui, menus: &[Menu], enabled: impl Fn(&str) -> boo
             });
         }
         ui.menu_button(tr("Help"), |ui| {
-            for (id, label) in [("app.start_window", tr("Start Window")), ("app.user_guide", tr("User Guide")), ("app.report_problem", tr("Report a Problem"))] {
+            for (id, label) in [("app.start_window", tr("Start Window")), ("app.user_guide", tr("User Guide")), ("app.query_help", tr("Tag Query Reference")), ("app.report_problem", tr("Report a Problem"))] {
                 if ui.button(label).clicked() {
                     clicked = Some(id.into());
                 }
@@ -372,6 +372,7 @@ pub mod native {
             let _ = help.append_items(&[
                 &MenuItem::with_id("app.start_window", tr("Start Window"), true, None),
                 &MenuItem::with_id("app.user_guide", tr("User Guide"), true, None),
+                &MenuItem::with_id("app.query_help", tr("Tag Query Reference"), true, None),
                 &MenuItem::with_id("app.report_problem", tr("Report a Problem"), true, None),
             ]);
             let _ = bar.append(&help);

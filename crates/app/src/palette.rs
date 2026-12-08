@@ -6,7 +6,7 @@ use mapache_editor::query::Query;
 use mapache_editor::{ActionCall, Editor};
 use mapache_presets::fold;
 use serde_json::{json, Value};
-use crate::i18n::{tr, trf};
+use crate::i18n::{tr, trf, trn};
 
 pub struct AppCommand {
     pub id: &'static str,
@@ -69,6 +69,7 @@ pub const APP_COMMANDS: &[AppCommand] = &[
     AppCommand { id: "app.gpx_mine", name: "Your GPS traces on OpenStreetMap", shortcut: None, icon: "route" },
     AppCommand { id: "app.gpx_area", name: "GPS traces in view (reference layer)", shortcut: None, icon: "footprints" },
     AppCommand { id: "app.agents", name: "AI agents: allow, connect, disconnect…", shortcut: None, icon: "bot" },
+    AppCommand { id: "app.query_help", name: "Tag query reference", shortcut: None, icon: "circle-help" },
     AppCommand { id: "app.automation_guide", name: "Automation guide (on the web)", shortcut: None, icon: "book-open" },
 ];
 
@@ -77,6 +78,7 @@ pub enum Pick {
     App(&'static str),
     GoTo(BBox),
     Objects(String),
+    Query(String),
 }
 
 struct Item {
@@ -94,6 +96,8 @@ enum PickKind {
     SearchPlaces(String),
     GoTo(BBox),
     Objects(String),
+    Query(String),
+    Prefix(&'static str),
 }
 
 type PlaceResult = Result<Vec<Place>, String>;
@@ -106,6 +110,9 @@ pub struct Palette {
     just_opened: bool,
     places: Option<(String, PlaceResult)>,
     searching: Option<(String, crate::loader::Pending<PlaceResult>)>,
+    keys: Option<((u64, u64), std::collections::HashSet<String>)>,
+    count: Option<((u64, u64, String), Option<usize>)>,
+    to_end: bool,
 }
 
 fn around(p: LatLon) -> BBox {
@@ -129,10 +136,45 @@ impl Palette {
         self.query = q.to_string();
         self.cursor = 0;
         self.just_opened = true;
+        self.to_end = true;
+    }
+
+    fn query_items(&self, q: &str, editor: &Editor) -> Vec<Item> {
+        let item = |icon: &str, label: String, detail: String, disabled: Option<String>, pick: PickKind| Item { icon: icon.into(), label, detail, shortcut: None, disabled, pick };
+        let syntax = tr("key · key=value · key~text · -key · name:* · type:way · modified · new · a | b").to_string();
+        let reference = || item("circle-help", tr("Tag query reference").into(), String::new(), None, PickKind::App("app.query_help"));
+        if q.is_empty() {
+            return vec![item("circle-help", syntax, String::new(), None, PickKind::App("app.query_help"))];
+        }
+        let parsed = Query::parse(q);
+        let bad = parsed.as_ref().err().cloned();
+        let count = self.count.as_ref().filter(|((.., t), _)| t == q).and_then(|(_, n)| *n);
+        let mut items = vec![item(
+            "search",
+            trf("Select: {q}", &[("q", &q)]),
+            count.map(|n| trn("{n} object", "{n} objects", n)).or(bad.clone()).unwrap_or_default(),
+            bad.clone().or_else(|| editor.layer().is_none().then(|| tr("No data").to_string())),
+            PickKind::Action(ActionCall::new("selection.query", json!({ "query": q }))),
+        )];
+        for (icon, label, params) in [
+            ("eye-off", trf("Hide: {query}", &[("query", &q)]), json!({ "query": q })),
+            ("eye-dashed", trf("Dim: {query}", &[("query", &q)]), json!({ "query": q, "mode": "dim" })),
+            ("focus", trf("Hide everything except: {query}", &[("query", &q)]), json!({ "query": q, "invert": true })),
+        ] {
+            items.push(item(icon, label, tr("View").into(), bad.clone(), PickKind::Action(ActionCall::new("filter.add", params))));
+        }
+        let overpass = parsed.and_then(|x| x.to_overpass("{{bbox}}")).err();
+        items.push(item("cloud-download", tr("Download with a query (Overpass)…").into(), String::new(), overpass, PickKind::Query(q.to_string())));
+        items.sort_by_key(|i| i.disabled.is_some());
+        items.push(reference());
+        items
     }
 
     fn items(&self, editor: &Editor) -> Vec<Item> {
         let q = self.query.trim();
+        if let Some(t) = q.strip_prefix('?') {
+            return self.query_items(t.trim(), editor);
+        }
         let fq = fold(q);
         let mut items = Vec::new();
         let coords = geocode::parse_coordinates(q);
@@ -207,21 +249,21 @@ impl Palette {
                 }
             }
         }
-        let bare_key = !q.is_empty()
-            && !q.contains(' ')
-            && q.chars().all(|c| c.is_ascii_lowercase() || c == ':' || c == '_')
-            && editor.layer().is_some_and(|l| l.ds.sym(q).is_some());
-        let tag_query = (Query::looks_like_query(q) || bare_key).then(|| Item {
+        let keys = self.keys.as_ref().map(|(_, ks)| ks);
+        let word = !q.is_empty() && !q.contains(char::is_whitespace) && !Query::looks_like_query(q);
+        let bare_key = word && keys.is_some_and(|ks| ks.contains(q));
+        let key_start = word && q.len() > 1 && q.ends_with(':') && keys.is_some_and(|ks| ks.iter().any(|k| k.starts_with(q)));
+        let tq = if key_start { format!("{q}*") } else { q.to_string() };
+        let tag_query = (Query::looks_like_query(q) || bare_key || key_start).then(|| Item {
             icon: "search".into(),
-            label: trf("Select: {q}", &[("q", &q)]),
+            label: trf("Select: {q}", &[("q", &tq)]),
             detail: tr("tag query").into(),
             shortcut: None,
-            disabled: Query::parse(q).err().or_else(|| editor.layer().is_none().then(|| tr("No data").to_string())),
-            pick: PickKind::Action(ActionCall::new("selection.query", json!({ "query": q }))),
+            disabled: Query::parse(&tq).err().or_else(|| editor.layer().is_none().then(|| tr("No data").to_string())),
+            pick: PickKind::Action(ActionCall::new("selection.query", json!({ "query": tq }))),
         });
-        let explicit_query = Query::looks_like_query(q);
         let mut tag_query = tag_query;
-        if explicit_query {
+        if Query::looks_like_query(q) || key_start {
             items.extend(tag_query.take());
         }
         let wiki_q = q.strip_prefix("wiki ").unwrap_or(q).trim();
@@ -237,6 +279,7 @@ impl Palette {
                 pick: PickKind::Action(ActionCall::new("tag.wiki", json!({ "key": k, "value": v }))),
             });
         }
+        items.extend(tag_query);
         let matches = |name: &str, id: &str| fq.is_empty() || fold(tr(name)).contains(&fq) || fold(name).contains(&fq) || id.contains(&fq);
         for c in APP_COMMANDS {
             if (c.id == "app.buildings_3d" && !editor.has_3d()) || (c.id == "ui.toggle_lanes" && !editor.modules().any(|(m, on)| on && m.id == "lanes")) {
@@ -252,6 +295,16 @@ impl Palette {
                     pick: PickKind::App(c.id),
                 });
             }
+        }
+        if matches("Search by tags", "palette.tags") {
+            items.push(Item {
+                icon: "search".into(),
+                label: tr("Search by tags").into(),
+                detail: tr("App").into(),
+                shortcut: Some("?".into()),
+                disabled: None,
+                pick: PickKind::Prefix("?"),
+            });
         }
         for a in editor.actions() {
             let needs_params = a.params.iter().any(|p| p.required);
@@ -282,7 +335,6 @@ impl Palette {
                 });
             }
         }
-        items.extend(tag_query);
         let searching = self.searching.as_ref().is_some_and(|(s, _)| s == q);
         if searching {
             items.push(Item {
@@ -318,6 +370,25 @@ impl Palette {
             self.searching = None;
             self.cursor = 0;
         }
+        match editor.layer() {
+            Some(l) => {
+                let at = (l.uid, l.ds.generation());
+                if self.keys.as_ref().is_none_or(|(k, _)| *k != at) {
+                    self.keys = Some((at, l.ds.key_counts().into_iter().map(|(k, _)| k).collect()));
+                }
+            }
+            None => self.keys = None,
+        }
+        match (editor.layer(), self.query.trim().strip_prefix('?')) {
+            (Some(l), Some(t)) => {
+                let at = (l.uid, l.ds.generation(), t.trim().to_string());
+                if self.count.as_ref().is_none_or(|(k, _)| *k != at) {
+                    let n = Query::parse(t.trim()).ok().map(|q| q.run(&l.ds).len());
+                    self.count = Some((at, n));
+                }
+            }
+            _ => self.count = None,
+        }
         let items = self.items(editor);
         self.cursor = self.cursor.min(items.len().saturating_sub(1));
         let (up, down, enter, esc) = ctx.input(|i| {
@@ -343,6 +414,12 @@ impl Palette {
             if self.just_opened {
                 r.request_focus();
                 self.just_opened = false;
+            }
+            if self.to_end {
+                let mut st = egui::TextEdit::load_state(ui.ctx(), r.id).unwrap_or_default();
+                st.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(self.query.chars().count()))));
+                st.store(ui.ctx(), r.id);
+                self.to_end = false;
             }
             if r.changed() {
                 self.cursor = 0;
@@ -434,6 +511,17 @@ impl Palette {
                 PickKind::Objects(t) => {
                     self.open = false;
                     Some(Pick::Objects(t))
+                }
+                PickKind::Query(t) => {
+                    self.open = false;
+                    Some(Pick::Query(t))
+                }
+                PickKind::Prefix(p) => {
+                    self.query = p.to_string();
+                    self.cursor = 0;
+                    self.just_opened = true;
+                    self.to_end = true;
+                    None
                 }
             }
         });

@@ -71,15 +71,16 @@ impl Template {
 
     pub fn fill(&self, group: &[Term], ds: &DataSet, p: Prim) -> String {
         self.fill_by(|term| {
-            let key = group.get(term).and_then(Term::key).unwrap_or_default();
+            let t = group.get(term);
+            let key = t.and_then(|t| t.key_on(ds, p)).or_else(|| t.and_then(Term::on_key).map(|k| k.text())).unwrap_or_default();
             (key.to_string(), Some(ds.tag(p, key).unwrap_or_default().to_string()))
         })
     }
 
     pub fn describe(&self, group: &[Term]) -> String {
         self.fill_by(|term| match group.get(term) {
-            Some(Term::Eq(k, vs) | Term::Ne(k, vs)) => (k.clone(), Some(vs.join("|"))),
-            Some(t) => (t.key().unwrap_or_default().to_string(), None),
+            Some(Term::Eq(k, vs) | Term::Ne(k, vs)) => (k.text().to_string(), Some(vs.join("|"))),
+            Some(t) => (t.on_key().map(|k| k.text()).unwrap_or_default().to_string(), None),
             None => (String::new(), None),
         })
     }
@@ -292,6 +293,9 @@ mod tests {
         assert_eq!(filled("{0.value|replace(',', '}|\\'')}", "height", &tags), "7}|'5 ");
         assert_eq!(filled("{x} {.value} {", "height", &tags), "{x} {.value} {");
         assert_eq!(filled("[{0.value}]", "-name", &tags), "[]");
+        let names = [("name", "Paris"), ("name:es", "París"), ("name:fr", "Paris")];
+        assert_eq!(filled("{0.tag}", "name:*~í", &names), "name:es=París");
+        assert_eq!(filled("[{0.key}]", "-old_name:*", &names), "[old_name:*]");
     }
 
     #[test]
@@ -301,6 +305,7 @@ mod tests {
         assert_eq!(said("{0.tag} with {1.tag} ({1.value})", "building=yes|house name"), "building=yes|house with name (…)");
         assert_eq!(said("{0.value|upper}", "ref"), "…");
         assert_eq!(said("{0.key} without {1.tag}", "iata aeroway!=aerodrome"), "iata without aeroway=aerodrome");
+        assert_eq!(said("{0.tag} and {1.key}", "name:*=Paris *:lanes"), "name:*=Paris and *:lanes");
     }
 
     #[test]

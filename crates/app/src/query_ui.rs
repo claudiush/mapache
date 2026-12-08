@@ -98,6 +98,9 @@ impl QueryWindow {
             ui.add_space(space::S);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = space::L;
+                if ui.link(icons::with("circle-help", tr("Tag query reference"))).clicked() {
+                    crate::query_help::request(ui.ctx());
+                }
                 ui.hyperlink_to(icons::with("external-link", tr("Overpass QL reference")), OVERPASS_QL_DOCS).on_hover_text(OVERPASS_QL_DOCS);
                 if let Ok(q) = &text_ql {
                     let url = turbo_url(q, &area);

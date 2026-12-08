@@ -149,6 +149,10 @@ msgstr ""
 msgid "A closed sidewalk can't be split by facades"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "A closed way"
+msgstr ""
+
 #: crates/app/src/hours_ui.rs
 msgid "A day is a number from 1 to 31, on both ends or neither"
 msgstr ""
@@ -165,6 +169,18 @@ msgstr ""
 msgid "A junction's turns as a diagram to allow or forbid them, and checks for broken restrictions"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "A key ending in :lanes"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A key that fits (* is any text, or none)"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A key that fits, with that value"
+msgstr ""
+
 #: crates/mod-lanes/src/tools.rs
 msgid "A lane is 0.5 to 10 m wide"
 msgstr ""
@@ -175,6 +191,14 @@ msgstr ""
 
 #: crates/app/src/query_ui.rs
 msgid "A large area, so the query may take long or time out. Count first to see how much it brings."
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A member of a relation"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A member of a relation where that term holds"
 msgstr ""
 
 #: crates/tools/src/relations.rs
@@ -189,8 +213,16 @@ msgstr ""
 msgid "A new session will open."
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "A node of a way"
+msgstr ""
+
 #: crates/tools/src/merge.rs
 msgid "A node of a way can't be merged into another object"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A number compared (>, >=, <, <=). A value that isn't one doesn't match"
 msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
@@ -209,8 +241,20 @@ msgstr ""
 msgid "A public transport route (PTv2) to trace stop by stop on the map"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "A quoted key too (no pattern)"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A quoted value is taken as it is (one value, not two)"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "A reference layer's features not in OSM"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A regular expression can have spaces. It ends at a / before a space or the end"
 msgstr ""
 
 #: crates/tools/src/merge.rs
@@ -288,6 +332,18 @@ msgstr ""
 
 #: crates/mod-buildings/src/parts.rs
 msgid "A type=building relation with the selected building as its outline and the selected parts as its parts (for parts outside the outline, such as overhangs or levels below ground); added to the building's relation if it has one"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A value containing it, in any case"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A value matching a regular expression"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "A value with spaces"
 msgstr ""
 
 #: crates/app/src/shapes_ui.rs
@@ -693,6 +749,10 @@ msgstr ""
 msgid "All mine"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "All terms must match"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "All the members in the opposite order (stops and platforms stay in front, roles as they are)"
 msgstr ""
@@ -847,12 +907,24 @@ msgstr ""
 msgid "Another type"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Another value, or no value"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "Answered by"
 msgstr "Beantwortet von"
 
+#: crates/app/src/query_help.rs
+msgid "Any key with that value"
+msgstr ""
+
 #: crates/app/src/agents_ui.rs
 msgid "Any program on this computer that runs mapache-cli mcp gets in, with this access."
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "Any value"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
@@ -1796,6 +1868,10 @@ msgstr "Wege zusammenführen"
 msgid "Combine {0} ways"
 msgstr "{0} Wege zusammenführen"
 
+#: crates/app/src/query_help.rs
+msgid "Combining terms"
+msgstr ""
+
 #: crates/app/src/tips.rs
 msgid "Coming from JOSM? Settings → Keyboard and mouse → Shortcuts like JOSM gives its keys to the commands both editors have."
 msgstr ""
@@ -2074,6 +2150,10 @@ msgstr ""
 msgid "Create sidewalk ways"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Created here, not uploaded yet"
+msgstr ""
+
 #: crates/mod-sidewalks/src/lib.rs
 msgid "Crossing"
 msgstr "Fußgängerüberweg"
@@ -2281,6 +2361,10 @@ msgstr ""
 
 #: crates/app/src/palette.rs
 msgid "Dim OSM maps under the data: on/off"
+msgstr ""
+
+#: crates/app/src/palette.rs
+msgid "Dim: {query}"
 msgstr ""
 
 #: crates/app/src/shapes_ui.rs
@@ -2830,9 +2914,21 @@ msgstr "Diesen Hintergrund bearbeiten"
 msgid "Edited"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Edited here (new, changed, or a way whose nodes moved)"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "Editors"
 msgstr "Bearbeitende"
+
+#: crates/app/src/query_help.rs
+msgid "Edits"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "Either side (OR also works). There are no parentheses, so a b | c is (a and b) or c"
+msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Either way, {shift} + drag selects with a box and {alt} + drag with a lasso; dragging an object moves it; the right or middle button, or Space + drag, move the map."
@@ -3096,6 +3192,14 @@ msgstr "Filterregeln"
 #: crates/app/src/outliner.rs
 msgid "Filters"
 msgstr "Filter"
+
+#: crates/app/src/main.rs
+msgid "Filters off: {filters}"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Filters on: {filters}"
+msgstr ""
 
 #: crates/app/src/analysis_ui.rs
 msgid "Find"
@@ -3511,6 +3615,10 @@ msgstr ""
 msgid "Half-hipped at one end"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Has the key"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "Heatmap"
 msgstr ""
@@ -3551,7 +3659,7 @@ msgstr "Mapache verbergen"
 msgid "Hide Others"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "Hide everything except: {query}"
 msgstr ""
 
@@ -3563,7 +3671,7 @@ msgstr ""
 msgid "Hide levels"
 msgstr "Etagen ausblenden"
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "Hide: {query}"
 msgstr "Blendet aus: {query}"
 
@@ -3971,6 +4079,10 @@ msgstr ""
 msgid "Its Wikipedia article"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Its absolute value"
+msgstr ""
+
 #: crates/app/src/outliner.rs
 msgid "Its data and edits join the active layer, and this one goes"
 msgstr ""
@@ -4165,6 +4277,10 @@ msgstr ""
 msgid "Keep zooming"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Key patterns"
+msgstr ""
+
 #: crates/app/src/wiki_ui.rs
 msgid "Key {key}"
 msgstr "Schlüssel {key}"
@@ -4181,6 +4297,10 @@ msgstr "Schlüssel"
 msgid "Keys (whole key, a regular expression; empty for any)"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Keys and values"
+msgstr ""
+
 #: crates/editor/src/replace.rs
 msgid "Keys: not a valid regular expression ({why})"
 msgstr ""
@@ -4193,6 +4313,10 @@ msgstr "Art"
 #: crates/mod-sidewalks/src/lib.rs
 msgid "Kind: {k}"
 msgstr "Art: {k}"
+
+#: crates/app/src/query_help.rs
+msgid "Lacks the key"
+msgstr ""
 
 #: crates/app/src/crossings_ui.rs
 msgid "Ladder"
@@ -4385,6 +4509,10 @@ msgstr ""
 
 #: crates/app/src/view3d.rs
 msgid "Levels below ground, parts underground and tunnels, under the ground"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Levels hidden: {levels}"
 msgstr ""
 
 #: crates/mod-buildings/src/lib.rs
@@ -5327,6 +5455,18 @@ msgstr ""
 msgid "No icon"
 msgstr "Kein Symbol"
 
+#: crates/app/src/query_help.rs
+msgid "No key that fits"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "No key that fits has that value"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "No keys other than these"
+msgstr ""
+
 #: crates/app/src/lanes_ui.rs
 msgid "No lanes come into this junction."
 msgstr ""
@@ -5479,6 +5619,10 @@ msgstr ""
 msgid "No street near enough (80 m) to line up with"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "No tags at all"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "No tags copied. Copy an object's tags ({key}), or key=value lines in another program"
 msgstr ""
@@ -5493,6 +5637,14 @@ msgstr ""
 
 #: crates/mod-turns/src/tools.rs
 msgid "No traffic comes in along that road (one-way)"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "No value containing it, or no value"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "No value matching it, or no value"
 msgstr ""
 
 #: crates/tools/src/cad.rs
@@ -5533,6 +5685,10 @@ msgstr ""
 #: crates/app/src/analysis_ui.rs
 msgid "None found."
 msgstr "Keine gefunden."
+
+#: crates/app/src/query_help.rs
+msgid "None of these values, or no value"
+msgstr ""
 
 #: crates/app/src/props.rs crates/app/src/shapes_ui.rs
 msgid "None yet"
@@ -5609,6 +5765,10 @@ msgstr ""
 #: crates/app/src/settings_ui.rs
 msgid "Not signed in"
 msgstr "Nicht angemeldet"
+
+#: crates/app/src/query_help.rs
+msgid "Not so (also -in:relation…)"
+msgstr ""
 
 #: crates/app/src/wiki_ui.rs
 msgid "Not to be used any more: there is a better way to map it"
@@ -5716,6 +5876,10 @@ msgstr "Nummer"
 msgid "Number (ref)"
 msgstr "Nummer (ref)"
 
+#: crates/app/src/query_help.rs
+msgid "Numbers"
+msgstr ""
+
 #: crates/editor/src/download.rs
 msgid "OSM API"
 msgstr "OSM-API"
@@ -5738,6 +5902,10 @@ msgstr "OSM-Hinweise"
 
 #: crates/editor/src/actions.rs
 msgid "Object history"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "Object type (node, way, relation)"
 msgstr ""
 
 #: crates/app/src/analysis_ui.rs crates/app/src/settings_ui.rs
@@ -5791,6 +5959,11 @@ msgid "On"
 msgstr "An"
 
 #: crates/app/src/outliner.rs
+msgctxt "view filters"
+msgid "On"
+msgstr ""
+
+#: crates/app/src/outliner.rs
 msgid "On / off"
 msgstr "An / aus"
 
@@ -5820,6 +5993,10 @@ msgstr "Auf der Webseite"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "One building part of the selected ones (they share walls). The first keeps its tags and history, the others go"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "One of these values"
 msgstr ""
 
 #: crates/mod-sidewalks/src/lib.rs
@@ -6781,6 +6958,10 @@ msgstr "Beenden ohne zu speichern"
 msgid "Quitting when the upload ends"
 msgstr ""
 
+#: crates/app/src/query_help.rs
+msgid "Quotes"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "Radial menu (tools)"
 msgstr "Kreismenü (Werkzeuge)"
@@ -6819,6 +7000,10 @@ msgstr ""
 
 #: crates/app/src/reference_doc.rs
 msgid "Reaches"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "Read in the unit written (m, km/h, t, %, °), no space before it"
 msgstr ""
 
 #: crates/app/src/review.rs
@@ -7643,6 +7828,10 @@ msgstr "Aktionen, Vorlagen, Tags suchen…   {keys}"
 #: crates/app/src/brands_ui.rs
 msgid "Search by name"
 msgstr "Nach Name suchen"
+
+#: crates/app/src/palette.rs
+msgid "Search by tags"
+msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Search commands or keys"
@@ -9025,12 +9214,20 @@ msgstr "Tabelle"
 msgid "Tactile paving"
 msgstr "Blindenleitbelag"
 
+#: crates/app/src/menus.rs
+msgid "Tag Query Reference"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "Tag documentation (offline)"
 msgstr ""
 
 #: crates/mod-lanes/src/checks.rs
 msgid "Tag it as parking:*"
+msgstr ""
+
+#: crates/app/src/palette.rs crates/app/src/query_help.rs crates/app/src/query_ui.rs
+msgid "Tag query reference"
 msgstr ""
 
 #: crates/validator/src/lib.rs
@@ -9146,12 +9343,20 @@ msgstr ""
 msgid "Test the instances"
 msgstr "Instanzen testen"
 
+#: crates/app/src/query_help.rs
+msgid "Text in values"
+msgstr ""
+
 #: crates/mod-lanes/src/tools.rs
 msgid "That is the road's end, so its lanes can change there already"
 msgstr ""
 
 #: crates/tools/src/merge.rs
 msgid "That object isn't there"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "That value"
 msgstr ""
 
 #: crates/app/src/building_ui.rs
@@ -9392,6 +9597,14 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "The rules of the packs turned on in Settings → Packs. Turn off one that doesn't apply to your mapping, or give it another severity: your changes are kept apart from the pack, so they stay when it is updated. Rule files and JOSM's rules are added in Settings → Packs."
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "The same in any case"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "The same queries work in the command bar (after ?), view filters, Find and replace, Download with a query, My rules, point icons and packs."
 msgstr ""
 
 #: crates/tools/src/geometry.rs
@@ -9872,6 +10085,14 @@ msgstr ""
 
 #: crates/mod-lanes/src/checks.rs
 msgid "Turn arrows for another number of lanes"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Turn filters off"
+msgstr ""
+
+#: crates/app/src/main.rs
+msgid "Turn filters on"
 msgstr ""
 
 #: crates/app/src/building_ui.rs
@@ -10373,6 +10594,10 @@ msgstr ""
 #: crates/app/src/menus.rs crates/app/src/outliner.rs crates/app/src/palette.rs
 msgid "View"
 msgstr "Ansicht"
+
+#: crates/app/src/outliner.rs
+msgid "View filters: on/off"
+msgstr ""
 
 #: crates/app/src/outliner.rs
 msgid "View: filters"
@@ -11492,8 +11717,8 @@ msgstr ""
 msgid "key"
 msgstr "Schlüssel"
 
-#: crates/app/src/outliner.rs
-msgid "key · key=value · key~text · -key · type:way · modified · new · a | b"
+#: crates/app/src/outliner.rs crates/app/src/palette.rs
+msgid "key · key=value · key~text · -key · name:* · type:way · modified · new · a | b"
 msgstr ""
 
 #: crates/app/src/analysis_ui.rs
@@ -11628,6 +11853,10 @@ msgstr ""
 
 #: crates/mod-turns/src/checks.rs
 msgid "more than one from or to road"
+msgstr ""
+
+#: crates/app/src/query_help.rs
+msgid "name, old_name, alt_name…"
 msgstr ""
 
 #: crates/packs/src/checks.rs
@@ -11830,7 +12059,7 @@ msgstr ""
 msgid "not set"
 msgstr ""
 
-#: crates/app/src/outliner.rs
+#: crates/app/src/main.rs crates/app/src/outliner.rs
 msgid "not {query}"
 msgstr ""
 
@@ -13369,7 +13598,7 @@ msgstr[1] ""
 msgid "{n} notes"
 msgstr "{n} Hinweise"
 
-#: crates/app/src/analysis_ui.rs crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/replace_ui.rs
+#: crates/app/src/analysis_ui.rs crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/palette.rs crates/app/src/replace_ui.rs
 msgid "{n} object"
 msgid_plural "{n} objects"
 msgstr[0] "{n} Objekt"
@@ -13386,6 +13615,18 @@ msgid "{n} object deleted"
 msgid_plural "{n} objects deleted"
 msgstr[0] "{n} Objekt gelöscht"
 msgstr[1] "{n} Objekte gelöscht"
+
+#: crates/app/src/main.rs
+msgid "{n} object dimmed"
+msgid_plural "{n} objects dimmed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/main.rs
+msgid "{n} object hidden"
+msgid_plural "{n} objects hidden"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/app/src/props.rs
 msgid "{n} object in focus"

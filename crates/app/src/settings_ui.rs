@@ -438,6 +438,7 @@ impl SettingsWindow {
                 ui.horizontal(|ui| {
                     ui.label(tr("Points"));
                     ui.add(egui::TextEdit::singleline(when).hint_text("amenity=bench").desired_width(220.0)).on_hover_text(tr("Search syntax: key, key=value, -key, key~text, a | b"));
+                    crate::query_help::button(ui);
                 });
                 ui.horizontal(|ui| {
                     ui.label(tr("Icon"));
@@ -695,7 +696,10 @@ impl SettingsWindow {
                 ui.set_width(ui.available_width());
                 egui::Grid::new("rule_form").num_columns(2).spacing([crate::theme::space::M, crate::theme::space::S]).show(ui, |ui| {
                     ui.label(tr("Objects"));
-                    ui.add(egui::TextEdit::singleline(&mut form.when).hint_text("highway=residential -surface").desired_width(300.0)).on_hover_text(tr("Search syntax: key, key=value, -key, key!=a|b, key~text, key!~/pattern/, type:way, a | b"));
+                    ui.horizontal(|ui| {
+                        ui.add(egui::TextEdit::singleline(&mut form.when).hint_text("highway=residential -surface").desired_width(300.0)).on_hover_text(tr("Search syntax: key, key=value, -key, key!=a|b, key~text, key!~/pattern/, type:way, a | b"));
+                        crate::query_help::button(ui);
+                    });
                     ui.end_row();
                     ui.label(tr("Message"));
                     ui.add(egui::TextEdit::singleline(&mut form.message).hint_text(tr("{0.tag} without surface")).desired_width(300.0)).on_hover_text(tr("{0.key}, {0.value} and {0.tag} are those of the search's first term on the object, {1.…} the second's"));
@@ -1972,8 +1976,8 @@ impl RuleForm {
         let fix = r.fix.as_ref().and_then(|f| f.tags.as_ref()).map(|tags| {
             tags.iter()
                 .map(|(k, v)| match v {
-                    Some(v) => mapache_core::query::Term::Eq(k.clone(), vec![v.clone()]).to_string(),
-                    None => mapache_core::query::Term::Lacks(k.clone()).to_string(),
+                    Some(v) => mapache_core::query::Term::Eq(k.as_str().into(), vec![v.clone()]).to_string(),
+                    None => mapache_core::query::Term::Lacks(k.as_str().into()).to_string(),
                 })
                 .collect::<Vec<_>>()
                 .join(" ")
@@ -1998,7 +2002,7 @@ impl RuleForm {
     }
 
     fn rule(&self, lang: &str) -> Result<mapache_packs::pack::Rule, String> {
-        use mapache_core::query::{Query, Term};
+        use mapache_core::query::{Key, Query, Term};
         use mapache_packs::pack::Severity as S;
         let when = self.when.trim();
         if when.is_empty() {
@@ -2027,8 +2031,8 @@ impl RuleForm {
             let mut tags = std::collections::BTreeMap::new();
             for t in terms {
                 match t {
-                    Term::Eq(k, vs) if vs.len() == 1 => tags.insert(k.clone(), Some(vs[0].clone())),
-                    Term::Lacks(k) => tags.insert(k.clone(), None),
+                    Term::Eq(Key::Exact(k), vs) if vs.len() == 1 => tags.insert(k.clone(), Some(vs[0].clone())),
+                    Term::Lacks(Key::Exact(k)) => tags.insert(k.clone(), None),
                     _ => return Err(format!("a fix sets key=value or removes -key, not {t}")),
                 };
             }

@@ -96,23 +96,12 @@ impl Tool for Delete {
 pub struct Purge;
 
 impl Purge {
-    fn targets(ds: &DataSet, sel: &[Prim]) -> Result<FxHashSet<Prim>, String> {
-        let mut out: FxHashSet<Prim> = sel.iter().copied().filter(|&p| ds.is_live(p)).collect();
+    fn selected(ds: &DataSet, sel: &[Prim]) -> Result<FxHashSet<Prim>, String> {
+        let out: FxHashSet<Prim> = sel.iter().copied().filter(|&p| ds.is_live(p)).collect();
         if out.is_empty() {
             return Err("Select something to purge".into());
         }
-        let ways: Vec<WayIdx> = out.iter().filter_map(|p| p.way()).collect();
-        for w in ways {
-            for &n in &ds.way(w).nodes {
-                let only_here = ds.node(n).tags.is_empty()
-                    && ds.relations_of(Prim::Node(n)).iter().all(|r| out.contains(&Prim::Relation(*r)))
-                    && ds.parent_ways(n).iter().all(|pw| out.contains(&Prim::Way(*pw)));
-                if only_here {
-                    out.insert(Prim::Node(n));
-                }
-            }
-        }
-        for &p in &out {
+        for &p in sel.iter().filter(|&&p| ds.is_live(p)) {
             let user = ds
                 .relations_of(p)
                 .iter()
@@ -124,6 +113,22 @@ impl Purge {
                 .find(|u| !out.contains(u));
             if let Some(u) = user {
                 return Err(format!("{0} uses {1}. Select it too, or delete instead", ds.osm_id(u), ds.osm_id(p)));
+            }
+        }
+        Ok(out)
+    }
+
+    fn targets(ds: &DataSet, sel: &[Prim]) -> Result<FxHashSet<Prim>, String> {
+        let mut out = Self::selected(ds, sel)?;
+        let ways: Vec<WayIdx> = out.iter().filter_map(|p| p.way()).collect();
+        for w in ways {
+            for &n in &ds.way(w).nodes {
+                let only_here = ds.node(n).tags.is_empty()
+                    && ds.relations_of(Prim::Node(n)).iter().all(|r| out.contains(&Prim::Relation(*r)))
+                    && ds.parent_ways(n).iter().all(|pw| out.contains(&Prim::Way(*pw)));
+                if only_here {
+                    out.insert(Prim::Node(n));
+                }
             }
         }
         Ok(out)
@@ -144,7 +149,7 @@ impl Tool for Purge {
     }
 
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        Self::targets(ds, sel).map(|_| ())
+        Self::selected(ds, sel).map(|_| ())
     }
 
     fn run(&self, ds: &mut DataSet, sel: &[Prim], _: &Value) -> Result<Output, String> {
@@ -212,5 +217,21 @@ mod tests {
         assert!(ds.changes().is_empty(), "nothing to upload: {:?}", ds.changes());
         h.undo(&mut ds);
         assert!(ds.is_live(w(w1)) && ds.changes().modified.len() == 1, "undo brings the edit back");
+    }
+
+    #[test]
+    fn purging_what_a_relation_uses() {
+        let mut b = B::new();
+        let (a, c, d) = (b.point(0.0, 0.0), b.point(0.0, 0.001), b.point(0.001, 0.001));
+        let w1 = b.way(&[a, c, d, a], &[]);
+        let r = b.rel(&[(w(w1), "outer")], &[("type", "multipolygon"), ("building", "yes")]);
+        let mut ds = b.done();
+        let rel = Prim::Relation(r);
+        assert!(Purge.check(&ds, &[w(w1)]).unwrap_err().contains("uses"));
+        assert!(Purge.run(&mut ds, &[w(w1)], &Value::Null).is_err());
+        assert!(Purge.check(&ds, &[w(w1), rel]).is_ok());
+        let out = Purge.run(&mut ds, &[w(w1), rel], &Value::Null).unwrap();
+        ds.apply_all(out.command.edits);
+        assert!(!ds.is_live(rel) && !ds.is_live(w(w1)) && !ds.is_live(n(a)) && !ds.is_live(n(d)));
     }
 }

@@ -174,6 +174,7 @@ acciones especializadas que aportan los módulos activados.
 | Cambiar filtro de vista | `filter.set` | `index` [`enabled`] [`mode`] [`invert`] |  |
 | Quitar filtro de vista | `filter.remove` | `index` |  |
 | Quitar todos los filtros de vista | `filter.clear` |  |  |
+| Filtros de vista: activar/desactivar | `filter.toggle` | [`on`] |  |
 | Mostrar solo algunos objetos | `filter.only` | [`ids`] [`id`] |  |
 | Listar filtros de vista | `filter.list` |  |  |
 | Ocultar niveles | `filter.levels` | [`hidden`] |  |

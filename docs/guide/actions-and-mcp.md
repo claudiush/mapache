@@ -169,6 +169,7 @@ enabled modules.
 | Change view filter | `filter.set` | `index` [`enabled`] [`mode`] [`invert`] |  |
 | Remove view filter | `filter.remove` | `index` |  |
 | Remove all view filters | `filter.clear` |  |  |
+| View filters: on/off | `filter.toggle` | [`on`] |  |
 | Show only some objects | `filter.only` | [`ids`] [`id`] |  |
 | List view filters | `filter.list` |  |  |
 | Hide levels | `filter.levels` | [`hidden`] |  |

@@ -2,7 +2,7 @@ use mapache_core::{Command, DataSet, EastNorth, Edit, LatLon, NodeIdx, Prim, Way
 use rustc_hash::FxHashMap;
 use serde_json::Value;
 
-use crate::util::{centroid, collect_nodes, nodes, ways, Local};
+use crate::util::{centroid, collect_nodes, has_nodes, nodes, ways, Local};
 use crate::{param_f64, Category, Output, ParamKind, ParamSpec, Tool, ToolInfo};
 
 fn new_node(ds: &mut DataSet, cmd: &mut Command, p: LatLon, tags: Option<mapache_core::Tags>) -> NodeIdx {
@@ -171,7 +171,7 @@ impl Tool for Rotate {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if collect_nodes(ds, sel).len() >= 2 {
+        if has_nodes(ds, sel, 2) {
             Ok(())
         } else {
             Err("Select a way or several points".into())

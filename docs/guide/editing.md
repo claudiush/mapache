@@ -26,7 +26,9 @@ shared nodes, rather than merely touching.
   coordinates (`19.43, -99.13`), tag queries (`highway=residential
   name~mayor`), and object IDs (`w123`, or an openstreetmap.org URL; if
   the object isn't loaded yet, it opens **Download Objects** prefilled
-  with it).
+  with it). Start with `?` to write a tag query (`?-name`,
+  `?maxspeed>100`): it shows how many objects match, and selects them,
+  hides, dims or shows only them, or downloads them with Overpass.
 
 ### Tag queries
 
@@ -44,6 +46,8 @@ terms must all match; ` | ` or `OR` separates alternatives.
 | `name!~main`, `ref!~/^A/` | no value containing it / matching it (or no value) |
 | `ref~/^A-?\d+$/`, `ref~/^a/i` | a value matching a regular expression (`i`: case-insensitive) |
 | `maxspeed>100`, `width<=1.2m`, `\|incline\|>8%` | numeric comparisons in the written unit (no space before the unit) |
+| `name:*`, `*:lanes`, `*name`, `-name:*` | a key that fits the pattern (`*`: any text) / no such key |
+| `name:*=Paris`, `*=FIXME` | a key that fits, with that value |
 | `type:way`, `closed`, `untagged` | object type / closed way / no tags at all |
 | `only:type,name` | no keys other than these |
 | `in:way`, `in:relation`, `in:type=route`, `-in:way` | a node of a way / a member of a relation (optionally matching a query) / the opposite |
@@ -53,6 +57,14 @@ Put values containing spaces in quotes (`name="Main Street"`); a quoted
 value is matched literally (`turn:lanes="left|through"` is one value).
 Regular expressions can contain spaces (`name~/  /` finds double spaces):
 they end at a `/` followed by a space or the end of the query.
+With a key pattern, `!=`, `!~` and `-` match when no fitting key does
+(`name:*!=Paris`: no `name:…` is Paris). In the command bar, a word
+ending in `:` (`name:`) offers its keys (`name:*`).
+
+The same table is in the app: **Help > Tag Query Reference**, the
+command bar, or the help button beside any field that takes a query
+(filters, Find and replace, Download with a query, My rules, point
+icons). It stays open while you type.
 
 ## Selecting and moving around
 

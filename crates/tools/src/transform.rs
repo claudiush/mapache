@@ -1,7 +1,7 @@
 use mapache_core::{Command, DataSet, EastNorth, Edit, NodeIdx, Prim};
 use serde_json::Value;
 
-use crate::util::{centroid, collect_nodes, dist, signed_area, ways, Local};
+use crate::util::{centroid, collect_nodes, dist, has_nodes, signed_area, ways, Local};
 use crate::{param_f64, Category, Output, ParamKind, ParamSpec, Tool, ToolInfo};
 
 fn moved(ds: &DataSet, l: &Local, name: String, nodes: &[NodeIdx], f: impl Fn(EastNorth) -> EastNorth) -> Command {
@@ -16,7 +16,7 @@ fn moved(ds: &DataSet, l: &Local, name: String, nodes: &[NodeIdx], f: impl Fn(Ea
 }
 
 fn two_nodes(ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-    if collect_nodes(ds, sel).len() >= 2 {
+    if has_nodes(ds, sel, 2) {
         Ok(())
     } else {
         Err("Select a way or several points".into())

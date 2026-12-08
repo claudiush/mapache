@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use rustc_hash::FxHashMap;
 
-use mapache_core::query::{Op, Pattern, Query, Term};
+use mapache_core::query::{Key, Op, Pattern, Query, Term};
 use mapache_core::dataset::OsmType;
 use mapache_mapcss::eval::Expr;
 use mapache_mapcss::{Cond, Kind, Link, NumOp, Selector};
@@ -304,19 +304,20 @@ fn pattern(re: &str) -> Result<Pattern, String> {
 
 fn term_of(c: &Cond) -> Result<Term, String> {
     let s = |x: &str| x.to_string();
+    let key = |x: &str| Key::Exact(x.to_string());
     Ok(match c {
-        Cond::Has(k) => Term::Has(s(k)),
-        Cond::Lacks(k) => Term::Lacks(s(k)),
-        Cond::Eq(k, v) => Term::Eq(s(k), vec![s(v)]),
-        Cond::Ne(k, v) => Term::Ne(s(k), vec![s(v)]),
-        Cond::Prefix(k, v) => Term::Regex(s(k), pattern(&format!("^{}", regex::escape(v)))?),
-        Cond::Suffix(k, v) => Term::Regex(s(k), pattern(&format!("{}$", regex::escape(v)))?),
-        Cond::Contains(k, v) => Term::Regex(s(k), pattern(&regex::escape(v))?),
-        Cond::Regex(k, re, false) => Term::Regex(s(k), pattern(re.as_str())?),
-        Cond::Regex(k, re, true) => Term::NotRegex(s(k), pattern(re.as_str())?),
-        Cond::ListHas(k, v) => Term::Regex(s(k), pattern(&format!(r"(^|;)\s*{}\s*(;|$)", regex::escape(v)))?),
+        Cond::Has(k) => Term::Has(key(k)),
+        Cond::Lacks(k) => Term::Lacks(key(k)),
+        Cond::Eq(k, v) => Term::Eq(key(k), vec![s(v)]),
+        Cond::Ne(k, v) => Term::Ne(key(k), vec![s(v)]),
+        Cond::Prefix(k, v) => Term::Regex(key(k), pattern(&format!("^{}", regex::escape(v)))?),
+        Cond::Suffix(k, v) => Term::Regex(key(k), pattern(&format!("{}$", regex::escape(v)))?),
+        Cond::Contains(k, v) => Term::Regex(key(k), pattern(&regex::escape(v))?),
+        Cond::Regex(k, re, false) => Term::Regex(key(k), pattern(re.as_str())?),
+        Cond::Regex(k, re, true) => Term::NotRegex(key(k), pattern(re.as_str())?),
+        Cond::ListHas(k, v) => Term::Regex(key(k), pattern(&format!(r"(^|;)\s*{}\s*(;|$)", regex::escape(v)))?),
         Cond::Num(k, op, n) => Term::Compare {
-            key: s(k),
+            key: key(k),
             abs: false,
             op: match op {
                 NumOp::Gt => Op::Gt,
@@ -327,8 +328,8 @@ fn term_of(c: &Cond) -> Result<Term, String> {
             value: *n,
             unit: None,
         },
-        Cond::Truthy(k) => Term::Eq(s(k), vec![s("yes"), s("true"), s("1")]),
-        Cond::Falsy(k) => Term::Eq(s(k), vec![s("no"), s("false"), s("0")]),
+        Cond::Truthy(k) => Term::Eq(key(k), vec![s("yes"), s("true"), s("1")]),
+        Cond::Falsy(k) => Term::Eq(key(k), vec![s("no"), s("false"), s("0")]),
         Cond::Closed => Term::Closed,
         Cond::Untagged => Term::Untagged,
         Cond::New => Term::New,

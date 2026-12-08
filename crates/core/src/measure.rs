@@ -107,6 +107,19 @@ pub struct Measure {
 }
 
 pub fn measure(ds: &DataSet, prims: &[Prim]) -> Measure {
+    const ALONE: usize = 4096;
+    let parts = std::thread::available_parallelism().map_or(1, |n| n.get());
+    if prims.len() < ALONE || parts < 2 {
+        return measure_part(ds, prims);
+    }
+    let size = prims.len().div_ceil(parts);
+    std::thread::scope(|s| {
+        let handles: Vec<_> = prims.chunks(size).map(|c| s.spawn(move || measure_part(ds, c))).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_default()).fold(Measure::default(), |a, b| Measure { length: a.length + b.length, perimeter: a.perimeter + b.perimeter, area: a.area + b.area })
+    })
+}
+
+fn measure_part(ds: &DataSet, prims: &[Prim]) -> Measure {
     let mut m = Measure::default();
     for &p in prims {
         if !ds.is_live(p) {
@@ -197,5 +210,10 @@ mod tests {
         assert!((s.area - 110.574 * 111.319).abs() < 1.0 && (s.perimeter - 443.787).abs() < 0.01, "{s:?}");
         let l = measure(&ds, &[Prim::Way(line), Prim::Way(sq)]);
         assert!((l.length - 111.319).abs() < 0.001 && l.area > 0.0, "{l:?}");
+        let many: Vec<Prim> = [Prim::Way(line), Prim::Way(sq)].repeat(5000);
+        let (all, one) = (measure(&ds, &many), measure_part(&ds, &many));
+        let near = |a: f64, b: f64| (a - b).abs() <= b.abs() * 1e-9;
+        assert!(near(all.length, one.length) && near(all.perimeter, one.perimeter) && near(all.area, one.area), "{all:?} {one:?}");
+        assert!(near(all.length, 5000.0 * l.length), "{all:?}");
     }
 }

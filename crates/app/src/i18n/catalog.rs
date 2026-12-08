@@ -267,6 +267,12 @@ fn listed_names(c: &mut Collector) {
     for t in crate::tips::TIPS {
         c.text(t);
     }
+    for (group, terms) in crate::query_help::GROUPS {
+        c.text(group);
+        for (_, what) in terms.iter() {
+            c.text(what);
+        }
+    }
     for cmd in crate::palette::APP_COMMANDS {
         c.text(cmd.name);
     }

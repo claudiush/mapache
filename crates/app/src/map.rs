@@ -208,6 +208,7 @@ pub struct MapView {
     corner_rect: Rect,
     pub bottom_bars: f32,
     pub scale_rect: Rect,
+    pub help_rect: Rect,
     credits_open: bool,
     credits_seen: String,
     prefer: FxHashSet<Prim>,
@@ -303,6 +304,7 @@ impl Default for MapView {
             corner_rect: Rect::NOTHING,
             bottom_bars: 0.0,
             scale_rect: Rect::NOTHING,
+            help_rect: Rect::NOTHING,
             credits_open: false,
             credits_seen: String::new(),
             prefer: FxHashSet::default(),
@@ -918,7 +920,7 @@ impl MapView {
             self.draw_marks(&painter, &l.ds);
         }
         self.draw_markers(&painter);
-        self.draw_mode_help(&painter, scale_rect);
+        self.help_rect = self.draw_mode_help(&painter, scale_rect);
         if self.placing_note
             && let Some(p) = response.hover_pos()
         {
@@ -3132,8 +3134,8 @@ impl MapView {
         false
     }
 
-    fn draw_mode_help(&self, painter: &egui::Painter, scale: Rect) {
-        let Some(help) = &self.mode_help else { return };
+    fn draw_mode_help(&self, painter: &egui::Painter, scale: Rect) -> Rect {
+        let Some(help) = &self.mode_help else { return Rect::NOTHING };
         let pad = 10.0;
         let left = self.rect.left().max(if scale.is_finite() && scale.is_positive() { scale.right() } else { self.rect.left() }) + 12.0 + pad;
         let right = self.rect.right() - 12.0 - pad;
@@ -3141,8 +3143,27 @@ impl MapView {
         let galley = painter.layout(help.clone(), font, Color32::WHITE, (right - left).max(120.0));
         let x = (self.rect.center().x - galley.size().x / 2.0).max(left).min((right - galley.size().x).max(left));
         let at = egui::pos2(x, self.rect.top() + 14.0);
-        painter.rect_filled(Rect::from_min_size(at, galley.size()).expand2(Vec2::new(10.0, 5.0)), 6.0, Color32::from_rgba_unmultiplied(0x2f, 0x6f, 0xd0, 230));
+        let tag = Rect::from_min_size(at, galley.size()).expand2(Vec2::new(10.0, 5.0));
+        painter.rect_filled(tag, 6.0, Color32::from_rgba_unmultiplied(0x2f, 0x6f, 0xd0, 230));
         painter.galley(at, galley, Color32::WHITE);
+        tag
+    }
+
+    pub fn top_right_pos(&self, width: Option<f32>) -> egui::Pos2 {
+        let right = self.rect.right() - 12.0;
+        let top = self.rect.top() + 12.0;
+        let help = self.help_rect;
+        let under_help = help.is_positive() && help.right() + crate::theme::space::S > right - width.unwrap_or(0.0);
+        egui::pos2(right, if under_help { top.max(help.bottom() + crate::theme::space::S) } else { top })
+    }
+
+    pub fn top_bar_pos(&self, top: f32, width: Option<f32>) -> egui::Pos2 {
+        let top = if self.help_rect.is_positive() { top.max(self.help_rect.bottom() + crate::theme::space::S) } else { top };
+        let scale = self.scale_rect;
+        let left = self.rect.left().max(if scale.is_finite() && scale.is_positive() { scale.right() } else { self.rect.left() }) + 12.0;
+        let right = self.rect.right() - 12.0;
+        let half = width.unwrap_or(0.0) / 2.0;
+        egui::pos2(self.rect.center().x.max(left + half).min((right - half).max(left + half)), top)
     }
 
     fn draw_marks(&self, painter: &egui::Painter, ds: &DataSet) {

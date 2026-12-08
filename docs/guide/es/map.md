@@ -48,6 +48,13 @@ controlas qué se muestra en el mapa:
 
 - **Filtros por consulta**: ocultan o atenúan los objetos que coinciden
   con una consulta de etiquetas (`building`, `-name`, `modified`).
+  Mientras haya algún filtro activo, un icono de filtro en la esquina
+  superior derecha del mapa muestra cuántos objetos deja fuera; al pasar el puntero ves qué
+  filtros son, y al hacer clic se abre **Vista**.
+  Shift+F desactiva todos los filtros y muestra todo, sin perderlos;
+  vuelve a pulsarlo para activarlos de nuevo (o usa **Activos** junto a
+  **Filtros**). Mientras están desactivados, el icono se ve gris y
+  tachado.
 - **Filtros rápidos**: aíslan categorías habituales como edificios,
   calles, **Solo cambios** o **Solo fixme**.
 - **Niveles**: permiten ocultar plantas o niveles subterráneos (como una

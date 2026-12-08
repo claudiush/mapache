@@ -28,7 +28,10 @@ conectadas de verdad (compartiendo nodos), no solo tocándose.
   lugares, coordenadas (`19.43, -99.13`), consultas de etiquetas
   (`highway=residential name~mayor`) e ID de objetos (`w123`, o una URL
   de openstreetmap.org; si el objeto aún no está cargado, abre
-  **Descargar objetos** con ese ID listo).
+  **Descargar objetos** con ese ID listo). Empieza con `?` para escribir
+  una consulta de etiquetas (`?-name`, `?maxspeed>100`): muestra cuántos
+  objetos la cumplen y permite seleccionarlos, ocultarlos, atenuarlos o
+  mostrar solo esos, o descargarlos con Overpass.
 
 ### Consultas de etiquetas
 
@@ -47,6 +50,8 @@ cumplirse todos; ` | ` u `OR` separan alternativas.
 | `name!~main`, `ref!~/^A/` | ningún valor que lo contenga / que coincida (o sin valor) |
 | `ref~/^A-?\d+$/`, `ref~/^a/i` | un valor que cumple una expresión regular (`i`: sin distinguir mayúsculas) |
 | `maxspeed>100`, `width<=1.2m`, `\|incline\|>8%` | comparaciones numéricas en la unidad escrita (sin espacio antes) |
+| `name:*`, `*:lanes`, `*name`, `-name:*` | una clave que encaja con el patrón (`*`: cualquier texto) / ninguna |
+| `name:*=Paris`, `*=FIXME` | una clave que encaja, con ese valor |
 | `type:way`, `closed`, `untagged` | un tipo de objeto / una vía cerrada / sin ninguna etiqueta |
 | `only:type,name` | sin más claves que esas |
 | `in:way`, `in:relation`, `in:type=route`, `-in:way` | un nodo de una vía / miembro de una relación (que cumpla eso) / lo contrario |
@@ -57,6 +62,16 @@ valor entre comillas se interpreta de forma literal
 (`turn:lanes="left|through"` es un solo valor). Las expresiones
 regulares pueden incluir espacios (`name~/  /` busca espacios dobles):
 terminan en una `/` seguida de un espacio o del final de la consulta.
+Con un patrón de clave, `!=`, `!~` y `-` se cumplen cuando ninguna clave
+que encaje lo cumple (`name:*!=Paris`: ningún `name:…` es Paris). En la
+paleta de comandos, una palabra que termina en `:` (`name:`) ofrece sus
+claves (`name:*`).
+
+La misma tabla está en la app: **Ayuda > Referencia de consultas de
+etiquetas**, la paleta de comandos o el botón de ayuda junto a cualquier
+campo que acepte una consulta (filtros, Buscar y reemplazar, Descargar
+con una consulta, Mis reglas, iconos de puntos). Sigue abierta mientras
+escribes.
 
 ## Seleccionar y moverse por el mapa
 

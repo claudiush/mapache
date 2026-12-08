@@ -444,7 +444,10 @@ pub struct DataSet {
     pub(crate) outside_history: u64,
     pub(crate) changes_cache: std::sync::Mutex<Option<(u64, crate::Changes)>>,
     relation_boxes: std::sync::Mutex<Option<(u64, std::sync::Arc<Vec<BBox>>)>>,
+    focus_cache: std::sync::Mutex<Option<FocusCache>>,
 }
+
+type FocusCache = (u64, std::sync::Arc<[OsmId]>, std::sync::Arc<FxHashSet<Prim>>);
 
 #[derive(Clone, Copy, Debug)]
 pub struct SegmentHit {
@@ -538,6 +541,7 @@ impl DataSet {
             outside_history: self.outside_history,
             changes_cache: Default::default(),
             relation_boxes: Default::default(),
+            focus_cache: Default::default(),
         }
     }
 
@@ -808,6 +812,18 @@ impl DataSet {
 
     pub fn way_bbox(&self, w: WayIdx) -> Option<BBox> {
         self.index.way_bbox(w)
+    }
+
+    pub(crate) fn focus_set(&self, only: &std::sync::Arc<[OsmId]>, make: impl FnOnce() -> FxHashSet<Prim>) -> std::sync::Arc<FxHashSet<Prim>> {
+        let mut cache = self.focus_cache.lock().unwrap_or_else(|e| e.into_inner());
+        match cache.as_ref() {
+            Some((g, list, set)) if *g == self.generation && std::sync::Arc::ptr_eq(list, only) => set.clone(),
+            _ => {
+                let set = std::sync::Arc::new(make());
+                *cache = Some((self.generation, only.clone(), set.clone()));
+                set
+            }
+        }
     }
 
     pub fn relations_around(&self, b: &BBox) -> Vec<RelIdx> {
@@ -1090,6 +1106,7 @@ impl DataSet {
         self.changed = t.changed;
         *self.changes_cache.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
         *self.relation_boxes.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.focus_cache.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
     pub fn take_changes(&mut self) -> FxHashSet<Prim> {
         std::mem::take(&mut self.changed)

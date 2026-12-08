@@ -35,22 +35,20 @@ pub fn ring_ways(ds: &DataSet, p: Prim) -> Result<Vec<WayIdx>, String> {
 }
 
 pub fn areas_of(ds: &DataSet, sel: &[Prim]) -> Vec<Prim> {
-    let mut out: Vec<Prim> = Vec::new();
-    for &p in sel {
-        let area = match p {
-            Prim::Way(_) => ds.relations_of(p).iter().map(|&r| Prim::Relation(r)).find(|&r| ring_ways(ds, r).is_ok()).or_else(|| ring_ways(ds, p).is_ok().then_some(p)),
-            Prim::Relation(_) => ring_ways(ds, p).is_ok().then_some(p),
-            Prim::Node(_) => None,
-        };
-        if let Some(a) = area.filter(|a| !out.contains(a)) {
-            out.push(a);
-        }
+    let mut seen = std::collections::HashSet::new();
+    sel.iter().filter_map(|&p| area_of(ds, p)).filter(|&a| seen.insert(a)).collect()
+}
+
+fn area_of(ds: &DataSet, p: Prim) -> Option<Prim> {
+    match p {
+        Prim::Way(_) => ds.relations_of(p).iter().map(|&r| Prim::Relation(r)).find(|&r| ring_ways(ds, r).is_ok()).or_else(|| ring_ways(ds, p).is_ok().then_some(p)),
+        Prim::Relation(_) => ring_ways(ds, p).is_ok().then_some(p),
+        Prim::Node(_) => None,
     }
-    out
 }
 
 pub fn openable(ds: &DataSet, sel: &[Prim]) -> bool {
-    !areas_of(ds, sel).is_empty()
+    sel.iter().any(|&p| area_of(ds, p).is_some())
 }
 
 fn ring_nodes(ds: &DataSet, w: WayIdx) -> Vec<NodeIdx> {

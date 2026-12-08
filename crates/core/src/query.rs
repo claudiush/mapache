@@ -13,6 +13,58 @@ impl PartialEq for Pattern {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub enum Key {
+    Exact(String),
+    Glob(Pattern),
+}
+
+impl Key {
+    pub fn parse(w: &str) -> Result<Key, String> {
+        if w.contains('"') || !w.contains('*') {
+            return Ok(Key::Exact(unquote(w)));
+        }
+        let body = w.split('*').map(regex_literal).collect::<Vec<_>>().join(".*");
+        let re = regex::Regex::new(&format!("^{body}$")).map_err(|e| format!("bad key {w:?}: {e}"))?;
+        Ok(Key::Glob(Pattern { written: w.to_string(), re }))
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            Key::Exact(k) => k,
+            Key::Glob(g) => &g.written,
+        }
+    }
+
+    pub fn matches(&self, key: &str) -> bool {
+        match self {
+            Key::Exact(k) => k == key,
+            Key::Glob(g) => g.re.is_match(key),
+        }
+    }
+}
+
+impl From<&str> for Key {
+    fn from(k: &str) -> Key {
+        Key::Exact(k.to_string())
+    }
+}
+
+impl From<String> for Key {
+    fn from(k: String) -> Key {
+        Key::Exact(k)
+    }
+}
+
+impl std::fmt::Display for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Key::Exact(k) => write!(f, "{}", written(k)),
+            Key::Glob(g) => write!(f, "{}", g.written),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Gt,
@@ -30,15 +82,15 @@ pub enum Within {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Term {
-    Has(String),
-    Lacks(String),
-    Eq(String, Vec<String>),
-    Ne(String, Vec<String>),
-    NotContains(String, String),
-    NotRegex(String, Pattern),
-    Contains(String, String),
-    Regex(String, Pattern),
-    Compare { key: String, abs: bool, op: Op, value: f64, unit: Option<Unit> },
+    Has(Key),
+    Lacks(Key),
+    Eq(Key, Vec<String>),
+    Ne(Key, Vec<String>),
+    NotContains(Key, String),
+    NotRegex(Key, Pattern),
+    Contains(Key, String),
+    Regex(Key, Pattern),
+    Compare { key: Key, abs: bool, op: Op, value: f64, unit: Option<Unit> },
     Type(OsmType),
     Closed,
     Untagged,
@@ -148,33 +200,33 @@ impl Term {
                 r if r.starts_with('>') => (Op::Gt, &r[1..]),
                 r => (Op::Lt, &r[1..]),
             };
-            let k = unquote(k.trim());
-            let (key, abs) = match k.strip_prefix('|').and_then(|x| x.strip_suffix('|')) {
-                Some(inner) => (inner.trim().to_string(), true),
+            let k = k.trim();
+            let (k, abs) = match k.strip_prefix('|').and_then(|x| x.strip_suffix('|')) {
+                Some(inner) => (inner.trim(), true),
                 None => (k, false),
             };
-            if key.is_empty() {
+            if unquote(k).is_empty() {
                 return Err(empty_key());
             }
             let (value, unit) = crate::value::threshold(&unquote(n)).ok_or_else(|| format!("not a number in condition {w:?}"))?;
-            return Ok(Term::Compare { key, abs, op, value, unit });
+            return Ok(Term::Compare { key: Key::parse(k)?, abs, op, value, unit });
         }
         if let Some(i) = w.find("!=") {
-            let (k, v) = (unquote(&w[..i]), &w[i + 2..]);
-            if k.is_empty() {
+            let (k, v) = (&w[..i], &w[i + 2..]);
+            if unquote(k).is_empty() {
                 return Err(empty_key());
             }
             let vs: Vec<String> = if v.starts_with('"') { vec![unquote(v)] } else { v.split('|').map(|x| x.trim().to_string()).collect() };
-            return if vs.iter().any(String::is_empty) && vs.len() > 1 { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Ne(k, vs)) };
+            return if vs.iter().any(String::is_empty) && vs.len() > 1 { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Ne(Key::parse(k)?, vs)) };
         }
         if let Some(i) = find_outside(w, &['~']) {
             let negated = i > 0 && w[..i].ends_with('!');
-            let (k, v) = (unquote(&w[..if negated { i - 1 } else { i }]), &w[i + 1..]);
-            if k.is_empty() {
+            let (k, v) = (&w[..if negated { i - 1 } else { i }], &w[i + 1..]);
+            if unquote(k).is_empty() {
                 return Err(empty_key());
             }
             if negated {
-                return match Term::parse(&format!("{}~{v}", written(&k)))? {
+                return match Term::parse(&format!("{k}~{v}"))? {
                     Term::Regex(k, pat) => Ok(Term::NotRegex(k, pat)),
                     Term::Contains(k, v) => Ok(Term::NotContains(k, v)),
                     _ => Err(format!("bad condition {w:?}")),
@@ -187,57 +239,60 @@ impl Term {
                     _ => return Err(format!("a regular expression ends with / in {w:?}")),
                 };
                 let re = regex::Regex::new(&if any_case { format!("(?i){body}") } else { body.to_string() }).map_err(|e| format!("bad regular expression in {w:?}: {e}"))?;
-                return Ok(Term::Regex(k, Pattern { written: v.to_string(), re }));
+                return Ok(Term::Regex(Key::parse(k)?, Pattern { written: v.to_string(), re }));
             }
-            return Ok(Term::Contains(k, unquote(v).to_lowercase()));
+            return Ok(Term::Contains(Key::parse(k)?, unquote(v).to_lowercase()));
         }
         if let Some(i) = find_outside(w, &['=']) {
-            let (k, v) = (unquote(&w[..i]), &w[i + 1..]);
-            if k.is_empty() {
+            let (k, v) = (&w[..i], &w[i + 1..]);
+            if unquote(k).is_empty() {
                 return Err(empty_key());
             }
-            if k.starts_with('-') {
+            if unquote(k).starts_with('-') {
                 return Err(format!("bad condition {w:?}"));
             }
             if v == "*" {
-                return Ok(Term::Has(k));
+                return Ok(Term::Has(Key::parse(k)?));
             }
             let vs: Vec<String> = if v.starts_with('"') { vec![unquote(v)] } else { v.split('|').map(|x| x.trim().to_string()).collect() };
-            return if vs.iter().any(String::is_empty) { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Eq(k, vs)) };
+            return if vs.iter().any(String::is_empty) { Err(format!("empty value in condition {w:?}")) } else { Ok(Term::Eq(Key::parse(k)?, vs)) };
         }
         if let Some(k) = w.strip_prefix('-') {
-            let k = unquote(k.trim());
-            return if k.is_empty() { Err(format!("bad condition {w:?}")) } else { Ok(Term::Lacks(k)) };
+            let k = k.trim();
+            return if unquote(k).is_empty() { Err(format!("bad condition {w:?}")) } else { Ok(Term::Lacks(Key::parse(k)?)) };
         }
-        Ok(Term::Has(unquote(w)))
+        Ok(Term::Has(Key::parse(w)?))
     }
 
-    pub fn key(&self) -> Option<&str> {
+    pub fn on_key(&self) -> Option<&Key> {
         match self {
             Term::Has(k) | Term::Lacks(k) | Term::Eq(k, _) | Term::Ne(k, _) | Term::Contains(k, _) | Term::Regex(k, _) | Term::NotContains(k, _) | Term::NotRegex(k, _) | Term::Compare { key: k, .. } => Some(k),
             _ => None,
         }
     }
 
-    pub fn required_key(&self) -> Option<&str> {
-        match self {
-            Term::Has(k) | Term::Eq(k, _) | Term::Contains(k, _) | Term::Regex(k, _) | Term::Compare { key: k, .. } => Some(k),
-            _ => None,
+    pub fn key(&self) -> Option<&str> {
+        match self.on_key()? {
+            Key::Exact(k) => Some(k),
+            Key::Glob(_) => None,
         }
     }
 
-    pub fn holds(&self, ds: &DataSet, p: Prim) -> bool {
+    pub fn required_key(&self) -> Option<&str> {
+        if self.negative() { None } else { self.key() }
+    }
+
+    fn negative(&self) -> bool {
+        matches!(self, Term::Lacks(_) | Term::Ne(..) | Term::NotContains(..) | Term::NotRegex(..))
+    }
+
+    fn passes(&self, v: &str) -> bool {
         match self {
-            Term::Has(k) => ds.tag(p, k).is_some(),
-            Term::Lacks(k) => ds.tag(p, k).is_none(),
-            Term::Eq(k, vs) => ds.tag(p, k).is_some_and(|v| vs.iter().any(|x| x == v)),
-            Term::Ne(k, vs) => ds.tag(p, k).is_none_or(|v| !vs.iter().any(|x| x == v)),
-            Term::NotContains(k, v) => !ds.tag(p, k).is_some_and(|x| x.to_lowercase().contains(v.as_str())),
-            Term::NotRegex(k, pat) => !ds.tag(p, k).is_some_and(|x| pat.re.is_match(x)),
-            Term::Contains(k, v) => ds.tag(p, k).is_some_and(|x| x.to_lowercase().contains(v.as_str())),
-            Term::Regex(k, pat) => ds.tag(p, k).is_some_and(|x| pat.re.is_match(x)),
-            Term::Compare { key, abs, op, value, unit } => {
-                let Some(n) = ds.tag(p, key).and_then(|v| crate::value::number(v, *unit)) else { return false };
+            Term::Has(_) | Term::Lacks(_) => true,
+            Term::Eq(_, vs) | Term::Ne(_, vs) => vs.iter().any(|x| x == v),
+            Term::Contains(_, x) | Term::NotContains(_, x) => v.to_lowercase().contains(x.as_str()),
+            Term::Regex(_, pat) | Term::NotRegex(_, pat) => pat.re.is_match(v),
+            Term::Compare { abs, op, value, unit, .. } => crate::value::number(v, *unit).is_some_and(|n| {
                 let n = if *abs { n.abs() } else { n };
                 match op {
                     Op::Gt => n > *value,
@@ -245,7 +300,20 @@ impl Term {
                     Op::Lt => n < *value,
                     Op::Le => n <= *value,
                 }
-            }
+            }),
+            _ => false,
+        }
+    }
+
+    pub fn key_on<'a>(&'a self, ds: &'a DataSet, p: Prim) -> Option<&'a str> {
+        match self.on_key()? {
+            Key::Exact(k) => Some(k),
+            g @ Key::Glob(_) => ds.tags(p).iter().map(|&(k, v)| (ds.str(k), ds.str(v))).find(|&(k, v)| g.matches(k) && self.passes(v)).map(|(k, _)| k),
+        }
+    }
+
+    pub fn holds(&self, ds: &DataSet, p: Prim) -> bool {
+        match self {
             Term::Type(ty) => ds.osm_id(p).kind == *ty,
             Term::Closed => matches!(p, Prim::Way(w) if ds.way(w).is_closed()),
             Term::Untagged => ds.tags(p).is_empty(),
@@ -263,29 +331,37 @@ impl Term {
                 edited(p) || matches!(p, Prim::Way(w) if ds.way(w).nodes.iter().any(|&n| edited(Prim::Node(n))))
             }
             Term::New => ds.meta(p).is_new(),
+            _ => {
+                let Some(k) = self.on_key() else { return false };
+                let some = match k {
+                    Key::Exact(k) => ds.tag(p, k).is_some_and(|v| self.passes(v)),
+                    Key::Glob(_) => self.key_on(ds, p).is_some(),
+                };
+                some != self.negative()
+            }
         }
     }
 }
 
 fn written(s: &str) -> String {
-    if s.is_empty() || s.contains(|c: char| c.is_whitespace() || "\"|=~<>!".contains(c)) { format!("\"{s}\"") } else { s.to_string() }
+    if s.is_empty() || s.contains(|c: char| c.is_whitespace() || "\"|=~<>!*".contains(c)) { format!("\"{s}\"") } else { s.to_string() }
 }
 
 impl std::fmt::Display for Term {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Term::Has(k) => write!(f, "{}", written(k)),
-            Term::Lacks(k) => write!(f, "-{}", written(k)),
-            Term::Eq(k, vs) if vs.len() == 1 => write!(f, "{}={}", written(k), written(&vs[0])),
-            Term::Eq(k, vs) => write!(f, "{}={}", written(k), vs.join("|")),
-            Term::Ne(k, vs) if vs.len() == 1 => write!(f, "{}!={}", written(k), written(&vs[0])),
-            Term::Ne(k, vs) => write!(f, "{}!={}", written(k), vs.join("|")),
-            Term::NotContains(k, v) => write!(f, "{}!~{}", written(k), written(v)),
-            Term::NotRegex(k, pat) => write!(f, "{}!~{}", written(k), pat.written),
-            Term::Contains(k, v) => write!(f, "{}~{}", written(k), written(v)),
-            Term::Regex(k, pat) => write!(f, "{}~{}", written(k), pat.written),
+            Term::Has(k) => write!(f, "{k}"),
+            Term::Lacks(k) => write!(f, "-{k}"),
+            Term::Eq(k, vs) if vs.len() == 1 => write!(f, "{k}={}", written(&vs[0])),
+            Term::Eq(k, vs) => write!(f, "{k}={}", vs.join("|")),
+            Term::Ne(k, vs) if vs.len() == 1 => write!(f, "{k}!={}", written(&vs[0])),
+            Term::Ne(k, vs) => write!(f, "{k}!={}", vs.join("|")),
+            Term::NotContains(k, v) => write!(f, "{k}!~{}", written(v)),
+            Term::NotRegex(k, pat) => write!(f, "{k}!~{}", pat.written),
+            Term::Contains(k, v) => write!(f, "{k}~{}", written(v)),
+            Term::Regex(k, pat) => write!(f, "{k}~{}", pat.written),
             Term::Compare { key, abs, op, value, unit } => {
-                let key = if *abs { format!("|{key}|") } else { key.clone() };
+                let key = if *abs { format!("|{key}|") } else { key.to_string() };
                 let op = match op {
                     Op::Gt => ">",
                     Op::Ge => ">=",
@@ -359,7 +435,7 @@ impl Query {
     }
 
     pub fn looks_like_query(s: &str) -> bool {
-        s.contains('=') || s.contains('~') || ["type:", "in:", "-in:", "only:"].iter().any(|p| s.starts_with(p))
+        s.contains(['=', '~', '*']) || ["type:", "in:", "-in:", "only:"].iter().any(|p| s.starts_with(p))
     }
 
     pub fn matches(&self, ds: &DataSet, p: Prim) -> bool {
@@ -397,27 +473,31 @@ impl Query {
             let mut filters = String::new();
             for t in g {
                 let cant = || Err(format!("{t} can't be asked of Overpass"));
+                if let Some(Key::Glob(key)) = t.on_key() {
+                    filters.push_str(&glob_overpass(t, key)?);
+                    continue;
+                }
                 filters.push_str(&match t {
-                    Term::Has(k) => format!("[\"{}\"]", q(k)),
-                    Term::Lacks(k) => format!("[!\"{}\"]", q(k)),
-                    Term::Eq(k, vs) if vs.len() == 1 => format!("[\"{}\"=\"{}\"]", q(k), q(&vs[0])),
-                    Term::Eq(k, vs) => format!("[\"{}\"~\"^({})$\"]", q(k), q(&vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|"))),
-                    Term::Ne(k, vs) if vs.len() == 1 => format!("[\"{}\"!=\"{}\"]", q(k), q(&vs[0])),
-                    Term::Ne(k, vs) => format!("[\"{}\"!~\"^({})$\"]", q(k), q(&vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|"))),
-                    Term::NotContains(k, v) => format!("[\"{}\"!~\"{}\",i]", q(k), q(&regex_literal(v))),
+                    Term::Has(k) => format!("[\"{}\"]", q(k.text())),
+                    Term::Lacks(k) => format!("[!\"{}\"]", q(k.text())),
+                    Term::Eq(k, vs) if vs.len() == 1 => format!("[\"{}\"=\"{}\"]", q(k.text()), q(&vs[0])),
+                    Term::Eq(k, vs) => format!("[\"{}\"~\"^({})$\"]", q(k.text()), q(&one_of(vs))),
+                    Term::Ne(k, vs) if vs.len() == 1 => format!("[\"{}\"!=\"{}\"]", q(k.text()), q(&vs[0])),
+                    Term::Ne(k, vs) => format!("[\"{}\"!~\"^({})$\"]", q(k.text()), q(&one_of(vs))),
+                    Term::NotContains(k, v) => format!("[\"{}\"!~\"{}\",i]", q(k.text()), q(&regex_literal(v))),
                     Term::NotRegex(k, pat) => {
                         let body = pat.re.as_str();
                         match body.strip_prefix("(?i)") {
-                            Some(b) => format!("[\"{}\"!~\"{}\",i]", q(k), q(b)),
-                            None => format!("[\"{}\"!~\"{}\"]", q(k), q(body)),
+                            Some(b) => format!("[\"{}\"!~\"{}\",i]", q(k.text()), q(b)),
+                            None => format!("[\"{}\"!~\"{}\"]", q(k.text()), q(body)),
                         }
                     }
-                    Term::Contains(k, v) => format!("[\"{}\"~\"{}\",i]", q(k), q(&regex_literal(v))),
+                    Term::Contains(k, v) => format!("[\"{}\"~\"{}\",i]", q(k.text()), q(&regex_literal(v))),
                     Term::Regex(k, pat) => {
                         let body = pat.re.as_str();
                         match body.strip_prefix("(?i)") {
-                            Some(b) => format!("[\"{}\"~\"{}\",i]", q(k), q(b)),
-                            None => format!("[\"{}\"~\"{}\"]", q(k), q(body)),
+                            Some(b) => format!("[\"{}\"~\"{}\",i]", q(k.text()), q(b)),
+                            None => format!("[\"{}\"~\"{}\"]", q(k.text()), q(body)),
                         }
                     }
                     Term::Compare { key, abs: false, op, value, unit: None } => {
@@ -427,7 +507,7 @@ impl Query {
                             Op::Lt => "<",
                             Op::Le => "<=",
                         };
-                        format!("[\"{}\"](if:number(t[\"{}\"]){op}{value})", q(key), q(key))
+                        format!("[\"{}\"](if:number(t[\"{}\"]){op}{value})", q(key.text()), q(key.text()))
                     }
                     Term::Closed => "(if:is_closed())".to_string(),
                     Term::Untagged => "(if:count_tags()==0)".to_string(),
@@ -450,17 +530,21 @@ impl Query {
                 let ty = g.iter().find_map(|t| if let Term::Type(ty) = t { Some(ty.name()) } else { None }).or(kind).unwrap_or("*");
                 let mut sel = ty.to_string();
                 for t in g {
+                    if let Some(Key::Glob(key)) = t.on_key() {
+                        sel.push_str(&glob_mapcss(t, key)?);
+                        continue;
+                    }
                     sel.push_str(&match t {
-                        Term::Has(k) => format!("[\"{}\"]", q(k)),
-                        Term::Lacks(k) => format!("[!\"{}\"]", q(k)),
-                        Term::Eq(k, vs) if vs.len() == 1 => format!("[\"{}\"=\"{}\"]", q(k), q(&vs[0])),
-                        Term::Eq(k, vs) => format!("[\"{}\"=~/^({})$/]", q(k), vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|").replace('/', "\\/")),
-                        Term::Ne(k, vs) if vs.len() == 1 => format!("[\"{}\"!=\"{}\"]", q(k), q(&vs[0])),
-                        Term::Ne(k, vs) => format!("[\"{}\"!~/^({})$/]", q(k), vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|").replace('/', "\\/")),
-                        Term::NotContains(k, v) => format!("[\"{}\"!~/(?i){}/]", q(k), regex_literal(v).replace('/', "\\/")),
-                        Term::NotRegex(k, pat) => format!("[\"{}\"!~/{}/]", q(k), pat.re.as_str().replace('/', "\\/")),
-                        Term::Contains(k, v) => format!("[\"{}\"=~/(?i){}/]", q(k), regex_literal(v).replace('/', "\\/")),
-                        Term::Regex(k, pat) => format!("[\"{}\"=~/{}/]", q(k), pat.re.as_str().replace('/', "\\/")),
+                        Term::Has(k) => format!("[\"{}\"]", q(k.text())),
+                        Term::Lacks(k) => format!("[!\"{}\"]", q(k.text())),
+                        Term::Eq(k, vs) if vs.len() == 1 => format!("[\"{}\"=\"{}\"]", q(k.text()), q(&vs[0])),
+                        Term::Eq(k, vs) => format!("[\"{}\"=~/^({})$/]", q(k.text()), slashed(&one_of(vs))),
+                        Term::Ne(k, vs) if vs.len() == 1 => format!("[\"{}\"!=\"{}\"]", q(k.text()), q(&vs[0])),
+                        Term::Ne(k, vs) => format!("[\"{}\"!~/^({})$/]", q(k.text()), slashed(&one_of(vs))),
+                        Term::NotContains(k, v) => format!("[\"{}\"!~/(?i){}/]", q(k.text()), slashed(&regex_literal(v))),
+                        Term::NotRegex(k, pat) => format!("[\"{}\"!~/{}/]", q(k.text()), slashed(pat.re.as_str())),
+                        Term::Contains(k, v) => format!("[\"{}\"=~/(?i){}/]", q(k.text()), slashed(&regex_literal(v))),
+                        Term::Regex(k, pat) => format!("[\"{}\"=~/{}/]", q(k.text()), slashed(pat.re.as_str())),
                         Term::Compare { key, abs: false, op, value, unit: None } => {
                             let op = match op {
                                 Op::Gt => ">",
@@ -468,7 +552,7 @@ impl Query {
                                 Op::Lt => "<",
                                 Op::Le => "<=",
                             };
-                            format!("[\"{}\"{op}{value}]", q(key))
+                            format!("[\"{}\"{op}{value}]", q(key.text()))
                         }
                         Term::Closed => ":closed".to_string(),
                         Term::Untagged => ":untagged".to_string(),
@@ -484,6 +568,51 @@ impl Query {
 
 fn regex_literal(s: &str) -> String {
     s.chars().flat_map(|c| if "\\.^$|?*+()[]{}".contains(c) { vec!['\\', c] } else { vec![c] }).collect()
+}
+
+fn slashed(re: &str) -> String {
+    let mut out = String::with_capacity(re.len());
+    let mut escaped = false;
+    for c in re.chars() {
+        if c == '/' && !escaped {
+            out.push('\\');
+        }
+        escaped = c == '\\' && !escaped;
+        out.push(c);
+    }
+    out
+}
+
+fn one_of(vs: &[String]) -> String {
+    vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|")
+}
+
+fn glob_overpass(t: &Term, key: &Pattern) -> Result<String, String> {
+    let q = crate::text::escape_quotes;
+    let (value, any_case) = match t {
+        Term::Has(_) => (".".to_string(), false),
+        Term::Eq(_, vs) => (format!("^({})$", one_of(vs)), false),
+        Term::Contains(_, v) => (regex_literal(v), true),
+        Term::Regex(_, pat) => match pat.re.as_str().strip_prefix("(?i)") {
+            Some(b) => (b.to_string(), true),
+            None => (pat.re.as_str().to_string(), false),
+        },
+        _ => return Err(format!("{t} can't be asked of Overpass")),
+    };
+    Ok(format!("[~\"{}\"~\"{}\"{}]", q(key.re.as_str()), q(&value), if any_case { ",i" } else { "" }))
+}
+
+fn glob_mapcss(t: &Term, key: &Pattern) -> Result<String, String> {
+    let k = slashed(key.re.as_str());
+    let value = match t {
+        Term::Has(_) => return Ok(format!("[/{k}/]")),
+        Term::Lacks(_) => return Ok(format!("[!/{k}/]")),
+        Term::Eq(_, vs) | Term::Ne(_, vs) => format!("^({})$", one_of(vs)),
+        Term::Contains(_, v) | Term::NotContains(_, v) => format!("(?i){}", regex_literal(v)),
+        Term::Regex(_, pat) | Term::NotRegex(_, pat) => pat.re.as_str().to_string(),
+        _ => return Err(format!("{t} can't be said in MapCSS")),
+    };
+    Ok(format!("[/{k}/{}/{}/]", if t.negative() { "!~" } else { "=~" }, slashed(&value)))
 }
 
 #[cfg(test)]
@@ -504,6 +633,7 @@ mod tests {
         let q = Query::parse(r#"highway=bus_stop | building -addr:housenumber type:way | name~"st. ana""#).unwrap();
         assert_eq!(q.to_mapcss(Some("node")).unwrap(), [r#"node["highway"="bus_stop"]"#, r#"way["building"][!"addr:housenumber"]"#, r#"node["name"=~/(?i)st\. ana/]"#]);
         assert_eq!(Query::parse("amenity").unwrap().to_mapcss(None).unwrap(), [r#"*["amenity"]"#]);
+        assert_eq!(Query::parse(r"url~/^https?:\/\// x~/c/d/").unwrap().to_mapcss(None).unwrap(), [r#"*["url"=~/^https?:\/\//]["x"=~/c\/d/]"#]);
     }
 
     #[test]
@@ -608,6 +738,60 @@ mod language_tests {
         assert_eq!(q("type=multipolygon only:type"), [mp]);
         assert_eq!(q("type=route only:type"), Vec::<Prim>::new());
         assert!(q("type:relation").contains(&route));
+    }
+
+    #[test]
+    fn key_patterns() {
+        for w in ["name:*", "*:lanes", "*name*", "-name:*", "name:*=Paris", "*=FIXME", "name:*~paris", "name:*!=Paris", "name:*!~/^A/i", "*:width>3", "|*:incline|>8%", "in:name:*", r#""a*b""#, r#"k="*""#] {
+            assert_eq!(Term::parse(w).unwrap().to_string(), w, "{w}");
+        }
+        assert!(matches!(Term::parse("name:*").unwrap(), Term::Has(Key::Glob(_))));
+        assert_eq!(Term::parse(r#""a*b""#).unwrap(), Term::Has(Key::Exact("a*b".into())));
+        assert_eq!(Term::parse("name:*=*").unwrap().to_string(), "name:*", "any value: has it");
+        assert_eq!(Term::parse("k=\"*\"").unwrap(), Term::Eq("k".into(), vec!["*".into()]), "the value *");
+        assert_eq!(Term::parse("name:*").unwrap().key(), None, "a pattern names no one key");
+        assert_eq!(Term::parse("name:*=Paris").unwrap().required_key(), None);
+
+        let mut b = Builder::new();
+        let paris = b.node(0.0, 0.0, &[("name", "Paris"), ("name:fr", "Paris"), ("name:es", "París")]);
+        let plain = b.node(0.0, 0.001, &[("name", "Lyon"), ("old_name", "Lugdunum")]);
+        let road = b.node(0.0, 0.002, &[("turn:lanes", "left|through"), ("width:lanes", "3|2.5"), ("note", "FIXME")]);
+        let ds = b.done();
+        let (paris, plain, road) = (Prim::Node(paris), Prim::Node(plain), Prim::Node(road));
+        let q = |s: &str| Query::parse(s).unwrap().run(&ds);
+        assert_eq!(q("name:*"), [paris]);
+        assert_eq!(q("-name:*"), [plain, road], "no key that matches");
+        assert_eq!(q("*:lanes"), [road]);
+        assert_eq!(q("*name"), [paris, plain], "`*` also stands for nothing: name itself");
+        assert_eq!(q("*_name"), [plain]);
+        assert_eq!(q("name:*=París"), [paris]);
+        assert_eq!(q("name:*~parís"), [paris], "any case");
+        assert_eq!(q("name:*~/^Par/"), [paris]);
+        assert_eq!(q("*=FIXME"), [road]);
+        assert!(q("*:lanes>3").is_empty(), "not a number: no key passes");
+        assert_eq!(q("*:lanes~3"), [road]);
+        assert_eq!(q("name:*!=Paris"), [plain, road], "name:fr is Paris");
+        assert_eq!(q("name:*!=Berlin"), [paris, plain, road]);
+        assert_eq!(q("name:*!~par"), [plain, road]);
+        assert_eq!(q("*"), [paris, plain, road], "any key: tagged");
+        let t = Term::parse("name:*=París").unwrap();
+        assert_eq!(t.key_on(&ds, paris), Some("name:es"));
+        assert_eq!(t.key_on(&ds, plain), None);
+        assert_eq!(Term::parse("name").unwrap().key_on(&ds, road), Some("name"), "one key: itself");
+    }
+
+    #[test]
+    fn key_patterns_in_overpass_and_mapcss() {
+        let q = Query::parse("name:*=Paris *:lanes name:*~st. -fixme").unwrap();
+        assert!(q.to_overpass("{{bbox}}").unwrap().contains(r#"  nwr[~"^name:.*$"~"^(Paris)$"][~"^.*:lanes$"~"."][~"^name:.*$"~"st\\.",i][!"fixme"]({{bbox}});"#));
+        assert_eq!(q.to_mapcss(Some("node")).unwrap(), [r#"node[/^name:.*$/=~/^(Paris)$/][/^.*:lanes$/][/^name:.*$/=~/(?i)st\./][!"fixme"]"#]);
+        let q = Query::parse("-name:* addr:*!=x *:url!~/^https?:\\/\\//").unwrap();
+        assert_eq!(q.to_mapcss(None).unwrap(), [r#"*[!/^name:.*$/][/^addr:.*$/!~/^(x)$/][/^.*:url$/!~/^https?:\/\//]"#]);
+        for s in ["-name:*", "name:*!=x", "name:*!~x", "*:width>3"] {
+            assert!(Query::parse(s).unwrap().to_overpass("{{bbox}}").is_err(), "{s}");
+        }
+        assert!(Query::parse("*:width>3").unwrap().to_mapcss(None).is_err());
+        assert!(Query::looks_like_query("name:*"));
     }
 
     #[test]

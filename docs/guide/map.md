@@ -43,7 +43,13 @@ The **View** tab (eye icon in the left panel) controls what appears on
 the map:
 
 - **Query filters**: hide or dim objects matching a tag query
-  (`building`, `-name`, `modified`).
+  (`building`, `-name`, `modified`). While any filter is on, a filter
+  icon in the top right corner of the map shows how many objects it
+  leaves out;
+  point at it to see which filters, click it to open **View**.
+  Shift+F turns all filters off and shows everything, each kept as it
+  is; press it again to turn them back on (or use **On** by
+  **Filters**). While they are off, the icon is grey and crossed out.
 - **Quick filters**: isolate common categories such as buildings, roads,
   **Only changes**, or **Only fixme**.
 - **Levels**: hide specific building or underground levels (such as a

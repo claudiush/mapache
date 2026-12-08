@@ -1,3 +1,7 @@
+use std::sync::Arc;
+
+use rustc_hash::FxHashSet;
+
 use crate::query::Query;
 use crate::{DataSet, OsmId, Prim};
 
@@ -77,38 +81,54 @@ pub fn level(ds: &DataSet, p: Prim) -> i32 {
 pub struct FilterSet {
     pub filters: Vec<Filter>,
     pub hidden_levels: Vec<i32>,
-    pub only: Vec<OsmId>,
+    pub only: Arc<[OsmId]>,
+    pub off: bool,
 }
 
 impl FilterSet {
     pub fn is_active(&self) -> bool {
-        !self.only.is_empty() || !self.hidden_levels.is_empty() || self.filters.iter().any(|f| f.enabled)
+        !self.only.is_empty() || (!self.off && self.any_set())
     }
 
-    fn in_relation(ds: &DataSet, r: OsmId, p: Prim) -> bool {
-        let is_r = |x: &crate::RelIdx| ds.osm_id(Prim::Relation(*x)) == r;
-        let member_of = |q: Prim| ds.relations_of(q).iter().any(|x| is_r(x) || ds.relations_of(Prim::Relation(*x)).iter().any(is_r));
-        match p {
-            Prim::Relation(x) => is_r(&x) || member_of(p),
-            Prim::Way(_) => member_of(p),
-            Prim::Node(n) => member_of(p) || ds.parent_ways(n).into_iter().any(|w| member_of(Prim::Way(w))),
-        }
+    pub fn any_set(&self) -> bool {
+        !self.hidden_levels.is_empty() || self.filters.iter().any(|f| f.enabled)
     }
 
-    fn shown_with(ds: &DataSet, id: OsmId, p: Prim) -> bool {
-        if ds.osm_id(p) == id {
-            return true;
+    fn focus_objects(ds: &DataSet, only: &[OsmId]) -> FxHashSet<Prim> {
+        let mut set = FxHashSet::default();
+        let add = |set: &mut FxHashSet<Prim>, p: Prim| {
+            set.insert(p);
+            if let Prim::Way(w) = p {
+                set.extend(ds.way(w).nodes.iter().map(|&n| Prim::Node(n)));
+            }
+        };
+        for &id in only {
+            let Some(p) = ds.find(id) else { continue };
+            add(&mut set, p);
+            let Prim::Relation(r) = p else { continue };
+            if !ds.is_live(p) {
+                continue;
+            }
+            for m in &ds.relation(r).members {
+                add(&mut set, m.prim);
+                if let Prim::Relation(x) = m.prim
+                    && ds.is_live(m.prim)
+                {
+                    for m2 in &ds.relation(x).members {
+                        add(&mut set, m2.prim);
+                    }
+                }
+            }
         }
-        match ds.find(id) {
-            Some(Prim::Relation(_)) => Self::in_relation(ds, id, p),
-            Some(Prim::Way(w)) => matches!(p, Prim::Node(n) if ds.way(w).nodes.contains(&n)),
-            _ => false,
-        }
+        set
     }
 
     pub fn visibility(&self, ds: &DataSet, p: Prim) -> Visibility {
-        if !self.only.is_empty() && !self.only.iter().any(|&id| Self::shown_with(ds, id, p)) {
+        if !self.only.is_empty() && !ds.focus_set(&self.only, || Self::focus_objects(ds, &self.only)).contains(&p) {
             return Visibility::Hidden;
+        }
+        if self.off {
+            return Visibility::Normal;
         }
         if !self.hidden_levels.is_empty() && self.hidden_levels.contains(&level(ds, p)) {
             return Visibility::Hidden;
@@ -138,7 +158,7 @@ impl FilterSet {
     }
 
     pub fn shows_edits(&self) -> bool {
-        self.filters.iter().any(|f| f.enabled && f.invert && f.query.asks_edits())
+        !self.off && self.filters.iter().any(|f| f.enabled && f.invert && f.query.asks_edits())
     }
 
     pub fn pickable(&self, ds: &DataSet, p: Prim) -> bool {
@@ -190,6 +210,14 @@ mod tests {
         assert_eq!(f.visibility(&ds, Prim::Way(road)), Visibility::Normal);
         f.filters[0].enabled = false;
         assert_eq!(f.visibility(&ds, Prim::Way(house)), Visibility::Normal);
+        f.filters[0].enabled = true;
+        f.hidden_levels = vec![0];
+        f.off = true;
+        assert!(!f.is_active() && f.any_set());
+        assert_eq!(f.visibility(&ds, Prim::Way(house)), Visibility::Normal);
+        f.only = [ds.osm_id(Prim::Way(road))].into();
+        assert!(f.is_active());
+        assert_eq!(f.visibility(&ds, Prim::Way(house)), Visibility::Hidden);
     }
 
     #[test]
@@ -239,7 +267,7 @@ mod tests {
         let role = ds.intern("");
         let r = ds.load_relation(Meta { id: 5, ..Default::default() }, Default::default(), vec![Member { prim: Prim::Way(inside), role }]);
         ds.finish_load();
-        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Relation(r))], ..Default::default() };
+        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Relation(r))].into(), ..Default::default() };
         assert!(f.is_active());
         for p in [Prim::Relation(r), Prim::Way(inside), Prim::Node(a), Prim::Node(b)] {
             assert_eq!(f.visibility(&ds, p), Visibility::Normal, "{p:?}");
@@ -248,14 +276,14 @@ mod tests {
             assert_eq!(f.visibility(&ds, p), Visibility::Hidden, "{p:?}");
         }
         assert!(f.pickable(&ds, Prim::Node(a)) && !f.pickable(&ds, Prim::Node(d)));
-        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Way(outside))], ..Default::default() };
+        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Way(outside))].into(), ..Default::default() };
         for p in [Prim::Way(outside), Prim::Node(c), Prim::Node(d)] {
             assert_eq!(f.visibility(&ds, p), Visibility::Normal, "{p:?}");
         }
         for p in [Prim::Way(inside), Prim::Node(a), Prim::Relation(r)] {
             assert_eq!(f.visibility(&ds, p), Visibility::Hidden, "{p:?}");
         }
-        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Node(a))], ..Default::default() };
+        let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Node(a))].into(), ..Default::default() };
         assert_eq!(f.visibility(&ds, Prim::Node(a)), Visibility::Normal);
         assert_eq!(f.visibility(&ds, Prim::Way(inside)), Visibility::Hidden);
     }

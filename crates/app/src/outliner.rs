@@ -219,9 +219,18 @@ impl Outliner {
     }
 }
 
+pub(crate) fn level_name(level: i32) -> String {
+    match level {
+        0 => tr("Ground").to_string(),
+        l if l < 0 => format!("−{}", -l),
+        l => format!("+{l}"),
+    }
+}
+
 fn active_filters(editor: &Editor) -> usize {
     let f = &editor.view.filters;
-    f.filters.iter().filter(|f| f.enabled).count() + usize::from(!f.only.is_empty())
+    let on = if f.off { 0 } else { f.filters.iter().filter(|f| f.enabled).count() };
+    on + usize::from(!f.only.is_empty())
 }
 
 impl Outliner {
@@ -472,8 +481,15 @@ impl Outliner {
         }
 
         crate::theme::section_after_rule(ui, tr("Filters"), None, |ui| {
-            if view.filters.is_active() && ui.small_button(tr("Clear")).on_hover_text(tr("Show everything")).clicked() {
+            let f = &view.filters;
+            if (f.is_active() || f.any_set()) && ui.small_button(tr("Clear")).on_hover_text(tr("Show everything")).clicked() {
                 calls.push(ActionCall::new("filter.clear", Value::Null));
+            }
+            if f.any_set() {
+                let mut on = !f.off;
+                if ui.checkbox(&mut on, trc("view filters", "On")).on_hover_text(crate::keymap::with_key(tr("View filters: on/off"), "filter.toggle")).changed() {
+                    calls.push(ActionCall::new("filter.toggle", json!({ "on": on })));
+                }
             }
         });
         if let Some(l) = editor.layer() {
@@ -491,10 +507,11 @@ impl Outliner {
                     let hidden = &view.filters.hidden_levels;
                     for &lv in &levels {
                         let shown = !hidden.contains(&lv);
-                        let (text, tip) = match lv {
-                            0 => (tr("Ground").to_string(), tr("On the ground").to_string()),
-                            l if l < 0 => (format!("−{}", -l), trf("Underground, level {n} (tunnels, the metro…)", &[("n", &l)])),
-                            l => (format!("+{l}"), trf("Above the ground, level {n} (bridges…)", &[("n", &l)])),
+                        let text = level_name(lv);
+                        let tip = match lv {
+                            0 => tr("On the ground").to_string(),
+                            l if l < 0 => trf("Underground, level {n} (tunnels, the metro…)", &[("n", &l)]),
+                            l => trf("Above the ground, level {n} (bridges…)", &[("n", &l)]),
                         };
                         if ui.add(egui::Button::selectable(shown, text)).on_hover_text(tip).clicked() {
                             let mut next: Vec<i32> = hidden.clone();
@@ -552,7 +569,7 @@ impl Outliner {
                     }
                     let w = ui.available_width().max(10.0);
                     let text = if f.invert { trf("not {query}", &[("query", &f.text)]) } else { f.text.clone() };
-                    let color = if f.enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+                    let color = if f.enabled && !view.filters.off { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
                     let mut job = egui::text::LayoutJob::simple_singleline(text, egui::FontId::monospace(crate::theme::size::SMALL), color);
                     job.wrap = egui::text::TextWrapping::truncate_at_width(w);
                     let galley = ui.fonts_mut(|fo| fo.layout_job(job));
@@ -576,7 +593,10 @@ impl Outliner {
                 self.new_filter.clear();
             }
         });
-        ui.label(crate::theme::hint(tr("key · key=value · key~text · -key · type:way · modified · new · a | b")));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(crate::theme::hint(tr("key · key=value · key~text · -key · name:* · type:way · modified · new · a | b")));
+            crate::query_help::button(ui);
+        });
     }
 
     fn layers_tab(&mut self, ui: &mut egui::Ui, editor: &Editor, imagery: &mut Imagery, overlays: Overlays, calls: &mut Vec<ActionCall>, cmds: &mut Vec<&'static str>) {
@@ -1120,7 +1140,7 @@ impl Outliner {
                 crate::theme::on_accent(&mut child);
             }
             let id = ds.osm_id(p);
-            let solo = only == [id] && active;
+            let solo = only[..] == [id] && active;
             let icon = RichText::new(icons::icon("focus")).size(crate::theme::size::ROW_ICON);
             let icon = if solo { icon.color(child.visuals().selection.stroke.color) } else { icon.weak() };
             let b = child.add(egui::Button::new(icon).frame(false)).on_hover_text(if solo { tr("Show everything again") } else { tr("Show only this relation") });

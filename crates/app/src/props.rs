@@ -126,27 +126,23 @@ impl Props {
 }
 
 fn common_tags(ds: &DataSet, sel: &[Prim]) -> BTreeMap<String, Option<String>> {
-    let mut out: BTreeMap<String, Option<String>> = BTreeMap::new();
-    for (i, &p) in sel.iter().enumerate() {
+    let mut seen: BTreeMap<String, (Option<String>, usize)> = BTreeMap::new();
+    for &p in sel {
         for (k, v) in ds.tag_pairs(p) {
-            match out.get_mut(k) {
-                Some(slot) => {
+            match seen.get_mut(k) {
+                Some((slot, n)) => {
+                    *n += 1;
                     if slot.as_deref() != Some(v) {
                         *slot = None;
                     }
                 }
                 None => {
-                    out.insert(k.to_string(), if i == 0 { Some(v.to_string()) } else { None });
+                    seen.insert(k.to_string(), (Some(v.to_string()), 1));
                 }
             }
         }
-        for (k, slot) in out.iter_mut() {
-            if ds.tag(p, k).is_none() {
-                *slot = None;
-            }
-        }
     }
-    out
+    seen.into_iter().map(|(k, (v, n))| (k, v.filter(|_| n == sel.len()))).collect()
 }
 
 fn tags_text(tags: &BTreeMap<String, Option<String>>) -> String {
@@ -1169,7 +1165,7 @@ impl Props {
                 ui.label(crate::theme::strong(tr("Focus mode"), crate::theme::size::SECTION));
             });
             ui.label(crate::theme::hint(trn("{n} object in focus", "{n} objects in focus", only.len())));
-            if let [id] = only.as_slice() {
+            if let [id] = &only[..] {
                 let name = editor.layer().and_then(|l| l.ds.find(*id).map(|p| l.ds.label(p))).unwrap_or_else(|| id.to_string());
                 ui.label(crate::theme::hint(name));
             }
@@ -1287,7 +1283,7 @@ impl Props {
         let mut search_button = egui::Rect::NOTHING;
         let solo = sel.len() == editor.view.filters.only.len() && {
             let mut a: Vec<_> = sel.iter().map(|&p| ds.osm_id(p)).collect();
-            let mut b = editor.view.filters.only.clone();
+            let mut b = editor.view.filters.only.to_vec();
             a.sort();
             b.sort();
             a == b
@@ -3081,6 +3077,21 @@ fn edited_tags(editor: &Editor, ds: &DataSet) -> FxHashMap<String, Edited> {
 mod tests {
     use super::*;
     use mapache_core::{NodeIdx, WayIdx};
+
+    #[test]
+    fn common_tags_of_a_selection() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let a = b.node(0.0, 0.0, &[("amenity", "bench"), ("backrest", "yes"), ("material", "wood")]);
+        let c = b.node(0.0, 0.001, &[("amenity", "bench"), ("backrest", "no")]);
+        let d = b.node(0.0, 0.002, &[("amenity", "bench"), ("backrest", "yes"), ("colour", "red")]);
+        let ds = b.done();
+        let t = common_tags(&ds, &[Prim::Node(a), Prim::Node(c), Prim::Node(d)]);
+        let got: Vec<(&str, Option<&str>)> = t.iter().map(|(k, v)| (k.as_str(), v.as_deref())).collect();
+        assert_eq!(got, [("amenity", Some("bench")), ("backrest", None), ("colour", None), ("material", None)]);
+        let one = common_tags(&ds, &[Prim::Node(a)]);
+        assert_eq!(one.get("material"), Some(&Some("wood".to_string())));
+        assert!(common_tags(&ds, &[]).is_empty());
+    }
 
     #[test]
     fn implied_and_often_with_from_the_wiki() {
