@@ -42,11 +42,42 @@ pub fn optional_combo<T: PartialEq + Copy>(
     picked
 }
 
-#[allow(dead_code)]
-pub fn opacity_slider(ui: &mut egui::Ui, opacity: &mut f32, text: impl Into<egui::WidgetText>) -> egui::Response {
-    ui.add(
-        egui::Slider::new(opacity, 0.1..=1.0)
-            .text(text)
-            .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
-    )
+pub fn percent_slider(ui: &mut egui::Ui, value: &mut u8, range: std::ops::RangeInclusive<u8>, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let font = ui.style().drag_value_text_style.resolve(ui.style());
+    let digits = range.end().to_string().len();
+    let widest = (0..=9)
+        .map(|d| {
+            let shown = format!("{} %", d.to_string().repeat(digits));
+            ui.painter().layout_no_wrap(shown, font.clone(), egui::Color32::WHITE).size().x
+        })
+        .fold(0.0, f32::max);
+    ui.scope(|ui| {
+        let w = widest + 2.0 * ui.spacing().button_padding.x + 1.0;
+        ui.spacing_mut().interact_size.x = ui.spacing().interact_size.x.max(w);
+        ui.add(egui::Slider::new(value, range).suffix(" %").text(text))
+    })
+    .inner
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_percent_slider_keeps_its_width_at_every_value() {
+        let ctx = egui::Context::default();
+        super::super::style::apply(&ctx);
+        for (lo, hi) in [(10u8, 90u8), (20, 100)] {
+            let mut widths = Vec::new();
+            for v in lo..=hi {
+                let mut value = v;
+                let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    widths.push(percent_slider(ui, &mut value, lo..=hi, "Strength").rect.width());
+                });
+                out.textures_delta.clear();
+            }
+            let (min, max) = widths.iter().fold((f32::MAX, 0.0f32), |(a, b), &w| (a.min(w), b.max(w)));
+            assert!(max - min < 0.01, "{lo}..={hi}: from {min} to {max}");
+        }
+    }
 }

@@ -5,9 +5,6 @@ use mapache_packs::compile::{CRuleKind, Compiled};
 use crate::{is_enabled, issue, Issue};
 
 pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
-    if !ds.meta(p).is_edited() {
-        return;
-    }
     let packs = mapache_packs::manage::enabled();
     if packs.is_empty() {
         return;

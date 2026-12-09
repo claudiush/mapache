@@ -55,7 +55,7 @@ settings view.
 | Find and replace in tags | `Ctrl+⇧+F` | `⇧⌘F` |
 | Duplicate | `⇧D` | `⇧D` |
 | Delete selection | `Delete` / `Backspace` | `Delete` / `Backspace` |
-| Deselect / cancel tool | `Esc` | `Esc` |
+| Close the menu or window in front, else deselect / cancel tool | `Esc` | `Esc` |
 | OSM history of selected object | `H` | `H` |
 | New OSM note (when notes layer is visible) | `N` | `N` |
 

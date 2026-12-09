@@ -71,21 +71,21 @@ enum Drag {
     Edge { day: usize, span: usize, end: usize },
 }
 
-fn tab_id() -> egui::Id {
-    egui::Id::unique("hours_tab")
+fn tab_id(scope: egui::Id) -> egui::Id {
+    scope.with("hours_tab")
 }
 
-pub fn open_tab(ctx: &egui::Context, f: &HoursForm, key: &str) {
+pub fn open_tab(ctx: &egui::Context, f: &HoursForm, key: &str, scope: egui::Id) {
     if let Some(i) = f.fields.iter().position(|x| x.key == key) {
-        ctx.data_mut(|d| d.insert_temp(tab_id(), i));
+        ctx.data_mut(|d| d.insert_temp(tab_id(scope), i));
     }
 }
 
-pub fn show(ui: &mut egui::Ui, f: &HoursForm, out: &mut Vec<ActionCall>) {
+pub fn show(ui: &mut egui::Ui, f: &HoursForm, out: &mut Vec<ActionCall>, scope: egui::Id) {
     if f.fields.is_empty() {
         return;
     }
-    let tab_id = tab_id();
+    let tab_id = tab_id(scope);
     let mut tab: usize = ui.data(|d| d.get_temp(tab_id)).unwrap_or(0).min(f.fields.len() - 1);
     if f.fields.len() > 1 {
         ui.horizontal_wrapped(|ui| {
@@ -106,12 +106,12 @@ pub fn show(ui: &mut egui::Ui, f: &HoursForm, out: &mut Vec<ActionCall>) {
     if f.count > 1 {
         ui.label(theme::hint(trf("Changes go to all {n} selected", &[("n", &f.count)])));
     }
-    field(ui, f, &f.fields[tab], out);
+    field(ui, f, &f.fields[tab], out, scope);
 }
 
-fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<ActionCall>) {
+fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<ActionCall>, scope: egui::Id) {
     let key = field.key.as_str();
-    let fresh_id = egui::Id::unique(("hours_fresh", key));
+    let fresh_id = scope.with(("hours_fresh", key));
     let fresh = ui.data(|d| d.get_temp::<(Option<String>, bool)>(fresh_id)).is_some_and(|(over, m)| over == field.value && m == field.mixed);
     let base: Vec<DayHours> = match (&field.week, fresh) {
         (Some(w), _) if w.len() == 8 => w.clone(),
@@ -138,7 +138,7 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
             return;
         }
     };
-    let season_id = egui::Id::unique(("hours_season", key));
+    let season_id = scope.with(("hours_season", key));
     let pending_id = egui::Id::unique(("hours_pending", key, &f.ids));
     let pending: Vec<String> = ui.data(|d| d.get_temp::<Vec<String>>(pending_id)).unwrap_or_default().into_iter().filter(|m| !field.seasons.iter().any(|s| s.months == *m)).collect();
     let mut seasons: Vec<HoursSeason> = field.seasons.clone();
@@ -156,7 +156,7 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
     let picked: Option<String> = ui.data(|d| d.get_temp::<Option<String>>(season_id)).flatten();
     let mut season: usize = picked.and_then(|m| seasons.iter().position(|s| s.months == m)).map_or(0, |i| i + 1);
     let mut remove = false;
-    let adding_id = egui::Id::unique(("hours_adding", key));
+    let adding_id = scope.with(("hours_adding", key));
     let mut adding: bool = ui.data(|d| d.get_temp(adding_id)).unwrap_or_else(|| std::env::var_os("MAPACHE_HOURS_ADDING").is_some());
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = space::S;
@@ -174,9 +174,9 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
         }
     });
     if adding {
-        let range_id = egui::Id::unique(("hours_range", key));
+        let range_id = scope.with(("hours_range", key));
         let (mut a, mut b): (usize, usize) = ui.data(|d| d.get_temp(range_id)).unwrap_or((5, 8));
-        let days_id = egui::Id::unique(("hours_range_days", key));
+        let days_id = scope.with(("hours_range_days", key));
         let (mut da, mut db): (String, String) = ui.data(|d| d.get_temp(days_id)).unwrap_or_default();
         ui.label(theme::hint(tr("Months with hours of their own; with days, dates (Dec 24–26)")));
         ui.horizontal_wrapped(|ui| {
@@ -257,7 +257,7 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
         }
     };
     ui.add_space(space::S);
-    let sel_id = egui::Id::unique(("hours_days", key));
+    let sel_id = scope.with(("hours_days", key));
     let (mut picked, mut anchor): (u8, usize) = ui.data(|d| d.get_temp(sel_id)).unwrap_or_else(|| (std::env::var("MAPACHE_HOURS_PICK").ok().and_then(|s| s.parse().ok()).unwrap_or(0), 0));
 
     let names = names();
@@ -280,7 +280,7 @@ fn field(ui: &mut egui::Ui, f: &HoursForm, field: &HoursField, out: &mut Vec<Act
         };
         ui.painter().text(pos2(x, top.bottom()), align, h.to_string(), small.clone(), v.weak_text_color());
     }
-    let drag_id = egui::Id::unique(("hours_drag", key));
+    let drag_id = scope.with(("hours_drag", key));
     let mut drag: Option<Drag> = ui.data(|d| d.get_temp(drag_id));
     let modifiers = ui.input(|i| i.modifiers);
     ui.scope(|ui| {
@@ -763,5 +763,21 @@ mod tests {
         let t = months_text("Jun-Sep,Dec");
         assert_eq!((t.matches('–').count(), t.matches(", ").count()), (1, 1), "{t}");
         assert_eq!(months_text("Xyz"), "Xyz");
+    }
+
+    #[test]
+    fn the_days_picked_are_the_selections() {
+        let field = HoursField { key: "opening_hours".into(), value: None, mixed: false, week: Some(vec![DayHours::Unset; 8]), unreadable: false, seasons: Vec::new() };
+        let f = HoursForm { count: 1, ids: vec!["n1".into()], fields: vec![field], action: "tool.hours_set".into() };
+        let (one, other) = (egui::Id::unique(("selection", 1)), egui::Id::unique(("selection", 2)));
+        let days = |scope: egui::Id| scope.with(("hours_days", "opening_hours"));
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| d.insert_temp(days(one), (1u8, 0usize)));
+        for scope in [one, other] {
+            ctx.run_ui(Default::default(), |ui| show(ui, &f, &mut Vec::new(), scope)).textures_delta.clear();
+        }
+        let picked = |scope| ctx.data(|d| d.get_temp::<(u8, usize)>(days(scope))).map(|p| p.0);
+        assert_eq!(picked(one), Some(1));
+        assert_eq!(picked(other), Some(0));
     }
 }

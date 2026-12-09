@@ -1450,7 +1450,7 @@ mod tests {
             .map(|&id| ds.load_node(Meta { id, version: (id > 0) as u32, ..Default::default() }, Tags::default(), LatLon::from_degrees(0.0, 0.0)))
             .collect();
         ds.finish_load();
-        ds.apply_upload(&[-3, -2, -1].map(|old| crate::UploadResult { kind: OsmType::Node, old_id: old, new_id: Some(1000 - old), new_version: Some(1) }));
+        ds.apply_upload(&[-3, -2, -1].map(|old| crate::UploadResult { kind: OsmType::Node, old_id: old, new_id: Some(1000 - old), new_version: Some(1), changeset: 0 }), "");
         let now = [1003, 1002, 1001, 5, 6, 7, 8];
         for (n, id) in nodes.iter().zip(now) {
             assert_eq!(ds.find_node(id), Some(*n), "node {id}");
@@ -1461,7 +1461,7 @@ mod tests {
         let mut ds = DataSet::new();
         let nodes: Vec<NodeIdx> = [1, 2, 3].iter().map(|&id| ds.load_node(Meta { id, ..Default::default() }, Tags::default(), LatLon::from_degrees(0.0, 0.0))).collect();
         ds.finish_load();
-        ds.apply_upload(&[crate::UploadResult { kind: OsmType::Node, old_id: 3, new_id: Some(30), new_version: Some(2) }]);
+        ds.apply_upload(&[crate::UploadResult { kind: OsmType::Node, old_id: 3, new_id: Some(30), new_version: Some(2), changeset: 0 }], "");
         assert!(ds.node_ids.extra.is_empty());
         assert_eq!(ds.find_node(30), Some(nodes[2]));
         let added = ds.load_node(Meta { id: 20, ..Default::default() }, Tags::default(), LatLon::from_degrees(0.0, 0.0));

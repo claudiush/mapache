@@ -26,9 +26,9 @@ notes → +**.
   traces appear as lines; anonymous traces appear as loose dots (OSM
   shuffles their points to protect privacy), which still show where
   people walk and ride.
-- **Panoramax photos** and **Mapillary photos** (Mapillary requires a
-  client token in **Settings → Services**): click any dot to inspect
-  the photo. If a source fails to load, the reason appears beneath its
+- **Panoramax photos** and **Mapillary photos** (Mapillary works with
+  Mapache's own token; a client token of yours in **Settings >
+  Services** is used instead): click any dot to inspect the photo. If a source fails to load, the reason appears beneath its
   layer until it succeeds (open the
   [log window](getting-started.md#when-something-goes-wrong) from the
   bottom-left icon to see the exact URL and network error). Panoramax

@@ -12,7 +12,7 @@ Mapache's desktop interface lives in `crates/app/src/ui/`. Existing `crate::them
 | `ui/buttons.rs` | Five-tier button hierarchy, segmented controls (`segmented`, `segmented_pick`), `choice_group`, chips, icon buttons, and `switch`. |
 | `ui/inputs.rs` | `search_field`, `Number` stepper/drag value, `commit_field`, `copy_block`, `text_viewer`, and `ellipsize`. |
 | `ui/feedback.rs` | `notice`, `notice_raw`, `notice_with`, `alert_card`, `loading_row`, `empty_state`, `sign_in_prompt`, and `ResponseExt` tooltips. |
-| `ui/forms.rs` | `form_grid`, `option_row`, `optional_combo`, and `opacity_slider`. |
+| `ui/forms.rs` | `form_grid`, `option_row`, `optional_combo`, and `percent_slider` (its number as wide as its widest, so dragging it never resizes a panel). |
 | `ui/headers.rs` | `panel_title`, `group_title`, `group_gap`, `section_title*`, `collapsible*`, `info`, `more`, and `indent_marked`. |
 | `ui/layout.rs` | `Scroll` builder (with top/bottom fade shadows and `ScrollOutputExt::overflows_y`), `virtual_rows`, and `table`. |
 | `ui/lists.rs` | `row`, `row_sized`, `row_with` (`RowOpts` for soft selection, drag-reorder, and flash), `list_row`, `drop_line`, and `comment_row`. |

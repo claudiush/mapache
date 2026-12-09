@@ -2185,7 +2185,7 @@ impl Editor {
                 let up = self.plan_upload(p)?;
                 let server = up.account.server().web;
                 let sent = up.send(&mut |_, _| {})?;
-                self.upload_done(up.total, sent, &server).into_result()
+                self.upload_done(up.total, sent, &server, &up.account.user).into_result()
             }
             "osm.upload_check" => {
                 let server = self.server.clone();
@@ -2197,12 +2197,12 @@ impl Editor {
                     self.emit(Event::Message(format!("Uploads can go on (changeset {0})", u.changeset)));
                     return Ok(json!({ "pending": false, "discarded": true }));
                 }
-                let token = self.account_param(p).map(|a| a.token).unwrap_or_default();
+                let (token, user) = self.account_param(p).map(|a| (a.token, a.user)).unwrap_or_default();
                 match mapache_io::upload::check(&server, &token, &u)? {
                     mapache_io::osmchange::Recovered::Applied(results) => {
                         let holds = self.layer().is_some_and(|l| results.iter().all(|r| l.ds.find(mapache_core::OsmId { kind: r.kind, id: r.old_id }).is_some_and(|p| !l.ds.changes_of([p]).is_empty())));
                         if holds {
-                            self.finish_upload(&[u.changeset], &results);
+                            self.finish_upload(&[u.changeset], &results, &user);
                         }
                         crate::config::forget_unsure(&server.web, u.changeset)?;
                         Ok(json!({ "pending": false, "arrived": true, "applied": holds, "changes": results.len(), "changeset": u.changeset }))
@@ -2936,6 +2936,11 @@ mod tests {
         let r = e.add_downloaded(server_data(), "dev", false, &dev);
         assert_eq!(r["merged"], json!(true));
         assert_eq!(e.layer().unwrap().server(), Some(dev.web.as_str()));
+        let mut e = ed();
+        e.server = dev.clone();
+        let r = e.add_downloaded(server_data(), "live", false, &live);
+        assert_eq!((r["merged"].clone(), e.layers().len()), (json!(true), 1));
+        assert_eq!(e.layer().unwrap().server(), Some(live.web.as_str()));
     }
 
     fn other_world(key: &str, overpass: bool) -> mapache_io::osm_auth::Server {

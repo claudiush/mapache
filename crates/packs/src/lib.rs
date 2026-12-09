@@ -47,6 +47,17 @@ impl Fix {
     pub fn new(label: impl Into<String>, action: &str, params: Value) -> Fix {
         Fix { label: label.into(), action: action.into(), params }
     }
+
+    pub fn tags_key<'a>(&'a self, now: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
+        let tags = Some(self).filter(|f| f.action == "edit.set_tags")?.params.get("tags")?.as_object()?;
+        changed_key(tags.iter().map(|(k, v)| (k.as_str(), v.as_str())), now)
+    }
+}
+
+pub fn changed_key<'a>(changes: impl Iterator<Item = (&'a str, Option<&'a str>)> + Clone, now: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
+    let changed = changes.clone().find(|(k, want)| now(k).is_some_and(|v| *want != Some(v)));
+    let added = || changes.clone().find(|(k, want)| now(k).is_none() && want.is_some());
+    changed.or_else(added).or_else(|| changes.clone().next()).map(|(k, _)| k)
 }
 
 pub fn set_tags_fix(changes: impl Into<Value>, label: impl Into<String>) -> Option<Fix> {

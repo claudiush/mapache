@@ -57,6 +57,7 @@ pub(crate) const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "Objects",
         &[
             ("type:way", "Object type (node, way, relation)"),
+            ("n123", "That object, by its id (also w45, r6; n-1 is one not uploaded yet)"),
             ("closed", "A closed way"),
             ("untagged", "No tags at all"),
             ("only:type,name", "No keys other than these"),
@@ -64,6 +65,8 @@ pub(crate) const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("in:relation", "A member of a relation"),
             ("in:type=route", "A member of a relation where that term holds"),
             ("-in:way", "Not so (also -in:relation…)"),
+            ("nodes:>500", "A way with that many nodes (a closed way counts its first twice)"),
+            ("ways:>2", "A node in that many ways"),
         ],
     ),
     (
@@ -71,6 +74,12 @@ pub(crate) const GROUPS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("modified", "Edited here (new, changed, or a way whose nodes moved)"),
             ("new", "Created here, not uploaded yet"),
+            ("user:name", "Last edited by that user (user:\"Some Name\" with spaces)"),
+            ("changeset:123", "Last edited in that changeset"),
+            ("version:1", "That version (also version:>3, version:<=2)"),
+            ("timestamp:2020", "Last edited that year (2020-05, 2020-05-17 too, UTC)"),
+            ("timestamp:<2015", "Before then (also >, >=, <=)"),
+            ("-user:name", "Not so, or not known (also -version:1…)"),
         ],
     ),
     (

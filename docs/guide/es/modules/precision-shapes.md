@@ -6,6 +6,8 @@ Diseña áreas sobre una cuadrícula en metros —lados exactos, vértices
 alineados, simetría y huecos— y colócalas después en el mapa. Activa el
 módulo en **Ajustes → Módulos** y pulsa el icono de la brújula en la
 barra superior (o ejecuta `Ctrl+K` / `⌘K` → **Dibujo de precisión**).
+Cada vez que se abre empieza de cero, con las áreas seleccionadas o con
+un diseño vacío (al cerrarla se descarta el diseño que tenía).
 
 ![La ventana Dibujo de precisión con un edificio abierto desde el mapa: sus lados y ángulos medidos, y su tamaño y giro en números](../images/precision-shapes.jpg)
 

@@ -39,6 +39,7 @@ pub struct Props {
     text: String,
     fields: FxHashMap<String, String>,
     pub(crate) search: Option<String>,
+    search_for: u64,
     text_mode: bool,
     rows: FxHashMap<String, (String, String)>,
     new_row: (String, String),
@@ -102,8 +103,9 @@ impl Props {
     pub fn refresh_inspectors(&mut self) {
         self.inspectors = None;
     }
-    pub fn open_type_search(&mut self) {
+    pub fn open_type_search(&mut self, editor: &Editor) {
         self.search = Some(String::new());
+        self.search_for = editor.layer().map_or(0, |l| l.selection_version());
     }
 
     pub fn note_used(&mut self, id: &str) {
@@ -1205,6 +1207,9 @@ impl Props {
         };
         let ds = &l.ds;
         let sel = l.selection();
+        if self.search_for != l.selection_version() {
+            self.search = None;
+        }
         if self.aiming.as_ref().is_some_and(|a| a.1 != *sel) {
             self.aiming = None;
         }
@@ -1348,6 +1353,7 @@ impl Props {
         let mut search_opened = false;
         if toggle_search {
             self.search = if self.search.is_some() { None } else { Some(String::new()) };
+            self.search_for = l.selection_version();
             search_opened = self.search.is_some();
             self.suggest = None;
         }
@@ -1447,6 +1453,7 @@ impl Props {
         }
         let key = SelKey::of(l);
         let version = l.selection_version();
+        let scope = egui::Id::unique(("selection", version));
         if self.inspectors.as_ref().map(|c| c.0) != Some(key) {
             self.inspectors = Some((key, editor.inspectors()));
         }
@@ -1508,10 +1515,10 @@ impl Props {
                     if let Some(key) = &reveal {
                         crate::theme::set_open(&format!("props.inspector.{}", ins.title), true);
                         if let Some(h) = &ins.hours {
-                            crate::hours_ui::open_tab(ui.ctx(), h, key);
+                            crate::hours_ui::open_tab(ui.ctx(), h, key, scope);
                         }
                     }
-                    inspector(ui, &id, ins, ds, &mut out, &mut hover, &mut focus, &mut mine, &mut self.preview_call, &mut self.button_marks, onto);
+                    inspector(ui, &id, ins, ds, &mut out, &mut hover, &mut focus, &mut mine, &mut self.preview_call, &mut self.button_marks, onto, scope);
                     if reveal.is_some() {
                         ui.scroll_to_rect(egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top()), Some(egui::Align::TOP));
                         self.reveal = None;
@@ -2208,10 +2215,10 @@ impl Props {
         if let Some((i, right)) = clicked {
             let mods = ui.input(|x| x.modifiers);
             if let Some(p) = &mut self.picked {
-                if !right {
+                if right {
+                    p.menu_on(i);
+                } else {
                     p.click(i, mods.shift, mods.command);
-                } else if !p.rows.contains(&i) {
-                    p.click(i, false, false);
                 }
             }
             ui.memory_mut(|m| m.request_focus(list_id));
@@ -2305,9 +2312,13 @@ impl Props {
         let n = members.len();
         let rp = Prim::Relation(r);
         let idx = self.picked.as_ref().map(|p| p.indices()).unwrap_or_default();
-        if idx.is_empty() {
+        if n == 0 {
             self.role_for = None;
             return;
+        }
+        let any = !idx.is_empty();
+        if !any {
+            self.role_for = None;
         }
         let up = order_of::shifted(n, &idx, true);
         let down = order_of::shifted(n, &idx, false);
@@ -2317,11 +2328,13 @@ impl Props {
         let (mut role, mut zoom, mut select) = (false, false, false);
         let shift = |order: &Option<Vec<usize>>, by: i32| order.as_ref().map(|o| (ActionCall::new("relation.shift_members", json!({ "relation": rid, "indices": idx, "by": by })), sent_by_order(o)));
         ui.horizontal(|ui| {
-            ui.label(crate::theme::hint(trn("{n} selected", "{n} selected", idx.len())));
+            if any {
+                ui.label(crate::theme::hint(trn("{n} selected", "{n} selected", idx.len())));
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = crate::theme::space::XS;
                 let b = crate::theme::row_icon_button_if;
-                if b(ui, true, "x").on_hover_text(trn("Remove {n} member", "Remove {n} members", idx.len())).clicked() {
+                if b(ui, any, "x").on_hover_text(trn("Remove {n} member", "Remove {n} members", idx.len())).clicked() {
                     act = Some((ActionCall::new("relation.remove_members", json!({ "relation": rid, "indices": idx })), sent_by_removing(n, &idx)));
                 }
                 if b(ui, !prims.is_empty(), "square-mouse-pointer").on_hover_text(tr("Select them on the map")).clicked() {
@@ -2330,16 +2343,16 @@ impl Props {
                 if b(ui, !prims.is_empty(), "scan-search").on_hover_text(tr("Zoom to them")).clicked() {
                     zoom = true;
                 }
-                if b(ui, true, "tag").on_hover_text(tr("Give them a role")).clicked() {
+                if b(ui, any, "tag").on_hover_text(tr("Give them a role")).clicked() {
                     role = true;
                 }
-                let can_rev = changes(&rev);
+                let can_rev = any && changes(&rev);
                 if b(ui, can_rev, "arrow-up-down").on_hover_text(tr("Reverse order")).on_disabled_hover_text(tr("Reversing leaves them as they are")).clicked() {
                     act = Some((ActionCall::new("relation.reverse_members", json!({ "relation": rid, "indices": idx })), sent_by_order(&rev)));
                 }
                 for (top, icon, text) in [(false, "arrow-down-to-line", tr("To the bottom")), (true, "arrow-up-to-line", tr("To the top"))] {
                     let order = order_of::to_end(n, &idx, top);
-                    if b(ui, changes(&order), icon).on_hover_text(text).clicked() {
+                    if b(ui, any && changes(&order), icon).on_hover_text(text).clicked() {
                         let call = ActionCall::new("relation.move_members", json!({ "relation": rid, "indices": idx, "to": if top { 0 } else { n - idx.len() } }));
                         act = Some((call, sent_by_order(&order)));
                     }
@@ -2506,7 +2519,7 @@ fn panel_row(ui: &mut egui::Ui, row: &mapache_editor::module::Row, ds: &mapache_
 }
 
 #[allow(clippy::too_many_arguments)]
-fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool) {
+fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id) {
     let open = crate::theme::collapsible(ui, &format!("props.inspector.{}", ins.title), tr_msg(&ins.title), None, |ui| {
         crate::panel_order::grip(ui, section);
         if let Some(b) = &ins.corner
@@ -2522,12 +2535,12 @@ fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Ins
     ui.add_space(crate::theme::space::XS);
     crate::theme::block_frame(ui).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        inspector_body(ui, ins, ds, out, hover, focus, mode_on, preview, marks, onto);
+        inspector_body(ui, ins, ds, out, hover, focus, mode_on, preview, marks, onto, scope);
     });
 }
 
 #[allow(clippy::too_many_arguments)]
-fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool) {
+fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id) {
     if !ins.summary.is_empty() {
         ui.label(crate::theme::hint(tr_msg(&ins.summary)));
     }
@@ -2635,11 +2648,11 @@ fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds
     }
     if let Some(h) = &ins.hours {
         ui.add_space(crate::theme::space::S);
-        crate::hours_ui::show(ui, h, out);
+        crate::hours_ui::show(ui, h, out, scope);
     }
     if let Some(b) = &ins.brand {
         ui.add_space(crate::theme::space::S);
-        crate::brands_ui::show(ui, b, out);
+        crate::brands_ui::show(ui, b, out, scope);
     }
     if let Some(g) = &ins.generate {
         ui.add_space(crate::theme::space::S);
@@ -3154,5 +3167,34 @@ mod tests {
         let t = l.ds.make_tags([("type", "route"), ("route", "bus"), ("name", "Línea 3")]);
         l.ds.apply_all(vec![Edit::Tags { prim: Prim::Relation(rels[2]), tags: t }]);
         assert_eq!(relations_found(&mut found, &editor, &l, "linea"), &rels[..], "an edit: searched again");
+    }
+
+    #[test]
+    fn the_type_search_closes_on_another_selection() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let a = Prim::Node(b.node(0.0, 0.0, &[("amenity", "bench")]));
+        let c = Prim::Node(b.node(0.0, 0.001, &[("amenity", "bench")]));
+        let mut editor = Editor::new();
+        editor.add_layer(mapache_editor::Layer::new("data", b.done(), None));
+        editor.set_selection(vec![a]);
+        let mut props = Props::default();
+        props.open_type_search(&editor);
+        props.search = Some("road".into());
+        let ctx = egui::Context::default();
+        let frame = |props: &mut Props, editor: &Editor| {
+            ctx.run_ui(Default::default(), |ui| {
+                props.ui(ui, editor);
+            })
+            .textures_delta
+            .clear();
+        };
+        frame(&mut props, &editor);
+        assert_eq!(props.search.as_deref(), Some("road"));
+        editor.run(&ActionCall::new("edit.set_tags", json!({ "tags": { "backrest": "yes" } }))).unwrap();
+        frame(&mut props, &editor);
+        assert_eq!(props.search.as_deref(), Some("road"), "an edit: still open");
+        editor.set_selection(vec![c]);
+        frame(&mut props, &editor);
+        assert_eq!(props.search, None);
     }
 }

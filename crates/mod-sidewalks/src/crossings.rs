@@ -169,6 +169,8 @@ impl Tool for SetCrossing {
         let key = mapache_tools::str_param(params, "key")?;
         let value = params.get("value").and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
         let found = find(ds, n, &arm);
+        let on_it = found.as_ref().is_some_and(|f| !sel.is_empty() && sel.iter().all(|&p| p == Prim::Node(f.node) || Some(p) == f.way.map(Prim::Way)));
+        let select = if on_it && !(key == "type" && value.is_none()) { None } else { Some(vec![Prim::Node(n)]) };
         let mut cmd = Command::new("Set a crossing");
         match key {
             "type" => match (value, found) {
@@ -226,7 +228,7 @@ impl Tool for SetCrossing {
             }
             k => return Err(format!("unknown key {k}")),
         }
-        Ok(Output { command: cmd, select: Some(vec![Prim::Node(n)]) })
+        Ok(Output { command: cmd, select })
     }
 }
 

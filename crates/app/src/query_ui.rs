@@ -45,6 +45,10 @@ impl QueryWindow {
         self.show();
     }
 
+    pub fn counting(&self) -> bool {
+        self.open && self.counting.is_some()
+    }
+
     pub fn ui(&mut self, ctx: &egui::Context, area: BBox, from_rectangle: bool, server: &Result<mapache_io::osm_auth::Server, String>) -> Option<Run> {
         if !self.open {
             return None;

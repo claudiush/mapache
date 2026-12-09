@@ -56,8 +56,42 @@ impl Look {
     pub fn same(&self, o: &Look) -> bool {
         std::sync::Arc::ptr_eq(&self.style, &o.style) && std::sync::Arc::ptr_eq(&self.filters, &o.filters) && self.zoom == o.zoom && self.highlight_new == o.highlight_new
     }
+
+    pub fn new_halo(&self, ds: &mapache_core::DataSet, w: mapache_core::WayIdx) -> Option<f32> {
+        if !self.highlight_new || !ds.way(w).meta.is_new() {
+            return None;
+        }
+        self.style.way_at(ds, mapache_core::Prim::Way(w), self.zoom).map(|st| halo_width(st.width))
+    }
+}
+
+pub fn halo_width(line: f32) -> f32 {
+    line + 5.0
 }
 
 pub fn dim(c: Rgba) -> Rgba {
     [c[0], c[1], c[2], (c[3] as u16 * 3 / 10) as u8]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mapache_core::{DataSet, LatLon, Meta};
+
+    #[test]
+    fn only_new_ways_have_a_halo_while_new_ones_are_highlighted() {
+        let mut ds = DataSet::new();
+        let a = ds.load_node(Meta { id: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, 0.0));
+        let b = ds.load_node(Meta { id: 2, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, 0.001));
+        let t = ds.make_tags([("highway", "footway"), ("footway", "sidewalk")]);
+        let old = ds.load_way(Meta { id: 10, ..Default::default() }, t.clone(), vec![a, b]);
+        let new = ds.load_way(Meta { id: -1, ..Default::default() }, t, vec![a, b]);
+        ds.finish_load();
+        let mut look = Look::default();
+        let line = look.style.way_at(&ds, mapache_core::Prim::Way(new), None).unwrap().width;
+        assert_eq!(look.new_halo(&ds, new), Some(halo_width(line)));
+        assert_eq!(look.new_halo(&ds, old), None);
+        look.highlight_new = false;
+        assert_eq!(look.new_halo(&ds, new), None);
+    }
 }

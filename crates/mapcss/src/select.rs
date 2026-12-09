@@ -123,6 +123,7 @@ impl Selector {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options {
     pub approximate: bool,
+    pub props: bool,
 }
 
 fn parse_zoom(s: &str) -> Option<(u8, u8)> {
@@ -239,10 +240,18 @@ pub fn parse_cond(c: &str) -> Result<Cond, String> {
 
 fn expr_cond(c: &str) -> Result<Cond, String> {
     let e = eval::parse(c).map_err(|why| format!("{why} in [{c}]"))?;
-    let known = |f: &&str| *f != "prop" && (eval::FUNCTIONS.contains(f) || crate::matching::PLACE_FUNCTIONS.contains(f));
+    let known = |f: &&str| eval::FUNCTIONS.contains(f) || crate::matching::PLACE_FUNCTIONS.contains(f);
     match e.calls().into_iter().find(|f| !known(f)) {
         Some(f) => Err(format!("function {f}() in [{c}]")),
         None => Ok(Cond::Expr(e)),
+    }
+}
+
+fn reads_props(c: &Cond) -> bool {
+    match c {
+        Cond::Expr(e) => e.calls().contains(&"prop"),
+        Cond::Not(c) => reads_props(c),
+        _ => false,
     }
 }
 
@@ -378,7 +387,11 @@ fn parse_simple(s: &str, opts: Options) -> Result<Selector, String> {
                 if j >= b.len() {
                     return Err("unclosed [".into());
                 }
-                sel.conds.push(parse_cond(&s[i + 1..j])?);
+                let c = parse_cond(&s[i + 1..j])?;
+                if !opts.props && reads_props(&c) {
+                    return Err(format!("function prop() in [{}]", &s[i + 1..j]));
+                }
+                sel.conds.push(c);
                 i = j + 1;
             }
             b'|' => {
@@ -476,9 +489,13 @@ mod tests {
             assert!(matches!(parse_cond(e), Ok(Cond::Expr(_) | Cond::Not(_))), "{e}");
         }
         assert!(matches!(parse_cond("navigationaid=\"ALS (Approach)\""), Ok(Cond::Eq(..))), "brackets in a value");
-        for bad in ["!k=v", "a<*b", "JOSM_search(\"FR\")", "count(prop(x))>1", "tag(\"x\") = "] {
+        for bad in ["!k=v", "a<*b", "JOSM_search(\"FR\")", "tag(\"x\") = "] {
             assert!(parse_cond(bad).is_err(), "{bad}");
         }
+        let props = Options { approximate: true, props: true };
+        assert!(parse_selector("way[prop(crc) < 303]", props).is_ok());
+        assert!(parse_selector("way[!prop(crc)]", props).is_ok());
+        assert!(parse_selector("way[prop(crc) < 303]", Options::default()).is_err());
     }
 
     #[test]
@@ -504,7 +521,7 @@ mod tests {
     #[test]
     fn guesses_only_when_asked() {
         assert!(parse_selector("way:selected", Options::default()).is_err(), "a rule never fires on a guess");
-        assert!(parse_selector("way:selected", Options { approximate: true }).is_ok());
+        assert!(parse_selector("way:selected", Options { approximate: true, props: false }).is_ok());
         assert!(matches!(sel("way!:righthandtraffic").conds[..], [Cond::RightHandTraffic(false)]), "left-hand, not \"not right-hand\"");
         assert!(parse_selector("node:connection", Options::default()).is_ok());
         assert!(parse_selector("way[a] > node > node", Options::default()).is_err());

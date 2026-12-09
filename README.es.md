@@ -38,9 +38,9 @@ comunidad.
 - **Un editor moderno y rápido.** Nativo (se ejecuta directamente en tu
   equipo, no en el navegador) y acelerado por GPU, así que el mapa se
   mueve con fluidez al desplazarte y hacer zoom.
-- **Tema oscuro o claro, en español o en inglés.** Elige el tema que
-  prefieras, o deja que siga el de tu equipo, y usa toda la interfaz en
-  tu idioma.
+- **Tema oscuro o claro, en tu idioma.** Elige el tema que prefieras,
+  o deja que siga el de tu equipo, y usa la interfaz en español, inglés
+  o portugués de Brasil (alemán en camino).
 
   ![El tema claro](docs/images/light.webp)
 
@@ -167,6 +167,8 @@ y documentación 📖.
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/mellangr"><img src="https://avatars.githubusercontent.com/u/20912330?v=4?s=80" width="80px;" alt="mellangr"/><br /><sub><b>mellangr</b></sub></a><br /><a href="#ideas-mellangr" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/patricks"><img src="https://avatars.githubusercontent.com/u/132167?v=4?s=80" width="80px;" alt="Patrick"/><br /><sub><b>Patrick</b></sub></a><br /><a href="#ideas-patricks" title="Ideas, Planning, & Feedback">💡</a></td>
       <td align="center" valign="top" width="16.67%"><a href="https://github.com/StC-OSM"><img src="https://avatars.githubusercontent.com/u/100076956?v=4?s=80" width="80px;" alt="StC-OSM"/><br /><sub><b>StC-OSM</b></sub></a><br /><a href="#ideas-StC-OSM" title="Ideas, Planning, & Feedback">💡</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/rodrigoes"><img src="https://avatars.githubusercontent.com/u/36699060?v=4?s=80" width="80px;" alt="Rodrigo"/><br /><sub><b>Rodrigo</b></sub></a><br /><a href="#translation-rodrigoes" title="Translation">🌐</a></td>
+      <td align="center" valign="top" width="16.67%"><a href="https://github.com/Robot8A"><img src="https://avatars.githubusercontent.com/u/19521377?v=4?s=80" width="80px;" alt="Héctor Ochoa Ortiz"/><br /><sub><b>Héctor Ochoa Ortiz</b></sub></a><br /><a href="#ideas-Robot8A" title="Ideas, Planning, & Feedback">💡</a></td>
     </tr>
   </tbody>
 </table>

@@ -31,7 +31,8 @@ way[natural=water] { color: #4a86d8; width: 1.5; z-index: 2; }
 area[natural=water], area[water], area[landuse=reservoir], area[landuse=basin] { fill-color: #9ec8ea; fill-opacity: 0.8; }
 
 way[building], way[building:part] { color: #a8968c; width: 1; z-index: 3; }
-area[building], area[building:part] { fill-color: #d6cbc2; fill-opacity: 0.8; }
+/* Parts aren't filled (their building is): see dark.mapcss. */
+area[building] { fill-color: #d6cbc2; fill-opacity: 0.8; }
 
 way[railway] { color: #555555; width: 1.8; z-index: 7; }
 

@@ -14,11 +14,11 @@ pub mod tokens;
 #[allow(unused_imports)]
 pub use buttons::{chip_button, choice_group, destructive_button, destructive_button_if, destructive_small_button, icon_button, icon_button_if, primary_button, primary_button_if, removable_chip, row_icon_button_if, segmented, segmented_pick, switch, toolbar_button};
 #[allow(unused_imports)]
-pub use chrome::{Window, bar_frame, block_frame, card_frame, confirm, dialog_buttons, dialog_title, header_card, inline_confirm, maximizable_window, modal, panel_frame, pill, plain_window, status_pill, toggle_card, user_link, warning_pill, window, window_bar, window_frame};
+pub use chrome::{Window, bar_frame, block_frame, card_frame, confirm, dialog_buttons, dialog_title, escape_on_top, header_card, inline_confirm, maximizable_window, modal, panel_frame, pill, plain_window, status_pill, toggle_card, user_link, warning_pill, window, window_bar, window_frame};
 #[allow(unused_imports)]
 pub use feedback::{ResponseExt, alert_card, empty_state, loading_row, notice, notice_raw, notice_with, sign_in_prompt};
 #[allow(unused_imports)]
-pub use forms::{form_grid, opacity_slider, option_row, optional_combo};
+pub use forms::{form_grid, option_row, optional_combo, percent_slider};
 #[allow(unused_imports)]
 pub use headers::{collapsible, collapsible_with, group_gap, group_title, indent_marked, info, more, more_text, panel_title, section_after_rule, section_info_after_rule, section_title, section_title_info};
 #[allow(unused_imports)]

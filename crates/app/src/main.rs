@@ -12,6 +12,7 @@ mod updates;
 mod changesets_ui;
 mod continuity;
 mod debug;
+mod file_dialog;
 mod icons;
 mod styles_ui;
 mod poi;
@@ -104,7 +105,8 @@ fn main() -> eframe::Result {
         macos_open::name_the_app();
         macos_open::install();
     }
-    let shot = std::env::var_os("MAPACHE_SCREENSHOT").is_some();
+    let shot = debug::unattended();
+    let viewport = egui::ViewportBuilder::default().with_inner_size([1400.0, 900.0]).with_title("Mapache").with_icon(icons::window_icon());
     let state = mapache_editor::config::dir().map(|d| d.join(if shot { "window-shot.ron" } else { "window.ron" }));
     if let (true, Some(f)) = (shot, &state) {
         let _ = std::fs::remove_file(f);
@@ -112,7 +114,7 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Mapache",
         eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default().with_inner_size([1400.0, 900.0]).with_title("Mapache").with_icon(icons::window_icon()),
+            viewport,
             renderer: eframe::Renderer::Wgpu,
             persist_window: !shot,
             persistence_path: state,
@@ -124,7 +126,8 @@ fn main() -> eframe::Result {
             if std::env::var_os("MAPACHE_SCREENSHOT").is_some() {
                 cc.egui_ctx.all_styles_mut(|s| s.animation_time = 0.0);
             }
-            Ok(Box::new(App::new(files, cc.egui_ctx.clone())))
+            let app = App::new(files, cc.egui_ctx.clone());
+            Ok(Box::new(app))
         }),
     )
 }
@@ -194,7 +197,7 @@ struct App {
     typed_in_field: bool,
     map_mode_base: Option<usize>,
     settings_unsaved: bool,
-    status: (String, Instant),
+    status: (String, Instant, u64),
     note_pin: bool,
     counts: throttle::Throttled<Option<(u64, u64)>, (usize, usize, usize)>,
     show_left: bool,
@@ -399,7 +402,7 @@ impl App {
             typed_in_field: false,
             map_mode_base: None,
             settings_unsaved: false,
-            status: (tr("Ready").into(), Instant::now()),
+            status: (tr("Ready").into(), Instant::now(), 0),
             note_pin: false,
             counts: Default::default(),
             show_left: true,
@@ -491,7 +494,7 @@ impl App {
         app.update_title();
         app.accounts = mapache_editor::config::load_accounts();
         app.sync_account();
-        app.photos.mapillary_token = app.settings.mapillary_token.clone();
+        app.photos.mapillary_token = photos::mapillary_token(&app.settings.mapillary_token);
         app.photos.panoramax = app.settings.panoramax_server.clone();
         app.editor.ignored = app.settings.ignored_issues.iter().cloned().collect();
         if !app.autosave.disabled && (app.debug.screenshot.is_none() || std::env::var_os("MAPACHE_SHOW_RECOVERY").is_some()) {
@@ -521,7 +524,7 @@ impl App {
         {
             app.mode_change = Some(ModeChange { to: k, confirmed: false, then_off: None, then_link: None });
         }
-        let scripted = std::env::var_os("MAPACHE_SCREENSHOT").is_some() || std::env::var_os("MAPACHE_ACTIONS").is_some();
+        let scripted = debug::unattended() || std::env::var_os("MAPACHE_ACTIONS").is_some();
         let start = std::env::var("MAPACHE_TAB").is_ok_and(|t| t == "start") || (!app.settings.start_window_off && !opened_with_files && !scripted);
         app.start = start_ui::StartWindow::new(start, app.settings.tip_next);
         let version = env!("MAPACHE_VERSION").to_string();
@@ -548,7 +551,7 @@ impl App {
         mapache_editor::wikidata_facts::install();
         theme::load_folds(app.settings.open_sections.clone());
         theme::load_prefs(app.settings.panel_prefs.clone());
-        if app.debug.screenshot.is_none() || std::env::var_os("MAPACHE_REMOTE").is_some() {
+        if !debug::unattended() || std::env::var_os("MAPACHE_REMOTE").is_some() {
             match remote::Remote::start(ctx.clone()) {
                 Ok(r) => {
                     r.set_enabled(!app.settings.remote_control_off);
@@ -867,7 +870,7 @@ impl App {
                 return;
             }
             "photos.add_folder" => {
-                let dir = call.params.get("path").and_then(Value::as_str).map(PathBuf::from).or_else(|| rfd::FileDialog::new().set_title(tr("Folder with geotagged photos")).pick_folder());
+                let dir = call.params.get("path").and_then(Value::as_str).map(PathBuf::from).or_else(|| crate::file_dialog::FileDialog::new().set_title(tr("Folder with geotagged photos")).pick_folder());
                 if let Some(d) = dir {
                     self.add_photo_folder(&d);
                 }
@@ -899,7 +902,7 @@ impl App {
             }
             "app.run_script" => {
                 let named = call.params.get("path").and_then(Value::as_str).map(PathBuf::from);
-                let path = named.clone().or_else(|| rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file());
+                let path = named.clone().or_else(|| crate::file_dialog::FileDialog::new().add_filter("JSON", &["json"]).pick_file());
                 if let Some(p) = path {
                     let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "script".into());
                     match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| serde_json::from_str::<Vec<ActionCall>>(&s).map_err(|e| e.to_string())) {
@@ -980,7 +983,7 @@ impl App {
                 }
                 if call.action == "issue.fix" && v["choose_type"].as_bool() == Some(true) {
                     self.show_right = true;
-                    self.props.open_type_search();
+                    self.props.open_type_search(&self.editor);
                 }
                 if call.action == "view3d.export" {
                     let file = std::path::Path::new(v["path"].as_str().unwrap_or("")).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default();
@@ -1001,7 +1004,7 @@ impl App {
                 if let (Some(id), Some(l), true) = (tool, self.editor.layer(), v["changed"] == json!(true)) {
                     let params = if call.params.is_null() { json!({}) } else { call.params.clone() };
                     self.tool_params.insert(id.clone(), params.clone());
-                    self.last_tool = Some(LastTool { id, params, selection: selection_before, layer: l.uid, step: l.history.len_done(), at: None });
+                    self.last_tool = Some(LastTool { id, params, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None });
                 }
             }
             Err(e) => self.warn(e),
@@ -1010,7 +1013,7 @@ impl App {
 
     fn adjust_panel(&mut self, ctx: &egui::Context) {
         let Some(last) = &self.last_tool else { return };
-        let current = self.editor.layer().is_some_and(|l| l.uid == last.layer && l.history.len_done() == last.step);
+        let current = self.editor.layer().is_some_and(|l| last.current(l));
         let Some(tool) = self.editor.tool(&last.id).filter(|_| current) else {
             self.last_tool = None;
             return;
@@ -1287,10 +1290,11 @@ impl App {
                     self.sync_account();
                 }
             }
-            Ok(loader::Done::Uploaded { total, sent, server }) => {
+            Ok(loader::Done::Uploaded { total, sent, server, user }) => {
                 let unsure = sent.unsure.clone();
+                let history = self.history_win.shown.as_ref().map(|(id, _)| *id).filter(|id| sent.results.iter().any(|r| r.kind == id.kind && r.old_id == id.id && r.new_id.is_some()));
                 let done = self.on_target(target, |ed| {
-                    let o = ed.upload_done(total, sent, &server);
+                    let o = ed.upload_done(total, sent, &server, &user);
                     (o, ed.layer().is_some_and(|l| !l.ds.has_changes_to_upload()))
                 });
                 if let Some((outcome, clean)) = done {
@@ -1299,6 +1303,9 @@ impl App {
                         self.imagery_used.remove(&uid);
                     }
                     self.review.last_changesets = outcome.changesets.iter().map(|id| (*id, mapache_io::url::changeset_page(&server, id))).collect();
+                    if let Some(id) = history {
+                        self.queue_job(Job::History(id));
+                    }
                     if let Some(a) = self.upload_account() {
                         self.changesets.refresh(&self.editor, &self.ctx, &a.server(), &a.user);
                     }
@@ -1666,6 +1673,14 @@ impl App {
                 self.remote_command(c, ctx);
             }
         }
+    }
+
+    fn busy(&self) -> bool {
+        self.fetching_any() || self.map.preparing > 0 || self.editor.issues_stale() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait()
+    }
+
+    fn fetching_any(&self) -> bool {
+        self.loading.is_some() || !self.open_queue.is_empty() || !self.fetching.is_empty() || self.pack_install.is_some() || self.query_win.counting() || self.palette.searching()
     }
 
     fn agent_wait(&self) -> bool {
@@ -2224,6 +2239,10 @@ impl App {
         self.show_world = false;
     }
 
+    fn selection_version(&self) -> u64 {
+        self.editor.layer().map_or(0, |l| l.selection_version())
+    }
+
     fn warn(&mut self, e: impl std::fmt::Display) {
         let e = e.to_string();
         self.set_status(if e.starts_with('⚠') { e } else { format!("⚠ {e}") });
@@ -2269,7 +2288,7 @@ impl App {
             }
             None => i18n::tr_msg(&s),
         };
-        self.status = (s, Instant::now());
+        self.status = (s, Instant::now(), self.selection_version());
     }
 
     fn dispatch(&mut self, id: &str) {
@@ -2324,6 +2343,7 @@ impl App {
                 }
             }
             "ui.palette" => self.palette.toggle(),
+            "ui.find" => self.palette.open_with("?"),
             "app.download_view" => {
                 let b = self.map.view_bbox();
                 self.run(ActionCall::new("osm.download", json!({ "bbox": b.swne() })));
@@ -2333,7 +2353,7 @@ impl App {
                 self.map.picking_area = true;
             }
             "app.open_reference" => {
-                if let Some(p) = rfd::FileDialog::new()
+                if let Some(p) = crate::file_dialog::FileDialog::new()
                     .add_filter(tr("Reference layers (GeoJSON, KML, KMZ, Shapefile, GPX)"), REFERENCE_EXTS)
                     .pick_file()
                 {
@@ -2369,17 +2389,17 @@ impl App {
             }
             "app.automation_guide" => self.ctx.open_url(egui::OpenUrl::new_tab(start_ui::guide_url("automation"))),
             "app.save_session" => {
-                if let Some(p) = rfd::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).set_file_name("session.mapache").save_file() {
+                if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).set_file_name("session.mapache").save_file() {
                     self.save_session(p);
                 }
             }
             "app.open_session" => {
-                if let Some(p) = rfd::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).pick_file() {
+                if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).pick_file() {
                     self.open_session(p);
                 }
             }
             "app.open_dialog" => {
-                if let Some(p) = rfd::FileDialog::new()
+                if let Some(p) = crate::file_dialog::FileDialog::new()
                     .add_filter(tr("OSM data, reference layers and sessions"), &["osm", "bz2", "pbf", "osc", "gpx", "geojson", "json", "kml", "kmz", "shp", "mapache"])
                     .pick_file()
                 {
@@ -2392,7 +2412,7 @@ impl App {
                     (Some(p), "app.save") if mapache_io::is_osm_xml(p) => Some(p.clone()),
                     _ => {
                         let base = mapache_io::base_name(&l.name);
-                        rfd::FileDialog::new().add_filter("OSM XML", &["osm"]).set_file_name(format!("{base}.osm")).save_file()
+                        crate::file_dialog::FileDialog::new().add_filter("OSM XML", &["osm"]).set_file_name(format!("{base}.osm")).save_file()
                     }
                 };
                 if let Some(p) = path {
@@ -2515,7 +2535,7 @@ impl App {
             "app.query_download" => self.query_win.show(),
             "app.download_object" => self.object_win.show(None),
             "app.add_pack" => {
-                if let Some(p) = rfd::FileDialog::new().add_filter(tr("Packs, rule files and preset files"), &["json", "ttl", "owl", "xml", "mapcss"]).pick_file() {
+                if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Packs, rule files and preset files"), &["json", "ttl", "owl", "xml", "mapcss"]).pick_file() {
                     self.install_pack(json!({ "path": p.to_string_lossy() }));
                 }
             }
@@ -2595,7 +2615,7 @@ impl App {
                 self.show_left = true;
             }
             "app.open_style" => {
-                if let Some(p) = rfd::FileDialog::new().add_filter(tr("MapCSS style"), &["mapcss", "css"]).pick_file() {
+                if let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("MapCSS style"), &["mapcss", "css"]).pick_file() {
                     self.styles.remove(&p.to_string_lossy().into_owned());
                     self.run(ActionCall::new("map.style", json!({ "style": p })));
                 }
@@ -2611,7 +2631,7 @@ impl App {
             "app.export_changes" => {
                 let Some(l) = self.editor.layer() else { return };
                 let base = mapache_io::base_name(&l.name);
-                if let Some(p) = rfd::FileDialog::new().add_filter("osmChange", &["osc"]).set_file_name(format!("{base}.osc")).save_file() {
+                if let Some(p) = crate::file_dialog::FileDialog::new().add_filter("osmChange", &["osc"]).set_file_name(format!("{base}.osc")).save_file() {
                     self.run(ActionCall::new("file.export_changes", json!({ "path": p })));
                 }
             }
@@ -2872,6 +2892,9 @@ impl App {
                 return;
             }
             if self.map.stop_zooming_area() {
+                return;
+            }
+            if self.last_tool.take().is_some() {
                 return;
             }
             if self.editor.reference_selection().is_some() && self.editor.selection().is_empty() {
@@ -3660,7 +3683,7 @@ impl App {
         if self.upload_quit_guard(ctx) {
             return;
         }
-        if ctx.input(|i| i.viewport().close_requested()) && !self.quit_confirmed && self.debug.screenshot.is_none() && self.debug.shots.is_empty() && !self.unsaved_layers().is_empty() {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quit_confirmed && self.debug.screenshot.is_none() && self.debug.shots.is_empty() && !debug::unattended() && !self.unsaved_layers().is_empty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.quit_asking = true;
         }
@@ -3681,7 +3704,7 @@ impl App {
         match choice {
             Leave::Save => self.save_unsaved(),
             Leave::SaveSession => {
-                let Some(p) = rfd::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).set_file_name("session.mapache").save_file() else { return false };
+                let Some(p) = crate::file_dialog::FileDialog::new().add_filter(tr("Mapache session"), &["mapache"]).set_file_name("session.mapache").save_file() else { return false };
                 self.save_session(p.clone());
                 self.session_path.as_ref() == Some(&p)
             }
@@ -3709,7 +3732,7 @@ impl App {
                 Some(p) if mapache_io::is_osm_xml(p) => Some(p.clone()),
                 _ => {
                     let base = mapache_io::base_name(&l.name);
-                    rfd::FileDialog::new().set_title(trf("Save {name}", &[("name", &l.name)])).add_filter("OSM XML", &["osm"]).set_file_name(format!("{base}.osm")).save_file()
+                    crate::file_dialog::FileDialog::new().set_title(trf("Save {name}", &[("name", &l.name)])).add_filter("OSM XML", &["osm"]).set_file_name(format!("{base}.osm")).save_file()
                 }
             };
             let Some(path) = path else {
@@ -3794,19 +3817,19 @@ impl App {
 
 impl eframe::App for App {
     fn persist_egui_memory(&self) -> bool {
-        std::env::var_os("MAPACHE_SCREENSHOT").is_none()
+        !debug::unattended()
     }
 
     fn on_exit(&mut self) {
-        if std::env::var_os("MAPACHE_SCREENSHOT").is_none() {
+        if !debug::unattended() {
             self.settings.last_work = Some(self.last_work()).filter(|w| !w.is_empty());
             self.save_settings();
         }
-        if self.view3d.window_rect != self.settings.view3d_window_rect && std::env::var_os("MAPACHE_SCREENSHOT").is_none() {
+        if self.view3d.window_rect != self.settings.view3d_window_rect && !debug::unattended() {
             self.settings.view3d_window_rect = self.view3d.window_rect;
             self.save_settings();
         }
-        if (self.quit_confirmed || self.unsaved_layers().is_empty()) && !self.uploading() {
+        if debug::unattended() || ((self.quit_confirmed || self.unsaved_layers().is_empty()) && !self.uploading()) {
             self.autosave.clear_own();
         } else if let Some(e) = self.autosave.flush(&self.editor) {
             eprintln!("autosave at exit: {e}");
@@ -3818,7 +3841,7 @@ impl eframe::App for App {
         let mut calls: Vec<ActionCall> = Vec::new();
         let mut app_cmds: Vec<&'static str> = Vec::new();
         let focused = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true))));
-        if (focused || !self.tag_clipboard_read) && std::env::var_os("MAPACHE_SCREENSHOT").is_none() {
+        if (focused || !self.tag_clipboard_read) && !debug::unattended() {
             self.read_tag_clipboard();
         }
         if self.settings_unsaved && !ctx.input(|i| i.pointer.any_down()) {
@@ -3854,7 +3877,7 @@ impl eframe::App for App {
         self.remote_consent(&ctx);
         self.agents_frame(&ctx);
 
-        let loading = self.loading.is_some() || !self.open_queue.is_empty() || self.outliner.analysis.busy() || self.agent_wait();
+        let loading = self.fetching_any() || self.outliner.analysis.busy() || self.agent_wait();
         if self.start_layer_due && self.editor.layers().is_empty() {
             self.start_layer_due = false;
             self.add_start_layer();
@@ -3919,7 +3942,7 @@ impl eframe::App for App {
                 }
                 Some("object-history") => self.run_app_command("app.history"),
                 Some("change-type") => {
-                    self.props.open_type_search();
+                    self.props.open_type_search(&self.editor);
                     if let Ok(q) = std::env::var("MAPACHE_TYPE_SEARCH") {
                         self.props.search = Some(q);
                     }
@@ -3950,7 +3973,7 @@ impl eframe::App for App {
                 self.outliner.tab = outliner::Tab::Layers;
             }
         }
-        let busy = self.loading.is_some() || self.map.preparing > 0 || self.editor.issues_stale() || self.wikidata_facts.is_some() || self.notes.pending() || self.view3d.busy() || self.agent_wait();
+        let busy = self.busy();
         self.debug.maybe_screenshot(&ctx, busy);
         if let Some((lat, lon, scale)) = self.debug.next_shot(&ctx, busy || self.map.lanes_left > 0, self.map.rect) {
             self.set_view(lat, lon, scale);
@@ -4007,6 +4030,7 @@ impl eframe::App for App {
             self.native_menu.sync_enabled(|id| states.get(id).is_none_or(|on| *on));
             self.native_menu.sync_checked(|id| self.toggle_state(id));
         }
+        ui::escape_on_top(&ctx, !self.palette.open && !self.settings_win.capturing());
         self.handle_keys(&ctx);
         self.update_preview();
         let mut hovered_tool: Option<String> = None;
@@ -4198,7 +4222,8 @@ impl eframe::App for App {
                 }
             });
             let fresh = self.status.1.elapsed().as_secs_f32() < 4.0;
-            let help: Option<RichText> = (!self.status.0.is_empty()).then(|| RichText::new(&self.status.0).color(if fresh { strong } else { ui.visuals().weak_text_color() }));
+            let shown = !self.status.0.is_empty() && status_shown(&self.status.0, self.status.2, self.selection_version());
+            let help: Option<RichText> = shown.then(|| RichText::new(&self.status.0).color(if fresh { strong } else { ui.visuals().weak_text_color() }));
             let status = help.is_some();
             if let Some(text) = middle {
                 let font = egui::TextStyle::Body.resolve(ui.style());
@@ -4867,7 +4892,7 @@ impl eframe::App for App {
             let specs = if self.script_save.open || self.script_run.is_open() { self.editor.actions() } else { Vec::new() };
             let label = |id: &str| specs.iter().find(|s| s.id == id).map(|s| tr(&s.name).to_string()).unwrap_or_else(|| id.to_string());
             if let Some(calls) = self.script_save.ui(&ctx, self.editor.journal(), &label)
-                && let Some(p) = rfd::FileDialog::new().add_filter("JSON", &["json"]).set_file_name("steps.json").save_file()
+                && let Some(p) = crate::file_dialog::FileDialog::new().add_filter("JSON", &["json"]).set_file_name("steps.json").save_file()
             {
                 let s = serde_json::to_string_pretty(&calls).unwrap_or_default();
                 match mapache_io::atomic::write_bytes(&p, mapache_io::atomic::Keep::Durable, s.as_bytes()) {
@@ -5143,7 +5168,7 @@ impl eframe::App for App {
                     settings_ui::Out::InstallPack(params) => self.install_pack(params),
                     settings_ui::Out::OpenFolder(dir) => self.open_with_system(&dir),
                     settings_ui::Out::ExportOntology(id) => {
-                        if let Some(path) = rfd::FileDialog::new().set_file_name(format!("{id}.ttl")).add_filter(tr("Turtle (.ttl)"), &["ttl"]).save_file() {
+                        if let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{id}.ttl")).add_filter(tr("Turtle (.ttl)"), &["ttl"]).save_file() {
                             calls.push(ActionCall::new("ontology.export", json!({ "id": id, "path": path.to_string_lossy() })));
                         }
                     }
@@ -5338,8 +5363,8 @@ impl eframe::App for App {
                         self.save_settings();
                     }
                     settings_ui::Out::SetMapillaryToken(t) => {
-                        self.settings.mapillary_token = t.clone();
-                        self.photos.set_mapillary_token(t);
+                        self.photos.set_mapillary_token(photos::mapillary_token(&t));
+                        self.settings.mapillary_token = t;
                         self.save_settings();
                     }
                     settings_ui::Out::SetPanoramaxServer(s) => {
@@ -5568,13 +5593,24 @@ impl App {
     }
 }
 
+fn status_shown(text: &str, said_for: u64, now: u64) -> bool {
+    said_for == now || text.starts_with('⚠')
+}
+
 struct LastTool {
     id: String,
     params: Value,
     selection: Vec<String>,
     layer: u64,
     step: usize,
+    version: u64,
     at: Option<egui::Pos2>,
+}
+
+impl LastTool {
+    fn current(&self, l: &mapache_editor::Layer) -> bool {
+        l.uid == self.layer && l.history.len_done() == self.step && l.selection_version() == self.version
+    }
 }
 
 fn before_after(l: &mapache_editor::Layer, p: Prim) -> Option<map::BeforeAfter> {
@@ -5611,6 +5647,35 @@ fn before_after(l: &mapache_editor::Layer, p: Prim) -> Option<map::BeforeAfter> 
         Prim::Relation(_) => return None,
     }
     Some(ba)
+}
+
+#[cfg(test)]
+mod another_selection_tests {
+    use super::*;
+
+    #[test]
+    fn the_status_goes_with_its_selection() {
+        assert!(status_shown("81 objects selected", 4, 4));
+        assert!(!status_shown("81 objects selected", 4, 5));
+        assert!(status_shown("⚠ no layer", 4, 5));
+    }
+
+    #[test]
+    fn the_tool_card_goes_with_another_selection() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let a = Prim::Node(b.node(0.0, 0.0, &[]));
+        let c = Prim::Node(b.node(0.0, 0.001, &[]));
+        let mut l = mapache_editor::Layer::new("data", b.done(), None);
+        l.select(vec![a]);
+        let last = LastTool { id: "extend".into(), params: Value::Null, selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None };
+        assert!(last.current(&l));
+        l.select(vec![a]);
+        assert!(last.current(&l), "the same selection");
+        l.select(vec![c]);
+        assert!(!last.current(&l));
+        l.select(Vec::new());
+        assert!(!last.current(&l));
+    }
 }
 
 #[cfg(test)]

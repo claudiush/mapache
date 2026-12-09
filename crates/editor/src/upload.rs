@@ -93,8 +93,8 @@ impl Editor {
         })
     }
 
-    pub fn upload_done(&mut self, total: usize, up: Uploaded, server: &str) -> UploadOutcome {
-        self.finish_upload(&up.changesets, &up.results);
+    pub fn upload_done(&mut self, total: usize, up: Uploaded, server: &str, user: &str) -> UploadOutcome {
+        self.finish_upload(&up.changesets, &up.results, user);
         let kept = up.unsure.clone().map(crate::config::keep_unsure).transpose();
         let error = up.error.map(|e| match kept {
             Err(k) => format!("{e} (and it couldn't be noted to stop uploads until checked: {k}; check the changeset before uploading again)"),
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!((u.total, u.into, u.keep_open), (1, Some(42), true), "the changeset to go into is checked when sent");
         assert!(u.tags.iter().any(|(k, v)| k == "hashtags" && v == "#x"));
         let up = Uploaded { changesets: vec![7], results: Vec::new(), error: None, unsure: None };
-        let v = e.upload_done(1, up, &Server::dev().web).into_result().unwrap();
+        let v = e.upload_done(1, up, &Server::dev().web, "ana").into_result().unwrap();
         assert_eq!(v["changesets"], json!([7]));
     }
 }

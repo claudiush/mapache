@@ -62,6 +62,12 @@ impl Source {
     }
 }
 
+pub const BUILT_MAPILLARY_TOKEN: &str = env!("MAPACHE_BUILT_MAPILLARY_TOKEN");
+
+pub fn mapillary_token(own: &str) -> String {
+    if own.trim().is_empty() { BUILT_MAPILLARY_TOKEN.to_string() } else { own.trim().to_string() }
+}
+
 #[derive(Default)]
 pub struct Photos {
     pub layers: Vec<(Source, bool)>,

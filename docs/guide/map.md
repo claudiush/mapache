@@ -19,7 +19,8 @@ with its own opacity.
   this is the key to the left of `1`).
 - **Dimming OSM-based maps**: maps rendered from OSM (such as
   OpenStreetMap Carto) are automatically dimmed over areas where you
-  have data downloaded so your edits stand out clearly; aerial photos
+  have data downloaded so your edits stand out clearly (for a file
+  without download areas, over the box its data spans); aerial photos
   are unaffected. Toggle this in **View → Dim OSM Maps Under the Data**
   (or the **View** tab), and adjust **Strength** in the **View** tab
   (10 to 90%, default 60%).

@@ -69,7 +69,8 @@ review each one.
 
 - **View → Color sidewalks by surface** tints sidewalks and crossings by
   their `surface` value (magenta highlights ways with no surface mapped
-  yet).
+  yet). New ones keep the highlight of **Highlight new objects**, with
+  their surface color around it.
 - With a street-photo layer enabled, the street panel lists Mapillary
   and Panoramax photos within 20 m so you can verify surfaces and curbs
   at street level.

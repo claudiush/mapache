@@ -21,6 +21,7 @@ const MENU_ACCELERATORS: &[(&str, &str)] = &[("view.zoom_data", "Cmd+0"), ("view
 
 const MENU_COMMANDS: &[(&str, &str, &str, &str, Option<&str>)] = &[
     ("ui.palette", "Command palette", "View", "command", Some("Cmd+K")),
+    ("ui.find", "Find with a tag query (the command palette, ? typed)", "Edit", "search", Some("Cmd+F")),
     ("app.review", "Review & upload changes", "File", "cloud-upload", Some("Cmd+Shift+U")),
     ("app.review_selection", "Upload selection", "File", "cloud-upload", None),
     ("app.changesets", "Your changesets", "File", "git-commit-horizontal", None),

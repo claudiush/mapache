@@ -5,6 +5,11 @@ use std::sync::Arc;
 use eframe::egui;
 use mapache_editor::ActionCall;
 
+pub fn unattended() -> bool {
+    let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+    set("MAPACHE_SCREENSHOT")
+}
+
 pub fn menu_log() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MAPACHE_DEBUG_MENU").is_some_and(|v| !v.is_empty()))
@@ -156,7 +161,7 @@ impl Debug {
             let x0 = ((cx - side / 2.0).max(0.0) as usize).min(w.saturating_sub(1));
             let y0 = ((cy - side / 2.0).max(0.0) as usize).min(h.saturating_sub(1));
             let (cw, ch) = ((side as usize).min(w - x0), (side as usize).min(h - y0));
-            let bytes: Vec<u8> = (y0..y0 + ch).flat_map(|y| img.pixels[y * w + x0..y * w + x0 + cw].iter().flat_map(|c| c.to_array())).collect();
+            let bytes: Vec<u8> = (y0..y0 + ch).flat_map(|y| crate::pictures::rgba(&img.pixels[y * w + x0..y * w + x0 + cw])).collect();
             if let Err(e) = crate::pictures::write_png(&path, cw as u32, ch as u32, &bytes) {
                 eprintln!("{e}");
             }
@@ -182,9 +187,7 @@ impl Debug {
             eprintln!("  screenshot requested");
         }
         let cb = egui::ScreenshotCallback::new(move |img| {
-            let [w, h] = img.size;
-            let bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
-            crate::pictures::write_png(&path, w as u32, h as u32, &bytes).expect("screenshot written");
+            crate::pictures::write_screenshot(&path, &img).expect("screenshot written");
             eprintln!("screenshot saved to {}", path.display());
             ctx2.send_viewport_cmd(egui::ViewportCommand::Close);
             ctx2.request_repaint();

@@ -129,7 +129,10 @@ pub fn check(server: &Server, token: &str, u: &Unsure) -> Result<crate::osmchang
     let c = Client { server, token, agent: authed_agent() };
     let known: Vec<_> = u.known.iter().filter_map(|s| s.parse::<mapache_core::OsmId>().ok()).map(|o| (o.kind, o.id)).collect();
     let held = c.send("GET", &format!("/changeset/{}/download", u.changeset), None)?;
-    crate::osmchange::recover(&u.sent, &held, &known)
+    Ok(match crate::osmchange::recover(&u.sent, &held, &known)? {
+        crate::osmchange::Recovered::Applied(results) => crate::osmchange::Recovered::Applied(results.into_iter().map(|r| UploadResult { changeset: u.changeset, ..r }).collect()),
+        other => other,
+    })
 }
 
 pub const PART: usize = 1000;
@@ -210,7 +213,7 @@ fn upload_in_parts(server: &Server, token: &str, osc: &Prepared, tags: &Tags, ta
                             ids.insert((r.kind, r.old_id), new);
                         }
                     }
-                    up.results.extend(results);
+                    up.results.extend(results.into_iter().map(|r| UploadResult { changeset: id, ..r }));
                     start = end;
                     progress(start, total);
                 }
@@ -309,8 +312,10 @@ pub(crate) mod tests {
         let up = upload(&server, "TOKEN", &ds, &changes, &default_tags("Added 1 bench", "", false), Target::default()).unwrap();
         assert_eq!(up.changesets, [42]);
         assert!(up.error.is_none());
-        ds.apply_upload(&up.results);
+        ds.apply_upload(&up.results, "ana");
         assert_eq!(ds.find_node(9001), Some(n));
+        let m = ds.meta(Prim::Node(n));
+        assert_eq!((ds.str(m.user), m.changeset), ("ana", 42), "the upload is its last edit");
         assert!(ds.changes().is_empty());
         let seen = h.join().unwrap();
         assert!(seen[0].starts_with("PUT /api/0.6/changeset/create") && seen[0].contains("Added 1 bench"));
@@ -340,7 +345,7 @@ pub(crate) mod tests {
         let (server, h) = fake_api(vec![(200, "42".into()), (0, String::new()), (200, held.into()), (200, String::new())]);
         let up = upload(&server, "T", &ds, &ds.changes(), &default_tags("x", "", false), Target::default()).unwrap();
         assert!(up.error.is_none(), "{:?}", up.error);
-        ds.apply_upload(&up.results);
+        ds.apply_upload(&up.results, "");
         assert_eq!((ds.find_node(901), ds.find_way(77)), (Some(n), Some(w)));
         assert_eq!(ds.node(five).meta.version(), 4);
         assert!(ds.changes().is_empty());
@@ -429,7 +434,7 @@ pub(crate) mod tests {
             assert!(last.contains(&format!(r#"<nd ref="{id}" />"#)), "{last}");
         }
         assert!(last.contains(&format!(r#"<nd ref="{}" />"#, old[4])), "the new node in the same part keeps its id");
-        ds.apply_upload(&up.results);
+        ds.apply_upload(&up.results, "");
         assert!(ds.changes().is_empty());
         assert_eq!(ds.find_way(200), Some(w));
     }
@@ -449,7 +454,7 @@ pub(crate) mod tests {
         ]);
         let up = upload_in_parts(&server, "T", &prepare(&ds, &ds.changes()), &default_tags("x", "", false), Target::default(), 1, 10, &mut |_, _| {}).unwrap();
         assert!(up.error.as_deref().is_some_and(|e| e.contains("missing")), "{:?}", up.error);
-        ds.apply_upload(&up.results);
+        ds.apply_upload(&up.results, "");
         assert_eq!(ds.changes().created.len(), 2, "the other two are still to upload");
         assert!(h.join().unwrap()[3].starts_with("PUT /api/0.6/changeset/5/close"));
     }

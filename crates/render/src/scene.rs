@@ -485,7 +485,7 @@ fn build_segs(ds: &DataSet, look: &Look, origin: EastNorth, ways: &[u32]) -> Seg
         let mut color = st.color;
         let new_halo = (look.highlight_new && way.meta.is_new()).then(|| {
             let c = look.style.palette.new;
-            ([c[0], c[1], c[2], 150], st.width + 5.0)
+            ([c[0], c[1], c[2], 150], style::halo_width(st.width))
         });
         let mut fill_color = st.fill;
         if vis == Visibility::Dimmed {

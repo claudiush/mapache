@@ -21,8 +21,9 @@ varias capas de imágenes, cada una con su propia opacidad.
   la izquierda del `1`).
 - **Atenuar mapas basados en OSM**: los mapas dibujados a partir de OSM
   (como OpenStreetMap Carto) se atenúan automáticamente sobre las zonas
-  descargadas para que tus datos destaquen con claridad; las fotos
-  aéreas no se modifican. Desactívalo en **Vista → Atenuar los mapas de
+  descargadas para que tus datos destaquen con claridad (en un archivo
+  sin zonas descargadas, sobre el recuadro que abarcan sus datos); las
+  fotos aéreas no se modifican. Desactívalo en **Vista → Atenuar los mapas de
   OSM bajo los datos** (o en la pestaña **Vista**), y ajusta
   **Intensidad** en la pestaña **Vista** (del 10 al 90 %, por defecto
   60 %).

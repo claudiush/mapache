@@ -92,6 +92,7 @@ pub struct ShapesWindow {
     calib: Option<(Option<[f64; 2]>, Option<[f64; 2]>)>,
     calib_m: f64,
     calib_level: bool,
+    scroll_top: bool,
 }
 
 impl Default for ShapesWindow {
@@ -135,12 +136,17 @@ impl Default for ShapesWindow {
             calib: None,
             calib_m: 10.0,
             calib_level: false,
+            scroll_top: false,
         }
     }
 }
 
 impl ShapesWindow {
     pub fn show_design(&mut self, design: Option<Design>, frame: Option<(LatLon, f64)>) {
+        let same = |d: &Design| frame.is_some() && d.shapes.iter().map(|s| s.source.clone()).collect::<Option<Vec<_>>>().is_some_and(|s| s == self.sources());
+        if !self.open || design.as_ref().is_some_and(|d| !same(d)) {
+            self.start_fresh();
+        }
         self.open = true;
         if design.is_some() || frame.is_some() {
             self.undo.clear();
@@ -154,6 +160,26 @@ impl ShapesWindow {
             self.active = 0;
             self.fit = true;
         }
+    }
+
+    fn start_fresh(&mut self) {
+        let old = std::mem::take(self);
+        *self = ShapesWindow {
+            grid: old.grid,
+            snap: old.snap,
+            dims: old.dims,
+            rect: old.rect,
+            poly: old.poly,
+            anchor: old.anchor,
+            lock: old.lock,
+            shown_at: old.shown_at,
+            maximized: old.maximized,
+            room: old.room,
+            bg_imagery: old.bg_imagery,
+            bg_opacity: old.bg_opacity,
+            scroll_top: true,
+            ..Default::default()
+        };
     }
 
     pub fn place_call(&self, at: LatLon) -> ActionCall {
@@ -369,6 +395,7 @@ impl ShapesWindow {
         let id = egui::Id::unique("shapes_window");
         let was = self.maximized;
         let mut maximized = self.maximized;
+        let top = std::mem::take(&mut self.scroll_top);
         let shown = crate::ui::maximizable_window(ctx, id, tr("Precision shapes"), &icons::with("drafting-compass", tr("Precision shapes")), self.room, [980.0, 640.0], &mut maximized, &mut open, |ui| {
             self.toolbar(ui);
             ui.separator();
@@ -380,7 +407,7 @@ impl ShapesWindow {
                 self.canvas(ui, rect, &resp, imagery);
                 ui.vertical(|ui| {
                     ui.set_width(side_w);
-                    crate::ui::Scroll::vertical().id_salt("shapes_side").auto_shrink([false, false]).show(ui, |ui| self.side(ui, map_middle, &mut out));
+                    crate::ui::Scroll::vertical().id_salt("shapes_side").auto_shrink([false, false]).back_to_top(top).show(ui, |ui| self.side(ui, map_middle, &mut out));
                 });
             });
         });
@@ -878,7 +905,7 @@ impl ShapesWindow {
             self.load_photo(ui.ctx(), std::path::Path::new(&path));
         }
         if ui.button(icons::with("image", tr("Photo…"))).on_hover_text(tr("A PNG or JPEG picture of yours under the design (a plan to trace)")).clicked()
-            && let Some(path) = rfd::FileDialog::new().add_filter(tr("Pictures"), &["png", "jpg", "jpeg"]).pick_file()
+            && let Some(path) = crate::file_dialog::FileDialog::new().add_filter(tr("Pictures"), &["png", "jpg", "jpeg"]).pick_file()
         {
             self.load_photo(ui.ctx(), &path);
         }
@@ -1320,6 +1347,29 @@ mod tests {
         w.anchor = (2, 1);
         w.mirror(Axis::Vertical);
         assert_eq!(ops::shape_bounds(&w.design.shapes[0]), Some([b[2], b[1], b[2] + 10.0, b[3]]));
+    }
+
+    #[test]
+    fn opened_again_it_starts_afresh() {
+        let at = Some((LatLon::from_degrees(40.0, -3.0), 0.0));
+        let from_map = |id: &str| Design { shapes: vec![Shape { rings: vec![ops::rectangle(20.0, 10.0)], source: Some(id.into()) }] };
+        let mut w = ShapesWindow::default();
+        w.show_design(Some(from_map("w1")), at);
+        w.grid = 0.5;
+        w.symmetry = Some(Axis::Vertical);
+        w.turned = 15.0;
+        w.scroll_top = false;
+        w.show_design(Some(from_map("w1")), at);
+        assert_eq!((w.symmetry, w.turned, w.scroll_top), (Some(Axis::Vertical), 15.0, false));
+        w.show_design(Some(from_map("w2")), at);
+        assert_eq!((w.symmetry, w.turned, w.scroll_top, w.grid), (None, 0.0, true, 0.5));
+        assert_eq!(w.sources(), ["w2"]);
+        w.close();
+        w.show_design(None, None);
+        assert!(w.open && w.design.shapes.is_empty() && w.axes().is_none() && w.undo.is_empty());
+        w.add_shape(ops::rectangle(1.0, 1.0));
+        w.show_design(None, None);
+        assert_eq!(w.design.shapes.len(), 1);
     }
 
     #[test]

@@ -945,7 +945,7 @@ impl Imagery {
         };
         let Some(key) = self.keys.get(provider).map(|k| k.trim().to_string()).filter(|k| !k.is_empty()) else {
             let name = KEY_PROVIDERS.iter().find(|p| p.0 == provider).map_or(provider.as_str(), |p| p.1);
-            return Err(trf("{source} needs a {key} key (Settings → Services)", &[("source", &s.name), ("key", &tr(name))]));
+            return Err(trf("{source} needs a key (Settings → Services → {key})", &[("source", &s.name), ("key", &tr(name))]));
         };
         if s.kind == SourceKind::Bing {
             let base = (**s).clone();

@@ -40,6 +40,14 @@ pub fn write_png(path: &std::path::Path, w: u32, h: u32, rgba: &[u8]) -> Result<
     enc.write_header().and_then(|mut wr| wr.write_image_data(rgba)).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+pub fn rgba(pixels: &[eframe::egui::Color32]) -> Vec<u8> {
+    pixels.iter().flat_map(|c| c.to_array()).collect()
+}
+
+pub fn write_screenshot(path: &std::path::Path, img: &ColorImage) -> Result<(), String> {
+    write_png(path, img.size[0] as u32, img.size[1] as u32, &rgba(&img.pixels))
+}
+
 pub fn texture_image(bytes: &[u8], max_side: u32) -> Result<ColorImage, String> {
     decode(bytes).map(|i| color_image(&fit(i, max_side).to_rgba8()))
 }

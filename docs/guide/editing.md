@@ -29,6 +29,7 @@ shared nodes, rather than merely touching.
   with it). Start with `?` to write a tag query (`?-name`,
   `?maxspeed>100`): it shows how many objects match, and selects them,
   hides, dims or shows only them, or downloads them with Overpass.
+  **Edit > Find** (`Ctrl+F` / `⌘F`) opens it with the `?` typed.
 
 ### Tag queries
 
@@ -49,9 +50,26 @@ terms must all match; ` | ` or `OR` separates alternatives.
 | `name:*`, `*:lanes`, `*name`, `-name:*` | a key that fits the pattern (`*`: any text) / no such key |
 | `name:*=Paris`, `*=FIXME` | a key that fits, with that value |
 | `type:way`, `closed`, `untagged` | object type / closed way / no tags at all |
+| `n123`, `w45`, `r6` | that object, by its id (`n-1`: one not uploaded yet) |
 | `only:type,name` | no keys other than these |
 | `in:way`, `in:relation`, `in:type=route`, `-in:way` | a node of a way / a member of a relation (optionally matching a query) / the opposite |
+| `nodes:>500`, `ways:>2` | a way with that many nodes (a closed way counts its first twice) / a node in that many ways |
 | `modified`, `new` | edited in this session / created in this session |
+| `user:name`, `user:"Some Name"` | last edited by that user |
+| `changeset:123` | last edited in that changeset |
+| `version:1`, `version:>3` | that version / a comparison (`>`, `>=`, `<`, `<=`) |
+| `timestamp:2020`, `timestamp:2020-05-17`, `timestamp:<2015` | last edited that year, month or day (UTC) / before or after it |
+| `-user:name`, `-version:1` | the opposite, or not known |
+
+`user:`, `changeset:`, `version:` and `timestamp:` read what the data
+says about each object's last edit. Data from the OSM API or Overpass has
+it; some files don't (extracts without user names), and objects not
+uploaded yet have none, so only the `-` forms match them. Uses:
+`user:someone` to review a mapper's edits in what you loaded,
+`changeset:123` for what a changeset touched, `version:1 timestamp:<2012`
+for old imports nobody has touched since. Download with a query asks
+Overpass for all of them except `ways:`; MapCSS rule files can't say
+them.
 
 Put values containing spaces in quotes (`name="Main Street"`); a quoted
 value is matched literally (`turn:lanes="left|through"` is one value).
@@ -71,6 +89,7 @@ icons). It stays open while you type.
 | Gesture / Shortcut | Effect |
 | --- | --- |
 | Click / `⇧` + click | Select / add to the selection |
+| Click inside an area, away from its outline | Select the smallest area there (dragging there still acts as on empty map) |
 | Drag on an object | Move it (or the entire selection) |
 | Drag on empty map | Box select, or pan (see below) |
 | `⇧` + drag / `Alt` + drag (`⌥` on macOS) on empty map | Box select adding to selection / lasso select |
@@ -78,6 +97,7 @@ icons). It stays open while you type.
 | Mouse wheel, two-finger scroll, pinch | Zoom at the pointer (two fingers can pan instead; see below) |
 | `+` / `−` (`=` also works) | Zoom in / out one level at the map center |
 | `F` / `Home` / `Z` | Frame selection / all data / a rectangle you drag |
+| `Esc` | Close what's on top first (an open menu or list, then the window in front), then cancel or clear the selection |
 | Right-click | Radial menu with tools for what is under the pointer (a tool's name appears beside it; click elsewhere, pan, or press `Esc` to close) |
 | `Ctrl+Z` / `⌘Z` and `Ctrl+⇧+Z` / `⇧⌘Z` | Undo / Redo |
 | `Delete` / `Backspace` | Delete the selection |

@@ -24,7 +24,7 @@ fn wikidata_link(ui: &mut egui::Ui, c: &BrandChoice) {
     }
 }
 
-pub fn show(ui: &mut egui::Ui, f: &BrandForm, out: &mut Vec<ActionCall>) {
+pub fn show(ui: &mut egui::Ui, f: &BrandForm, out: &mut Vec<ActionCall>, scope: egui::Id) {
     if !f.status.is_empty() {
         ui.label(theme::hint(crate::i18n::tr_msg(&f.status)));
         return;
@@ -57,7 +57,7 @@ pub fn show(ui: &mut egui::Ui, f: &BrandForm, out: &mut Vec<ActionCall>) {
     if f.options.is_empty() {
         return;
     }
-    let id = egui::Id::unique("brand_search");
+    let id = scope.with("brand_search");
     let mut q: String = ui.data(|d| d.get_temp(id)).unwrap_or_default();
     let title = if f.matched.is_some() { tr("Or another") } else { tr("Pick a brand") };
     theme::section_title(ui, title, Some(f.options.len()), |_| {});
@@ -83,5 +83,25 @@ pub fn show(ui: &mut egui::Ui, f: &BrandForm, out: &mut Vec<ActionCall>) {
         ui.label(theme::hint(tr("None by that name here")));
     } else if needle.is_empty() {
         ui.label(theme::hint(trn("{n} for this kind of place here", "{n} for this kind of place here", f.options.len())));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_search_is_the_selections() {
+        let option = BrandChoice { id: "x".into(), name: "Oxxo".into(), kind: "brand".into(), wikidata: None };
+        let f = BrandForm { status: String::new(), matched: None, changes: Vec::new(), options: vec![option], action: "tool.brand_set".into() };
+        let (one, other) = (egui::Id::unique(("selection", 1)), egui::Id::unique(("selection", 2)));
+        let ctx = egui::Context::default();
+        ctx.data_mut(|d| d.insert_temp(one.with("brand_search"), "Ox".to_string()));
+        for scope in [one, other] {
+            ctx.run_ui(Default::default(), |ui| show(ui, &f, &mut Vec::new(), scope)).textures_delta.clear();
+        }
+        let typed = |scope: egui::Id| ctx.data(|d| d.get_temp::<String>(scope.with("brand_search")));
+        assert_eq!(typed(one).as_deref(), Some("Ox"));
+        assert_eq!(typed(other).as_deref(), Some(""));
     }
 }

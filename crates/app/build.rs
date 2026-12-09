@@ -3,6 +3,14 @@ include!("../../build/version.rs");
 fn main() {
     emit_version();
     embed_locales();
+    emit_mapillary_token();
+}
+
+fn emit_mapillary_token() {
+    let var = "MAPACHE_MAPILLARY_TOKEN";
+    println!("cargo:rerun-if-env-changed={var}");
+    let token: String = std::env::var(var).unwrap_or_default().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '|').collect();
+    println!("cargo:rustc-env=MAPACHE_BUILT_MAPILLARY_TOKEN={token}");
 }
 
 fn embed_locales() {

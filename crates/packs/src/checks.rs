@@ -263,19 +263,31 @@ pub fn evaluate(c: &Compiled, ds: &DataSet, p: Prim, lang: &str) -> (Classes, Ve
         }
         let Some(group) = query.groups().iter().find(|g| g.iter().all(|t| t.holds(ds, p))) else { continue };
         let said = say.get(lang).map(|t| t.fill(group, ds, p)).unwrap_or_default();
+        let fix = fix.as_ref().map(|f| rule_fix(f, group, ds, p, lang));
         out.push(Finding {
             code: "pack_rule",
             severity: severity(r.severity, Severity::Warning),
             element: r.element.unwrap_or(Element::NonQuantitativeAttribute),
             class: None,
-            key: group.iter().find_map(|t| t.key()).map(str::to_string),
+            key: rule_key(fix.as_ref(), group, ds, p),
             message: format!("{pack}: {said}"),
             detail: r.reason.as_ref().and_then(|t| t.get(lang)).unwrap_or_default().to_string(),
-            fix: fix.as_ref().map(|f| rule_fix(f, group, ds, p, lang)),
+            fix,
             rule: r.id.clone(),
         });
     }
     (classes, out)
+}
+
+fn rule_key(fix: Option<&Fix>, group: &[mapache_core::query::Term], ds: &DataSet, p: Prim) -> Option<String> {
+    if let Some(k) = fix.and_then(|f| f.tags_key(|k| ds.tag(p, k))) {
+        return Some(k.to_string());
+    }
+    let missing = group.iter().find_map(|t| match t {
+        mapache_core::query::Term::Lacks(_) => t.key(),
+        _ => None,
+    });
+    missing.or_else(|| group.iter().find_map(|t| t.key())).map(str::to_string)
 }
 
 fn rule_fix(f: &crate::compile::CFix, group: &[mapache_core::query::Term], ds: &DataSet, p: Prim, lang: &str) -> Fix {
@@ -701,7 +713,7 @@ mod tests {
         said.sort();
         assert_eq!(said, [
             ("mph".into(), "P: maxspeed=30 mph en millas".into(), Severity::Info, Some("highway".into())),
-            ("unnamed".into(), "P: highway residential without a name".into(), Severity::Warning, Some("highway".into())),
+            ("unnamed".into(), "P: highway residential without a name".into(), Severity::Warning, Some("name".into())),
         ]);
         let mph = found(&b, w, "en").into_iter().find(|f| f.rule == "mph").unwrap();
         assert_eq!((mph.code, mph.message.as_str(), mph.detail.as_str(), mph.class), ("pack_rule", "P: maxspeed=30 mph in miles", "km/h here", None));
@@ -741,7 +753,8 @@ mod tests {
         let pack = r#"{"format":"mapache-ontology/1","id":"p","name":"P","rules":[
           {"id":"comma","when":"height~/,/","say":"decimal comma","fix":{"tags":{"{0.key}":"{0.value|replace(',', '.')}"}}},
           {"id":"mph","when":"maxspeed~/^\\d+ ?MPH$/i","say":"spelled","fix":{"label":{"en":"Write {0.value|regex('(?i)^(\\d+) ?mph$', '$1 mph')}","es":"Escribir {0.value|regex('(?i)^(\\d+) ?mph$', '$1 mph')}"},"tags":{"maxspeed":"{0.value|regex('(?i)^(\\d+) ?mph$', '$1 mph')}","source:maxspeed":null}}},
-          {"id":"long","when":"highway name~/ /","say":"split it?","fix":{"label":"Split","action":"tool.split_way","params":{"at":["{0.key}"],"n":2}}}]}"#;
+          {"id":"long","when":"highway name~/ /","say":"split it?","fix":{"label":"Split","action":"tool.split_way","params":{"at":["{0.key}"],"n":2}}},
+          {"id":"paved","when":"highway=residential -surface:note surface=paved","say":"which?","fix":{"tags":{"surface":"asphalt"}}}]}"#;
         let c = crate::Compiled::new(crate::Pack::parse(pack).unwrap());
         let mut b = B::new();
         let fix_of = |b: &B, q, rule: &str, lang| evaluate(&c, &b.0.ds, q, lang).1.into_iter().find(|f| f.rule == rule).and_then(|f| f.fix).unwrap();
@@ -753,5 +766,10 @@ mod tests {
         assert_eq!((f.label.as_str(), f.params.clone()), ("Escribir 30 mph", json!({ "tags": { "maxspeed": "30 mph", "source:maxspeed": null } })));
         let f = fix_of(&b, w, "long", "en");
         assert_eq!((f.label.as_str(), f.action.as_str(), f.params.clone()), ("Split", "tool.split_way", json!({ "at": ["highway"], "n": 2 })));
+        let w2 = b.way(&[("highway", "residential"), ("surface", "paved"), ("name", "A B")]);
+        let keys = |q| evaluate(&c, &b.0.ds, q, "en").1.into_iter().map(|f| (f.rule, f.key.unwrap_or_default())).collect::<std::collections::BTreeMap<_, _>>();
+        assert_eq!(keys(w)["mph"], "maxspeed");
+        assert_eq!(keys(w)["long"], "highway");
+        assert_eq!(keys(w2)["paved"], "surface");
     }
 }

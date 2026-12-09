@@ -364,7 +364,13 @@ impl SettingsWindow {
     }
 
     fn street_photos(&mut self, ui: &mut egui::Ui, st: &State, out: &mut Vec<Out>) {
-        crate::theme::group_title(ui, tr("Street photos"), Some(tr("Panoramax photos come from its catalog of every Panoramax server. If your network blocks it, give another server, such as explore.panoramax.fr. For Mapillary, paste a client token (mapillary.com → Developers → register an app).")));
+        let mapillary = if crate::photos::BUILT_MAPILLARY_TOKEN.is_empty() {
+            tr("For Mapillary, paste a client token (mapillary.com → Developers → register an app).")
+        } else {
+            tr("Mapillary works with Mapache's own token. A client token of yours (mapillary.com → Developers → register an app), if given, is used instead.")
+        };
+        let help = format!("{} {mapillary}", tr("Panoramax photos come from its catalog of every Panoramax server. If your network blocks it, give another server, such as explore.panoramax.fr."));
+        crate::theme::group_title(ui, tr("Street photos"), Some(&help));
         egui::Grid::new("street_photos").num_columns(3).spacing([crate::theme::space::M, crate::theme::space::S]).show(ui, |ui| {
             ui.label(tr("Panoramax server"));
             let server = self.panoramax.get_or_insert_with(|| st.panoramax_server.to_string());

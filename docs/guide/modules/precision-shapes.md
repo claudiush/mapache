@@ -5,7 +5,9 @@ English · [Español](../es/modules/precision-shapes.md)
 Design areas on a meter grid — exact edge lengths, aligned vertices,
 symmetry, and holes — and then place them onto the map. Enable the
 module in **Settings → Modules**, then click the compass icon in the top
-bar (or run `Ctrl+K` / `⌘K` → **Precision shapes**).
+bar (or run `Ctrl+K` / `⌘K` → **Precision shapes**). Each time it
+opens, it starts afresh with the selected areas or an empty design
+(closing it drops the design it had).
 
 ![The Precision shapes window with a building opened from the map: its sides and angles measured, its size and turn as numbers](../images/precision-shapes.jpg)
 

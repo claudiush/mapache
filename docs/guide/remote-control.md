@@ -10,12 +10,16 @@ and other tools open directly in Mapache.
 ## What you can do
 
 - **Open an area or object**: click a site's JOSM button to zoom Mapache
-  there and download the data from openstreetmap.org into its own layer.
-  When an alternate-map module such as
-  [OpenGeofiction](modules/geofiction.md) is enabled, links from its
-  sites switch to its mode and load its data. If a link doesn't identify
-  its source site, Mapache assumes it belongs to the active alternate
-  map while in that mode, or asks which map it is for in normal mode.
+  there and download the data from openstreetmap.org. As with any
+  download, it goes into the active layer when that layer is empty (such
+  as the one Mapache starts with) or already holds openstreetmap.org
+  data, and into a new layer when it holds data from elsewhere, such as
+  the development server; a link can also ask for a new layer. When an
+  alternate-map module such as [OpenGeofiction](modules/geofiction.md)
+  is enabled, links from its sites switch to its mode and load its data.
+  If a link doesn't identify its source site, Mapache assumes it belongs
+  to the active alternate map while in that mode, or asks which map it
+  is for in normal mode.
 - **Safety prompts**: links that only zoom or download data run
   immediately. Links that modify data or open external resources (adding
   tags or objects, importing data, adding imagery by URL, or opening a

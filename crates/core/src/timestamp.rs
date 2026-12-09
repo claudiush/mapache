@@ -25,6 +25,26 @@ pub fn format(t: i64) -> String {
     )
 }
 
+pub fn period(s: &str) -> Option<(i64, i64)> {
+    let parts: Vec<&str> = s.split('-').collect();
+    let num = |i: usize, len: usize| parts.get(i).filter(|p| p.len() == len && p.bytes().all(|b| b.is_ascii_digit())).and_then(|p| p.parse::<i64>().ok());
+    let y = num(0, 4)?;
+    let at = |y, m, d| days_from_civil(y, m, d) * 86_400;
+    match parts.len() {
+        1 => Some((at(y, 1, 1), at(y + 1, 1, 1))),
+        2 => {
+            let m = num(1, 2).filter(|m| (1..=12).contains(m))?;
+            Some((at(y, m, 1), if m == 12 { at(y + 1, 1, 1) } else { at(y, m + 1, 1) }))
+        }
+        3 => {
+            let (m, d) = (num(1, 2).filter(|m| (1..=12).contains(m))?, num(2, 2)?);
+            let start = at(y, m, d);
+            (d >= 1 && civil_from_days(start / 86_400) == (y, m, d)).then_some((start, start + 86_400))
+        }
+        _ => None,
+    }
+}
+
 pub fn minutes(t: i64) -> String {
     format(t)[..16].replace('T', " ")
 }
@@ -57,6 +77,17 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn periods_as_written() {
+        let t = |s: &str| super::parse(s).unwrap();
+        assert_eq!(super::period("2020"), Some((t("2020-01-01T00:00:00Z"), t("2021-01-01T00:00:00Z"))));
+        assert_eq!(super::period("2020-12"), Some((t("2020-12-01T00:00:00Z"), t("2021-01-01T00:00:00Z"))));
+        assert_eq!(super::period("2024-02-29"), Some((t("2024-02-29T00:00:00Z"), t("2024-03-01T00:00:00Z"))));
+        for bad in ["20", "2020-13", "2020-4", "2023-02-29", "2020-04-31", "2020-01-00", "2020-01-01-01", "x", ""] {
+            assert_eq!(super::period(bad), None, "{bad}");
+        }
+    }
+
     #[test]
     fn for_people() {
         use super::{day, minutes};

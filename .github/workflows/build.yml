@@ -13,6 +13,9 @@
 # MAPACHE_OSM_CLIENT_ID_DEV and MAPACHE_OSM_CLIENT_ID_OGF (OpenGeofiction,
 # its module) are the OAuth 2 client ids built in (see
 # docs/building.md, "OAuth client ids"); unset, the builds can't sign in there.
+# The repository secret MAPACHE_MAPILLARY_TOKEN (Secrets and variables →
+# Actions → Secrets) is the Mapillary client token built in (see
+# docs/building.md, "Mapillary token"); unset, users paste their own.
 name: Build
 
 on:
@@ -34,6 +37,7 @@ env:
   MAPACHE_OSM_CLIENT_ID_LIVE: ${{ vars.MAPACHE_OSM_CLIENT_ID_LIVE }}
   MAPACHE_OSM_CLIENT_ID_DEV: ${{ vars.MAPACHE_OSM_CLIENT_ID_DEV }}
   MAPACHE_OSM_CLIENT_ID_OGF: ${{ vars.MAPACHE_OSM_CLIENT_ID_OGF }}
+  MAPACHE_MAPILLARY_TOKEN: ${{ secrets.MAPACHE_MAPILLARY_TOKEN }}
 
 jobs:
   # The platforms asked for, as the build job's matrix.

@@ -40,7 +40,10 @@ area[natural=water], area[water], area[landuse=reservoir], area[landuse=basin] {
 
 /* buildings */
 way[building], way[building:part] { color: #cb9999; width: 1; z-index: 3; }
-area[building], area[building:part] { fill-color: #cb9999; fill-opacity: 0.25; }
+area[building] { fill-color: #cb9999; fill-opacity: 0.25; }
+/* Parts: inside their building, unfilled (its fill and theirs stacked
+   up to their outlines' color) and outlined darker, to show over it. */
+way[building:part] { color: #a06868; }
 
 /* railways */
 way[railway] { color: #b0b0b0; width: 1.8; z-index: 7; }

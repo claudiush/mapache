@@ -31,7 +31,8 @@ conectadas de verdad (compartiendo nodos), no solo tocándose.
   **Descargar objetos** con ese ID listo). Empieza con `?` para escribir
   una consulta de etiquetas (`?-name`, `?maxspeed>100`): muestra cuántos
   objetos la cumplen y permite seleccionarlos, ocultarlos, atenuarlos o
-  mostrar solo esos, o descargarlos con Overpass.
+  mostrar solo esos, o descargarlos con Overpass. **Edición > Buscar**
+  (`Ctrl+F` / `⌘F`) la abre con el `?` ya escrito.
 
 ### Consultas de etiquetas
 
@@ -53,9 +54,27 @@ cumplirse todos; ` | ` u `OR` separan alternativas.
 | `name:*`, `*:lanes`, `*name`, `-name:*` | una clave que encaja con el patrón (`*`: cualquier texto) / ninguna |
 | `name:*=Paris`, `*=FIXME` | una clave que encaja, con ese valor |
 | `type:way`, `closed`, `untagged` | un tipo de objeto / una vía cerrada / sin ninguna etiqueta |
+| `n123`, `w45`, `r6` | ese objeto, por su id (`n-1`: uno aún sin subir) |
 | `only:type,name` | sin más claves que esas |
 | `in:way`, `in:relation`, `in:type=route`, `-in:way` | un nodo de una vía / miembro de una relación (que cumpla eso) / lo contrario |
+| `nodes:>500`, `ways:>2` | una vía con esa cantidad de nodos (una vía cerrada cuenta dos veces el primero) / un nodo en esa cantidad de vías |
 | `modified`, `new` | editado en esta sesión / creado en esta sesión |
+| `user:nombre`, `user:"Un Nombre"` | editado por última vez por ese usuario |
+| `changeset:123` | editado por última vez en ese changeset |
+| `version:1`, `version:>3` | esa versión / una comparación (`>`, `>=`, `<`, `<=`) |
+| `timestamp:2020`, `timestamp:2020-05-17`, `timestamp:<2015` | editado por última vez ese año, mes o día (UTC) / antes o después |
+| `-user:nombre`, `-version:1` | lo contrario, o no se sabe |
+
+`user:`, `changeset:`, `version:` y `timestamp:` leen lo que los datos
+dicen de la última edición de cada objeto. Los datos de la API de OSM o
+de Overpass lo traen; algunos archivos no (extractos sin nombres de
+usuario), y los objetos aún sin subir no lo tienen, así que solo las
+formas con `-` los encuentran. Para qué sirven: `user:alguien` para
+revisar las ediciones de alguien en lo que cargaste, `changeset:123` para
+ver qué tocó un changeset, `version:1 timestamp:<2012` para importaciones
+viejas que nadie ha vuelto a tocar. Descargar con una consulta se lo pide
+todo a Overpass salvo `ways:`; los archivos de reglas MapCSS no pueden
+expresarlos.
 
 Los valores con espacios van entre comillas (`name="Main Street"`); un
 valor entre comillas se interpreta de forma literal
@@ -78,6 +97,7 @@ escribes.
 | Gesto / Atajo | Qué hace |
 | --- | --- |
 | Clic / `Mayús` + clic | Seleccionar / añadir a la selección |
+| Clic dentro de un área, lejos de su borde | Seleccionar el área más pequeña que hay ahí (arrastrar ahí sigue siendo como en una zona vacía) |
 | Arrastrar un objeto | Moverlo (o mover toda la selección) |
 | Arrastrar sobre una zona vacía | Seleccionar con un rectángulo, o mover el mapa (ver abajo) |
 | `Mayús` + arrastrar / `Alt` + arrastrar (`⌥` en macOS) en vacío | Añadir a la selección con un rectángulo / seleccionar con un lazo |
@@ -85,6 +105,7 @@ escribes.
 | Rueda, desplazamiento con dos dedos, pellizco | Acercar o alejar donde está el cursor (con dos dedos también puedes mover el mapa; ver abajo) |
 | `+` / `−` (también `=`) | Acercar o alejar un nivel en el centro del mapa |
 | `F` / `Inicio` / `Z` | Encuadrar la selección / todos los datos / un rectángulo que dibujas |
+| `Esc` | Cerrar primero lo que está encima (un menú o una lista abierta, luego la ventana de delante), después cancelar o quitar la selección |
 | Clic derecho | Menú radial con las herramientas para lo que hay bajo el puntero (su nombre aparece a su lado; se cierra al hacer clic fuera, mover el mapa o pulsar `Esc`) |
 | `Ctrl+Z` / `⌘Z` y `Ctrl+⇧+Z` / `⇧⌘Z` | Deshacer / Rehacer |
 | `Supr` / `Retroceso` | Eliminar la selección |

@@ -65,6 +65,7 @@ pub struct Props {
     pub fill_extent: Option<f32>,
     pub fill_extent_threshold: Option<f32>,
     pub fill_image: Option<String>,
+    pub custom: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -95,6 +96,16 @@ impl Props {
         take!(repeat_image, repeat_width, repeat_height, repeat_spacing, repeat_offset, repeat_phase, repeat_align, repeat_opacity, object_z, fill_extent, fill_extent_threshold, fill_image);
         self.left_casing.apply(&o.left_casing);
         self.right_casing.apply(&o.right_casing);
+        for (k, v) in &o.custom {
+            self.set_custom(k, v.clone());
+        }
+    }
+
+    fn set_custom(&mut self, k: &str, v: String) {
+        match self.custom.iter_mut().find(|(n, _)| n == k) {
+            Some(e) => e.1 = v,
+            None => self.custom.push((k.to_string(), v)),
+        }
     }
 }
 
@@ -220,6 +231,12 @@ fn parse_color(v: &str) -> Option<Rgba> {
     if v.starts_with('#') {
         return mapache_core::colour::hex(v);
     }
+    if let Some((name, hex)) = v.split_once('#')
+        && !name.is_empty()
+        && name.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ' ' | '.' | ':'))
+    {
+        return mapache_core::colour::hex(&format!("#{hex}"));
+    }
     if let Some(args) = v.strip_prefix("rgba(").or_else(|| v.strip_prefix("rgb(")).and_then(|r| r.strip_suffix(')')) {
         let n: Vec<f32> = args.split(',').filter_map(|x| x.trim().parse().ok()).collect();
         let c = |x: f32| if x <= 1.0 && n.iter().take(3).all(|&y| y <= 1.0) { (x * 255.0) as u8 } else { x.clamp(0.0, 255.0) as u8 };
@@ -334,11 +351,26 @@ fn style_prop(props: &Props, k: &str) -> mapache_mapcss::eval::Val {
         "font-size" => num(props.font_size),
         "z-index" => num(props.z_raw),
         "icon-image" => props.icon.clone().map_or(Val::Null, Val::Str),
-        _ => Val::Null,
+        _ => props.custom.iter().find(|(n, _)| n == k).map_or(Val::Null, |(_, v)| Val::Str(v.clone())),
     }
 }
 
-fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mut FxHashMap<String, String>, dynamic: &mut Vec<(String, mapache_mapcss::eval::Expr)>) {
+fn prop_names(src: &str) -> rustc_hash::FxHashSet<String> {
+    let mut out = rustc_hash::FxHashSet::default();
+    for (at, _) in src.match_indices("prop(") {
+        if src[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+            continue;
+        }
+        let rest = src[at + 5..].trim_start().trim_start_matches(['"', '\'']);
+        let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ':')).collect();
+        if !name.is_empty() {
+            out.insert(name);
+        }
+    }
+    out
+}
+
+fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mut FxHashMap<String, String>, dynamic: &mut Vec<(String, mapache_mapcss::eval::Expr)>, custom: &rustc_hash::FxHashSet<String>) {
     for (name, raw) in declarations(body) {
         if name == "set" {
             sets.extend(raw.split(',').map(|c| c.trim().trim_start_matches('.').to_string()).filter(|c| !c.is_empty()));
@@ -354,13 +386,17 @@ fn parse_props(body: &str, props: &mut Props, sets: &mut Vec<String>, extra: &mu
             if let Ok(expr) = mapache_mapcss::eval::parse(e) {
                 dynamic.push((name, expr));
             }
-        } else {
-            set_prop(&name, &raw, props, extra);
+        } else if !set_prop(&name, &raw, props, extra) && custom.contains(&name) {
+            use mapache_mapcss::eval::Expr;
+            match mapache_mapcss::eval::parse(raw.trim()) {
+                Ok(Expr::Str(_) | Expr::Num(_)) | Err(_) => props.set_custom(&name, unquote(&raw)),
+                Ok(e) => dynamic.push((name, e)),
+            }
         }
     }
 }
 
-fn set_prop(name: &str, raw: &str, props: &mut Props, extra: &mut FxHashMap<String, String>) {
+fn set_prop(name: &str, raw: &str, props: &mut Props, extra: &mut FxHashMap<String, String>) -> bool {
     let num = || raw.trim().trim_matches('"').parse::<f32>().ok();
     match name {
         "color" => props.color = parse_color(raw),
@@ -453,8 +489,10 @@ fn set_prop(name: &str, raw: &str, props: &mut Props, extra: &mut FxHashMap<Stri
         }
         _ => {
             extra.insert(name.to_string(), unquote(raw));
+            return false;
         }
     }
+    true
 }
 
 impl Style {
@@ -468,13 +506,14 @@ impl Style {
         let mut any_block = false;
         let mut settings: Vec<StyleSetting> = Vec::new();
         let mut groups: Vec<(String, String)> = Vec::new();
+        let custom = prop_names(&src);
         for mapache_mapcss::Block { selectors: sel, body, line } in blocks(&src) {
             any_block = true;
             let word = sel.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("");
             if sel == "meta" || sel == "canvas" {
                 let mut props = Props::default();
                 let mut extra = FxHashMap::default();
-                parse_props(&body, &mut props, &mut Vec::new(), &mut extra, &mut Vec::new());
+                parse_props(&body, &mut props, &mut Vec::new(), &mut extra, &mut Vec::new(), &Default::default());
                 if sel == "meta" {
                     if let Some(t) = extra.get("title") {
                         title = t.clone();
@@ -506,7 +545,7 @@ impl Style {
             if word == "setting" || word == "settings" {
                 let name = sel.split_once("::").map(|x| x.1.trim().to_string()).unwrap_or_default();
                 let mut extra = FxHashMap::default();
-                parse_props(&body, &mut Props::default(), &mut Vec::new(), &mut extra, &mut Vec::new());
+                parse_props(&body, &mut Props::default(), &mut Vec::new(), &mut extra, &mut Vec::new(), &Default::default());
                 let label = |e: &FxHashMap<String, String>| e.get("label").map(|l| untr(l)).unwrap_or_else(|| name.clone());
                 if word == "settings" {
                     groups.push((name.clone(), label(&extra)));
@@ -525,7 +564,7 @@ impl Style {
             let mut selectors = Vec::new();
             let mut bad = None;
             for part in split_selectors(&sel) {
-                match parse_selector(part, Options { approximate: true }) {
+                match parse_selector(part, Options { approximate: true, props: true }) {
                     Ok(s) => selectors.push(s),
                     Err(e) => bad = Some(e),
                 }
@@ -542,7 +581,7 @@ impl Style {
             let mut props = Props::default();
             let mut sets = Vec::new();
             let mut dynamic = Vec::new();
-            parse_props(&body, &mut props, &mut sets, &mut FxHashMap::default(), &mut dynamic);
+            parse_props(&body, &mut props, &mut sets, &mut FxHashMap::default(), &mut dynamic, &custom);
             rules.push(Rule { selectors, props, sets, dynamic });
         }
         if rules.is_empty() && (skipped > 0 || !any_block) {
@@ -655,24 +694,26 @@ impl Style {
         cand.dedup();
         let mut classes: Vec<&str> = Vec::new();
         let mut out = Props::default();
+        let read = |out: &Props, k: &str, sub: &str| match (sub, base) {
+            ("default", Some(base)) => style_prop(base, k),
+            _ => style_prop(out, k),
+        };
         for i in cand {
             let r = &self.rules[i as usize];
+            let prop = |k: &str, sub: &str| read(&out, k, sub);
             let hit = r.selectors.iter().any(|s| {
-                (s.subpart == part || s.subpart == "*") && zoom.is_none_or(|z| z >= s.zoom.0 && z <= s.zoom.1) && s.matches(ds, p, tags, &classes)
+                (s.subpart == part || s.subpart == "*") && zoom.is_none_or(|z| z >= s.zoom.0 && z <= s.zoom.1) && s.matches_with(ds, p, tags, &classes, &prop)
             });
             if hit {
                 out.apply(&r.props);
                 for (name, e) in &r.dynamic {
-                    let prop = |k: &str, sub: &str| match (sub, base) {
-                        ("default", Some(base)) => style_prop(base, k),
-                        _ => style_prop(&out, k),
-                    };
+                    let prop = |k: &str, sub: &str| read(&out, k, sub);
                     let obj = |f: &str, args: &[mapache_mapcss::eval::Val]| mapache_mapcss::matching::place_value(ds, p, None, f, args);
                     let v = mapache_mapcss::eval::eval(e, &mapache_mapcss::eval::Ctx { tags, prop: &prop, obj: &obj });
                     if name == "text" {
                         out.text = Some(TextSrc::Literal(v.to_text())).filter(|t| !matches!(t, TextSrc::Literal(s) if s.is_empty()));
-                    } else if !v.is_null() {
-                        set_prop(name, &v.to_text(), &mut out, &mut FxHashMap::default());
+                    } else if !v.is_null() && !set_prop(name, &v.to_text(), &mut out, &mut FxHashMap::default()) {
+                        out.set_custom(name, v.to_text());
                     }
                 }
                 classes.extend(r.sets.iter().map(String::as_str));
@@ -998,6 +1039,26 @@ mod tests {
         assert!(Style::dark().rule_count() > 20);
         assert!(Style::light().palette.light);
     }
+
+    #[test]
+    fn building_parts_are_outlined_not_filled() {
+        let mut ds = DataSet::new();
+        let m = |id| Meta { id, ..Default::default() };
+        let n: Vec<_> = [(0.0, 0.0), (0.0, 0.001), (0.001, 0.001)].iter().enumerate().map(|(i, &(a, b))| ds.load_node(m(i as i64 + 1), Default::default(), LatLon::from_degrees(a, b))).collect();
+        let t = ds.make_tags([("building", "yes")]);
+        let building = Prim::Way(ds.load_way(m(10), t, vec![n[0], n[1], n[2], n[0]]));
+        let t = ds.make_tags([("building:part", "yes"), ("min_height", "51")]);
+        let part = Prim::Way(ds.load_way(m(11), t, vec![n[0], n[1], n[2], n[0]]));
+        ds.finish_load();
+        for s in [Style::dark(), Style::light()] {
+            let (b, p) = (s.way(&ds, building).unwrap(), s.way(&ds, part).unwrap());
+            assert!(b.fill.is_some());
+            assert_eq!(p.fill, None);
+            assert_eq!(p.layer, b.layer);
+        }
+        let s = Style::dark();
+        assert_ne!(s.way(&ds, part).unwrap().color, s.way(&ds, building).unwrap().color);
+    }
 }
 
 #[cfg(test)]
@@ -1060,6 +1121,36 @@ mod subpart_tests {
         let arrows = look.extra.iter().find(|x| !x.below).unwrap();
         assert_eq!(arrows.dashes, Some([2.0, 6.0, 2.0, 6.0]));
         assert_eq!(s.label(&ds, w, None).unwrap().text, "Main (5)");
+    }
+
+    #[test]
+    fn own_properties_read_by_conditions() {
+        let s = Style::parse(
+            r#"
+            way[highway][name] { crc: CRC32_checksum(tag(name))/429496.7296; }
+            way[highway][name][prop(crc)<5000] { color: low#112233; }
+            way[highway][name][prop(crc)>=5000] { color: high#445566; }
+            way["maxspeed:conditional"]::layer { cond: get(split(" ", tag("maxspeed:conditional")), 0); width: 2; }
+            way[prop(cond, layer)="30"]::layer { color: speed_30#ff0000; }
+            "#,
+        )
+        .unwrap();
+        assert_eq!(s.skipped, 0, "{:?}", s.warnings);
+        let mut ds = DataSet::new();
+        let m = |id| Meta { id, ..Default::default() };
+        let a = ds.load_node(m(1), Default::default(), LatLon::from_degrees(0.0, 0.0));
+        let b = ds.load_node(m(2), Default::default(), LatLon::from_degrees(0.0, 0.001));
+        let mut way = |id, name: &str| {
+            let t = ds.make_tags([("highway", "residential"), ("name", name), ("maxspeed:conditional", "30 @ (22:00-06:00)")]);
+            Prim::Way(ds.load_way(m(id), t, vec![a, b]))
+        };
+        let (w1, w2) = (way(10, "Main"), way(11, "Calle Mayor"));
+        ds.finish_load();
+        assert_eq!(s.way(&ds, w1).unwrap().color, rgb(0x112233));
+        assert_eq!(s.way(&ds, w2).unwrap().color, rgb(0x445566));
+        assert_eq!(s.way(&ds, w1).unwrap().extra.first().map(|x| x.color), Some(rgb(0xff0000)));
+        let s = Style::parse("way { unread: 1; color: #fff; }").unwrap();
+        assert!(s.rules[0].props.custom.is_empty());
     }
 }
 

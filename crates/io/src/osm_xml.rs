@@ -502,7 +502,7 @@ mod tests {
     fn objects_gone_from_the_server_are_not_saved_as_deletions() {
         let xml = r#"<osm version='0.6'><node id='3' lat='1' lon='2' version='2'/><node id='4' lat='1' lon='2' version='2' action='delete'/></osm>"#;
         let (mut ds, _) = read(xml.as_bytes()).unwrap();
-        ds.apply_upload(&[mapache_core::UploadResult { kind: OsmType::Node, old_id: 3, new_id: None, new_version: None }]);
+        ds.apply_upload(&[mapache_core::UploadResult { kind: OsmType::Node, old_id: 3, new_id: None, new_version: None, changeset: 0 }], "");
         let mut out = Vec::new();
         write(&ds, &mut out).unwrap();
         let (again, _) = read(out.as_slice()).unwrap();

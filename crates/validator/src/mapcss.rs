@@ -459,7 +459,7 @@ fn hit(r: &Rule, sel: &Selector, tags: &[(&str, &str)]) -> Hit {
 fn hit_key(fix: Option<&BTreeMap<String, Option<String>>>, sel: &Selector, tags: &[(&str, &str)]) -> Option<String> {
     if let Some(f) = fix {
         let now = |k: &str| tags.iter().find(|(t, _)| *t == k).map(|(_, v)| *v);
-        return crate::changed_key(f.iter().map(|(k, v)| (k.as_str(), v.as_deref())), now).map(str::to_string);
+        return mapache_packs::changed_key(f.iter().map(|(k, v)| (k.as_str(), v.as_deref())), now).map(str::to_string);
     }
     let missing = sel.conds.iter().find_map(|c| match c {
         Cond::Lacks(k) => Some(k.as_str()),

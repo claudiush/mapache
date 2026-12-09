@@ -121,7 +121,7 @@ pub enum Done {
     Fetched { call: mapache_editor::ActionCall, journal: bool, fetched: mapache_editor::download::Fetched },
     Reference { path: PathBuf, data: VectorLayer, meta: RefMeta },
     SignedIn(mapache_editor::Account, Option<mapache_editor::Account>),
-    Uploaded { total: usize, sent: mapache_io::upload::Uploaded, server: String },
+    Uploaded { total: usize, sent: mapache_io::upload::Uploaded, server: String, user: String },
     Conflicts(Box<mapache_io::conflicts::Fetched>),
     History(mapache_core::OsmId, Result<Vec<mapache_io::history::Version>, String>),
     JosmRules(usize, usize),
@@ -264,7 +264,7 @@ impl Loading {
         spawn(name, Kind::Upload, ctx, move |progress, _| {
             progress.total.store(u.total as u64, Ordering::Relaxed);
             let sent = u.send(&mut |done, _| progress.read.store(done as u64, Ordering::Relaxed))?;
-            Ok(Done::Uploaded { total: u.total, sent, server: server.web })
+            Ok(Done::Uploaded { total: u.total, sent, server: server.web, user: u.account.user })
         })
     }
 

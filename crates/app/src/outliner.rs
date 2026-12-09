@@ -381,7 +381,7 @@ impl Outliner {
         }
         if self.veil_osm_maps {
             ui.indent("osm_map_veil", |ui| {
-                let r = ui.add(egui::Slider::new(&mut self.veil_strength, 10..=90).suffix(" %").text(tr("Strength"))).on_hover_text(tr("How much maps drawn from OSM are dimmed where the data is. Lower it to read them better"));
+                let r = crate::theme::percent_slider(ui, &mut self.veil_strength, 10..=90, tr("Strength")).on_hover_text(tr("How much maps drawn from OSM are dimmed where the data is. Lower it to read them better"));
                 self.veil_strength_changed |= r.changed();
                 self.veil_strength_done |= r.drag_stopped() || (r.changed() && !r.dragged());
             });
@@ -454,7 +454,7 @@ impl Outliner {
                     if ui.checkbox(&mut z, tr("Zebra crossings")).on_hover_text(tr("Marked pedestrian crossings painted on roads drawn with lanes")).changed() {
                         cmds.push("ui.toggle_zebras");
                     }
-                    let r = ui.add(egui::Slider::new(&mut self.lanes_opacity, 20..=100).suffix(" %").text(tr("Opacity"))).on_hover_text(tr("How opaque roads drawn with their lanes are. Lower it to see the imagery's markings under them"));
+                    let r = crate::theme::percent_slider(ui, &mut self.lanes_opacity, 20..=100, tr("Opacity")).on_hover_text(tr("How opaque roads drawn with their lanes are. Lower it to see the imagery's markings under them"));
                     self.lanes_opacity_changed |= r.changed();
                     self.lanes_opacity_done |= r.drag_stopped() || (r.changed() && !r.dragged());
                 });
@@ -594,7 +594,7 @@ impl Outliner {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label(crate::theme::hint(tr("key · key=value · key~text · -key · name:* · type:way · modified · new · a | b")));
+            ui.label(crate::theme::hint(tr("key · key=value · key~text · -key · name:* · type:way · n123 · modified · new · a | b")));
             crate::query_help::button(ui);
         });
     }

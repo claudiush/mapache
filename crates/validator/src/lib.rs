@@ -243,14 +243,21 @@ pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
             .filter(|&p| ds.is_live(p))
             .collect(),
     };
-    run(ds, objects, scope)
+    run(ds, objects, scope, false)
 }
 
 pub fn validate_objects(ds: &DataSet, objects: &[Prim]) -> Vec<Issue> {
-    run(ds, objects.iter().copied().filter(|&p| ds.is_live(p)).collect(), Scope::All)
+    run(ds, objects.iter().copied().filter(|&p| ds.is_live(p)).collect(), Scope::All, false)
 }
 
-fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope) -> Vec<Issue> {
+pub fn validate_selected(ds: &DataSet, p: Prim) -> Vec<Issue> {
+    if !ds.is_live(p) {
+        return Vec::new();
+    }
+    run(ds, vec![p], Scope::All, true)
+}
+
+fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope, all_packs: bool) -> Vec<Issue> {
     let timing = std::env::var_os("MAPACHE_TIMING").is_some();
     let t0 = std::time::Instant::now();
     let lap = |what: &str| {
@@ -272,7 +279,9 @@ fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope) -> Vec<Issue> {
             for check in &module_checks {
                 check(ds, p, &mut out);
             }
-            packs::check(ds, p, &mut out);
+            if all_packs || edited(ds, p) {
+                packs::check(ds, p, &mut out);
+            }
             tag_checks(ds, p, &active, &mut out);
             geometry_check(ds, p, &active, &mut out);
             highway_value_check(ds, p, &active, &mut out);
@@ -340,16 +349,8 @@ fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope) -> Vec<Issue> {
 }
 
 fn fix_key(ds: &DataSet, i: &Issue) -> Option<String> {
-    let fix = i.fix.as_ref().filter(|f| f.action == "edit.set_tags")?;
-    let tags = fix.params.get("tags")?.as_object()?;
     let p = *i.prims.first()?;
-    changed_key(tags.iter().map(|(k, v)| (k.as_str(), v.as_str())), |k| ds.tag(p, k)).map(str::to_string)
-}
-
-pub(crate) fn changed_key<'a>(changes: impl Iterator<Item = (&'a str, Option<&'a str>)> + Clone, now: impl Fn(&str) -> Option<&'a str>) -> Option<&'a str> {
-    let changed = changes.clone().find(|(k, want)| now(k).is_some_and(|v| *want != Some(v)));
-    let added = || changes.clone().find(|(k, want)| now(k).is_none() && want.is_some());
-    changed.or_else(added).or_else(|| changes.clone().next()).map(|(k, _)| k)
+    i.fix.as_ref()?.tags_key(|k| ds.tag(p, k)).map(str::to_string)
 }
 
 fn said_once(issues: &mut Vec<Issue>) {

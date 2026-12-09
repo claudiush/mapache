@@ -4,6 +4,8 @@ use mapache_core::{DataSet, Prim, WayIdx};
 use crate::eval::{self, Val};
 use crate::select::{Cond, Kind, Link, NumOp, Selector};
 
+pub type Prop<'a> = &'a dyn Fn(&str, &str) -> Val;
+
 pub use mapache_core::multipolygon::is_multipolygon as is_area_relation;
 
 impl Kind {
@@ -31,10 +33,10 @@ impl Cond {
     }
 
     pub fn holds(&self, ds: &DataSet, p: Prim, tags: &[(&str, &str)], classes: &[&str]) -> bool {
-        self.holds_in(ds, p, tags, classes, None)
+        self.holds_in(ds, p, tags, classes, &eval::no_prop, None)
     }
 
-    fn holds_in(&self, ds: &DataSet, p: Prim, tags: &[(&str, &str)], classes: &[&str], parent: Option<Prim>) -> bool {
+    fn holds_in(&self, ds: &DataSet, p: Prim, tags: &[(&str, &str)], classes: &[&str], prop: Prop, parent: Option<Prim>) -> bool {
         let get = |k: &str| tags.iter().find(|(tk, _)| *tk == k).map(|(_, v)| *v);
         match self {
             Cond::Has(k) => get(k).is_some(),
@@ -82,36 +84,40 @@ impl Cond {
             Cond::Setting(_, on) => *on,
             Cond::Expr(e) => {
                 let obj = |f: &str, args: &[Val]| place_value(ds, p, parent, f, args);
-                eval::eval(e, &eval::Ctx { tags, prop: &eval::no_prop, obj: &obj }).truthy()
+                eval::eval(e, &eval::Ctx { tags, prop, obj: &obj }).truthy()
             }
-            Cond::Not(c) => !c.holds_in(ds, p, tags, classes, parent),
+            Cond::Not(c) => !c.holds_in(ds, p, tags, classes, prop, parent),
         }
     }
 }
 
 impl Selector {
     pub fn matches(&self, ds: &DataSet, p: Prim, tags: &[(&str, &str)], classes: &[&str]) -> bool {
-        self.kind.matches(ds, p) && self.conds.iter().all(|c| c.holds(ds, p, tags, classes)) && self.link.as_ref().is_none_or(|(kind, other, link)| linked(ds, p, *kind, other, link))
+        self.matches_with(ds, p, tags, classes, &eval::no_prop)
     }
 
-    fn matches_alone(&self, ds: &DataSet, q: Prim, parent: Option<Prim>) -> bool {
+    pub fn matches_with(&self, ds: &DataSet, p: Prim, tags: &[(&str, &str)], classes: &[&str], prop: Prop) -> bool {
+        self.kind.matches(ds, p) && self.conds.iter().all(|c| c.holds_in(ds, p, tags, classes, prop, None)) && self.link.as_ref().is_none_or(|(kind, other, link)| linked(ds, p, *kind, other, link, prop))
+    }
+
+    fn matches_alone(&self, ds: &DataSet, q: Prim, parent: Option<Prim>, prop: Prop) -> bool {
         if !ds.is_live(q) || !self.kind.matches(ds, q) {
             return false;
         }
         let tags: Vec<(&str, &str)> = ds.tag_pairs(q).collect();
-        self.conds.iter().all(|c| c.holds_in(ds, q, &tags, &[], parent))
+        self.conds.iter().all(|c| c.holds_in(ds, q, &tags, &[], prop, parent))
     }
 }
 
-fn linked(ds: &DataSet, p: Prim, kind: Link, other: &Selector, link: &[Cond]) -> bool {
+fn linked(ds: &DataSet, p: Prim, kind: Link, other: &Selector, link: &[Cond], prop: Prop) -> bool {
     match kind {
-        Link::Child => has_parent(ds, p, other, link),
-        Link::Parent => has_child(ds, p, other, link),
-        Link::Contains => contains_any(ds, p, other),
-        Link::ContainsNone => !contains_any(ds, p, other),
-        Link::Inside => inside_any(ds, p, other),
-        Link::InsideNone => !inside_any(ds, p, other),
-        Link::Crossing => crosses_any(ds, p, other),
+        Link::Child => has_parent(ds, p, other, link, prop),
+        Link::Parent => has_child(ds, p, other, link, prop),
+        Link::Contains => contains_any(ds, p, other, prop),
+        Link::ContainsNone => !contains_any(ds, p, other, prop),
+        Link::Inside => inside_any(ds, p, other, prop),
+        Link::InsideNone => !inside_any(ds, p, other, prop),
+        Link::Crossing => crosses_any(ds, p, other, prop),
     }
 }
 
@@ -204,30 +210,30 @@ fn link_holds(ds: &DataSet, holder: Prim, link: &[Cond], role: Option<&str>, at:
     })
 }
 
-fn has_child(ds: &DataSet, p: Prim, child: &Selector, link: &[Cond]) -> bool {
+fn has_child(ds: &DataSet, p: Prim, child: &Selector, link: &[Cond], prop: Prop) -> bool {
     match p {
         Prim::Way(w) => {
             let nodes = &ds.way(w).nodes;
-            nodes.iter().enumerate().any(|(i, &n)| child.matches_alone(ds, Prim::Node(n), None) && link_holds(ds, p, link, None, i, nodes.len()))
+            nodes.iter().enumerate().any(|(i, &n)| child.matches_alone(ds, Prim::Node(n), None, prop) && link_holds(ds, p, link, None, i, nodes.len()))
         }
         Prim::Relation(r) => {
             let members = &ds.relation(r).members;
-            members.iter().enumerate().any(|(i, m)| child.matches_alone(ds, m.prim, None) && link_holds(ds, p, link, Some(ds.str(m.role)), i, members.len()))
+            members.iter().enumerate().any(|(i, m)| child.matches_alone(ds, m.prim, None, prop) && link_holds(ds, p, link, Some(ds.str(m.role)), i, members.len()))
         }
         Prim::Node(_) => false,
     }
 }
 
-fn has_parent(ds: &DataSet, p: Prim, parent: &Selector, link: &[Cond]) -> bool {
+fn has_parent(ds: &DataSet, p: Prim, parent: &Selector, link: &[Cond], prop: Prop) -> bool {
     let in_relations = ds.relations_of(p).iter().any(|&r| {
         let rel = ds.relation(r);
         let q = Prim::Relation(r);
-        parent.matches_alone(ds, q, None) && rel.members.iter().enumerate().filter(|(_, m)| m.prim == p).any(|(i, m)| link_holds(ds, q, link, Some(ds.str(m.role)), i, rel.members.len()))
+        parent.matches_alone(ds, q, None, prop) && rel.members.iter().enumerate().filter(|(_, m)| m.prim == p).any(|(i, m)| link_holds(ds, q, link, Some(ds.str(m.role)), i, rel.members.len()))
     });
     in_relations
         || matches!(p, Prim::Node(n) if ds.parent_ways(n).into_iter().any(|w| {
             let (q, nodes) = (Prim::Way(w), &ds.way(w).nodes);
-            parent.matches_alone(ds, q, None) && nodes.iter().enumerate().filter(|(_, x)| **x == n).any(|(i, _)| link_holds(ds, q, link, None, i, nodes.len()))
+            parent.matches_alone(ds, q, None, prop) && nodes.iter().enumerate().filter(|(_, x)| **x == n).any(|(i, _)| link_holds(ds, q, link, None, i, nodes.len()))
         }))
 }
 
@@ -254,16 +260,16 @@ fn within(ds: &DataSet, q: Prim, area: WayIdx) -> bool {
     !pts.is_empty() && pts.iter().all(|&(pt, shared)| shared || plane::ring_contains(&r, pt))
 }
 
-fn contains_any(ds: &DataSet, p: Prim, inner: &Selector) -> bool {
+fn contains_any(ds: &DataSet, p: Prim, inner: &Selector, prop: Prop) -> bool {
     let Prim::Way(w) = p else { return false };
     if !ds.way(w).is_closed() {
         return false;
     }
     let Some(b) = ds.way_bbox(w) else { return false };
-    ds.nodes_in(&b).into_iter().map(Prim::Node).chain(ds.ways_in(&b).into_iter().map(Prim::Way)).any(|q| inner.matches_alone(ds, q, Some(p)) && within(ds, q, w))
+    ds.nodes_in(&b).into_iter().map(Prim::Node).chain(ds.ways_in(&b).into_iter().map(Prim::Way)).any(|q| inner.matches_alone(ds, q, Some(p), prop) && within(ds, q, w))
 }
 
-fn inside_any(ds: &DataSet, p: Prim, outer: &Selector) -> bool {
+fn inside_any(ds: &DataSet, p: Prim, outer: &Selector, prop: Prop) -> bool {
     let b = match p {
         Prim::Node(n) => mapache_core::BBox::point(ds.coord(n)),
         Prim::Way(w) => match ds.way_bbox(w) {
@@ -272,16 +278,16 @@ fn inside_any(ds: &DataSet, p: Prim, outer: &Selector) -> bool {
         },
         Prim::Relation(_) => return false,
     };
-    ds.ways_in(&b).into_iter().any(|a| ds.way(a).is_closed() && outer.matches_alone(ds, Prim::Way(a), Some(p)) && within(ds, p, a))
+    ds.ways_in(&b).into_iter().any(|a| ds.way(a).is_closed() && outer.matches_alone(ds, Prim::Way(a), Some(p), prop) && within(ds, p, a))
 }
 
-fn crosses_any(ds: &DataSet, p: Prim, other: &Selector) -> bool {
+fn crosses_any(ds: &DataSet, p: Prim, other: &Selector, prop: Prop) -> bool {
     let Prim::Way(w) = p else { return false };
     let Some(b) = ds.way_bbox(w) else { return false };
     let layer = |q: Prim| ds.layer(q).unwrap_or(0);
     let mine = ring(ds, w);
     ds.ways_in(&b).into_iter().filter(|&o| o != w).any(|o| {
-        if layer(Prim::Way(o)) != layer(p) || !other.matches_alone(ds, Prim::Way(o), Some(p)) {
+        if layer(Prim::Way(o)) != layer(p) || !other.matches_alone(ds, Prim::Way(o), Some(p), prop) {
             return false;
         }
         let theirs = ring(ds, o);

@@ -139,9 +139,13 @@ impl Palette {
         self.to_end = true;
     }
 
+    pub fn searching(&self) -> bool {
+        self.open && self.searching.is_some()
+    }
+
     fn query_items(&self, q: &str, editor: &Editor) -> Vec<Item> {
         let item = |icon: &str, label: String, detail: String, disabled: Option<String>, pick: PickKind| Item { icon: icon.into(), label, detail, shortcut: None, disabled, pick };
-        let syntax = tr("key · key=value · key~text · -key · name:* · type:way · modified · new · a | b").to_string();
+        let syntax = tr("key · key=value · key~text · -key · name:* · type:way · n123 · modified · new · a | b").to_string();
         let reference = || item("circle-help", tr("Tag query reference").into(), String::new(), None, PickKind::App("app.query_help"));
         if q.is_empty() {
             return vec![item("circle-help", syntax, String::new(), None, PickKind::App("app.query_help"))];
@@ -542,5 +546,7 @@ mod tests {
         assert!(overpass("modified").is_some());
         assert!(overpass("new building").is_some());
         assert!(overpass("a |").is_some());
+        assert!(overpass("n123").is_none(), "an object by its id (issue #67)");
+        assert!(overpass("n-1").is_some(), "one not uploaded yet");
     }
 }

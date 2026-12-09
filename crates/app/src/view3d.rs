@@ -1026,7 +1026,8 @@ impl View3d {
                 }
             }
             ui.separator();
-            ui.menu_button(crate::icons::with("layers", tr("Layers")), |ui| {
+            let stays = egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+            egui::containers::menu::MenuButton::new(crate::icons::with("layers", tr("Layers"))).config(stays).ui(ui, |ui| {
                 for x in layers {
                     let mut on = self.layer_on(x.id);
                     if ui.checkbox(&mut on, tr(x.name)).changed() {
@@ -1143,7 +1144,7 @@ impl View3d {
             }
         }
         if ui.button(crate::icons::with("download", tr("Export…"))).on_hover_text(tr("Write what the view shows as glTF (.glb) or OBJ, around where it looks and as far as it reaches, with its layers and terrain")).clicked()
-            && let Some(path) = rfd::FileDialog::new().set_file_name("3d-view.glb").add_filter("glTF", &["glb"]).add_filter("OBJ", &["obj"]).save_file()
+            && let Some(path) = crate::file_dialog::FileDialog::new().set_file_name("3d-view.glb").add_filter("glTF", &["glb"]).add_filter("OBJ", &["obj"]).save_file()
         {
             out.push(ActionCall::new("view3d.export", self.export_params(layers, &path.to_string_lossy())));
         }

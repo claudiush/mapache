@@ -72,6 +72,12 @@ impl Picked {
         self.cursor = i;
     }
 
+    pub fn menu_on(&mut self, i: usize) {
+        if !self.rows.contains(&i) {
+            self.click(i, false, false);
+        }
+    }
+
     pub fn step(&mut self, up: bool, extend: bool, n: usize) {
         if n == 0 {
             return;
@@ -139,6 +145,14 @@ mod tests {
         assert_eq!(p.indices(), [4, 5, 6]);
         p.step(true, false, 8);
         assert_eq!(p.indices(), [5]);
+        let mut p = Picked::new(R, 1);
+        p.menu_on(3);
+        assert_eq!(p.indices(), [3]);
+        p.click(5, true, false);
+        p.menu_on(4);
+        assert_eq!(p.indices(), [3, 4, 5]);
+        p.menu_on(7);
+        assert_eq!((p.indices(), p.cursor), (vec![7], 7));
     }
 
     #[test]

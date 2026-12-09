@@ -90,7 +90,10 @@ impl<'a> Window<'a> {
     }
 
     pub fn show<R>(self, ctx: &egui::Context, add: impl FnOnce(&mut egui::Ui) -> R) -> Option<egui::InnerResponse<Option<R>>> {
-        let Window { w, id, title, open, mac } = self;
+        let Window { w, id, title, mut open, mac } = self;
+        if let Some(open) = open.as_deref_mut() {
+            closes_by_escape(ctx, id, open);
+        }
         if !mac {
             return match open {
                 Some(open) => w.open(open),
@@ -146,6 +149,7 @@ pub fn maximizable_window<R>(
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> Option<egui::InnerResponse<Option<R>>> {
     let max = *maximized && room.is_positive();
+    closes_by_escape(ctx, if max { id.with("max") } else { id }, open);
     let w = if max {
         egui::Window::new(title).id(id.with("max")).frame(window_frame(&ctx.global_style())).fixed_rect(room)
     } else {
@@ -157,6 +161,45 @@ pub fn maximizable_window<R>(
         window_bar(ui, bar_title, maximized, open);
         add(ui)
     })
+}
+
+const SHOWN: &str = "windows_shown";
+const TO_CLOSE: &str = "window_to_close";
+
+fn closes_by_escape(ctx: &egui::Context, id: egui::Id, open: &mut bool) {
+    let key = egui::Id::unique(TO_CLOSE);
+    let picked = ctx.data_mut(|d| {
+        let picked = d.get_temp::<egui::Id>(key) == Some(id);
+        if picked {
+            d.remove::<egui::Id>(key);
+        }
+        picked
+    });
+    if picked {
+        *open = false;
+    } else if *open {
+        ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<egui::Id>>(egui::Id::unique(SHOWN)).push(id));
+    }
+}
+
+pub fn escape_on_top(ctx: &egui::Context, on: bool) -> bool {
+    let shown = ctx.data_mut(|d| {
+        d.remove::<egui::Id>(egui::Id::unique(TO_CLOSE));
+        d.remove_temp::<Vec<egui::Id>>(egui::Id::unique(SHOWN)).unwrap_or_default()
+    });
+    if !on || ctx.memory(|m| m.top_modal_layer().is_some()) || ctx.egui_wants_keyboard_input() || !ctx.input(|i| i.key_pressed(egui::Key::Escape) && !i.modifiers.any()) {
+        return false;
+    }
+    if egui::Popup::is_any_open(ctx) {
+        egui::Popup::close_all(ctx);
+    } else {
+        let Some(top) = ctx.memory(|m| m.layer_ids().filter(|l| shown.contains(&l.id)).last()) else {
+            return false;
+        };
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique(TO_CLOSE), top.id));
+    }
+    ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    true
 }
 
 pub fn modal<R>(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::ModalResponse<R> {
@@ -501,5 +544,28 @@ mod tests {
             assert_eq!(max, expected);
         }
         assert!(open);
+    }
+
+    #[test]
+    fn escape_closes_the_window_in_front_then_the_other() {
+        let ctx = egui::Context::default();
+        let (mut a, mut b) = (true, true);
+        let escape = Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+        let frame = |a: &mut bool, b: &mut bool, events: Vec<Event>| {
+            let input = RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), ..Default::default() };
+            let mut out = ctx.run_ui(input, |ui| {
+                escape_on_top(ui.ctx(), true);
+                window(ui.ctx(), "A", egui::Id::unique("escape a")).open(a).show(ui.ctx(), |ui| ui.label("a"));
+                window(ui.ctx(), "B", egui::Id::unique("escape b")).open(b).show(ui.ctx(), |ui| ui.label("b"));
+            });
+            out.textures_delta.clear();
+        };
+        frame(&mut a, &mut b, vec![]);
+        frame(&mut a, &mut b, vec![escape.clone()]);
+        assert_eq!((a, b), (true, false), "the one in front first");
+        frame(&mut a, &mut b, vec![escape.clone()]);
+        assert_eq!((a, b), (false, false));
+        frame(&mut a, &mut b, vec![escape]);
+        assert_eq!((a, b), (false, false), "none left: Escape goes on to the map");
     }
 }

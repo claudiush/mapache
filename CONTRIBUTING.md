@@ -15,9 +15,10 @@ open an issue when something goes wrong or could be better.
 ## Translations
 
 The interface strings live in [`crates/app/locales/`](crates/app/locales/),
-one file per language: `es.po` (Spanish, complete), plus `de.po`
-(German), `fr.po` (French), `it.po` (Italian), and `pt-BR.po`
-(Brazilian Portuguese), which are partial and in progress. `mapache.pot`
+one file per language: `es.po` (Spanish, complete), `pt-BR.po`
+(Brazilian Portuguese), plus `de.po` (German),
+`fr.po` (French) and `it.po` (Italian), which are partial and in
+progress. `mapache.pot`
 is the template containing every English string.
 
 - Translate with [Poedit](https://poedit.net) or any text editor: each

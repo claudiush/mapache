@@ -26,9 +26,10 @@ archivo de sesión. Las fotos y las notas se añaden como capas desde
   Las trazas identificables se dibujan como líneas; el resto aparece
   como puntos sueltos (OSM desordena sus puntos para proteger la
   privacidad), pero aun así muestran por dónde circula la gente.
-- **Fotos de Panoramax** y **Fotos de Mapillary** (Mapillary necesita un
-  token de cliente en **Ajustes → Servicios**): haz clic en cualquier
-  punto para ver la foto. Si una fuente no carga, el motivo aparece bajo
+- **Fotos de Panoramax** y **Fotos de Mapillary** (Mapillary funciona
+  con el token propio de Mapache; si pones uno tuyo en **Ajustes >
+  Servicios**, se usa ese): haz clic en cualquier punto para ver la
+  foto. Si una fuente no carga, el motivo aparece bajo
   su capa hasta que se resuelva (abre la
   [ventana del registro](getting-started.md#cuando-algo-falla) desde el
   icono inferior izquierdo para ver la URL exacta y el error de red).

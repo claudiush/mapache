@@ -375,6 +375,26 @@ mod crossing_tests {
     }
 
     #[test]
+    fn the_crossing_selected_stays_selected() {
+        let (mut ds, c) = crossroads(false);
+        let arm = east_arm(&ds, c);
+        run(&mut ds, c, &arm, "type", Some("marked"));
+        let arm = east_arm(&ds, c);
+        let f = crossings::find(&ds, c, &mapache_mod_turns::junction::arms(&ds, c).into_iter().find(|x| x.id(&ds) == arm).unwrap()).unwrap();
+        let node = ds.osm_id(Prim::Node(c)).to_string();
+        let set = |ds: &mut DataSet, sel: &[Prim], value: Option<&str>| {
+            let out = SetCrossing.run(ds, sel, &json!({ "node": node, "arm": arm, "key": "type", "value": value })).unwrap();
+            ds.apply_all(out.command.edits);
+            out.select
+        };
+        let way = [Prim::Way(f.way.unwrap())];
+        assert_eq!(set(&mut ds, &way, Some("unmarked")), None);
+        assert_eq!(set(&mut ds, &[Prim::Node(f.node)], Some("marked")), None);
+        assert_eq!(set(&mut ds, &[Prim::Node(c)], Some("unmarked")), Some(vec![Prim::Node(c)]));
+        assert_eq!(set(&mut ds, &way, None), Some(vec![Prim::Node(c)]));
+    }
+
+    #[test]
     fn joins_a_separate_sidewalk() {
         let (mut ds, c) = crossroads(true);
         let arm = east_arm(&ds, c);

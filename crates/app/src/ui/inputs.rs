@@ -204,6 +204,9 @@ impl<N: egui::emath::Numeric> egui::Widget for Number<'_, N> {
             })
             .inner;
         if resp.has_focus() {
+            if resp.double_clicked() || resp.triple_clicked() {
+                select_all(ui.ctx(), resp.id);
+            }
             return resp;
         }
         let now = value.to_f64();
@@ -245,6 +248,13 @@ impl<N: egui::emath::Numeric> egui::Widget for Number<'_, N> {
         }
         resp
     }
+}
+
+fn select_all(ctx: &egui::Context, id: egui::Id) {
+    use egui::text::{CCursor, CCursorRange};
+    let mut state = egui::TextEdit::load_state(ctx, id).unwrap_or_default();
+    state.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(0), CCursor::new(u16::MAX as usize))));
+    state.store(ctx, id);
 }
 
 fn held_steps(ui: &egui::Ui, arrow: &egui::Response) -> i32 {
@@ -304,6 +314,34 @@ mod tests {
         assert_eq!(v, 3.0);
         click(&ctx, &mut v, more, Modifiers::NONE);
         assert_eq!(v, 3.0);
+    }
+
+    #[test]
+    fn a_double_click_selects_the_whole_number() {
+        let ctx = egui::Context::default();
+        let mut v = 1.25;
+        let mut time = 0.0;
+        let mut run = |v: &mut f64, events: Vec<Event>| {
+            time += 0.05;
+            let input = RawInput { events, time: Some(time), screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0))), ..Default::default() };
+            let mut rect = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(input, |ui| {
+                rect = ui.add(Number::new(v).range(0.0..=3.0).fixed_decimals(2)).rect;
+            });
+            out.textures_delta.clear();
+            rect
+        };
+        let r = run(&mut v, Vec::new());
+        let at = pos2(r.center().x + 4.0, r.center().y);
+        let button = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        run(&mut v, vec![Event::PointerMoved(at), button(true)]);
+        run(&mut v, vec![button(false)]);
+        run(&mut v, vec![button(true)]);
+        run(&mut v, vec![button(false)]);
+        run(&mut v, vec![Event::Text("2".into())]);
+        run(&mut v, vec![Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        run(&mut v, Vec::new());
+        assert_eq!(v, 2.0);
     }
 
     #[test]

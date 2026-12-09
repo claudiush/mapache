@@ -234,8 +234,8 @@ pub fn recover(sent: &str, changeset: &str, known: &[(OsmType, i64)]) -> Result<
         used[i] = true;
         let d = &done[i];
         results.push(match o.section {
-            Section::Delete => UploadResult { kind: o.kind, old_id: o.id, new_id: None, new_version: None },
-            _ => UploadResult { kind: o.kind, old_id: o.id, new_id: Some(d.id), new_version: d.version },
+            Section::Delete => UploadResult { kind: o.kind, old_id: o.id, new_id: None, new_version: None, changeset: 0 },
+            _ => UploadResult { kind: o.kind, old_id: o.id, new_id: Some(d.id), new_version: d.version, changeset: 0 },
         });
         if o.section == Section::Create {
             new_ids.insert((o.kind, o.id), d.id);
@@ -275,7 +275,7 @@ pub fn parse_diff_result(xml: &str) -> Result<Vec<UploadResult>, String> {
                     }
                 }
                 let old_id = old_id.ok_or("diffResult entry without old_id")?;
-                out.push(UploadResult { kind, old_id, new_id, new_version });
+                out.push(UploadResult { kind, old_id, new_id, new_version, changeset: 0 });
             }
             Event::Eof => break,
             _ => {}
@@ -425,7 +425,7 @@ mod tests {
         let res = parse_diff_result(answer).unwrap();
         assert_eq!(res.len(), 4);
         assert_eq!(res[3].new_id, None);
-        ds.apply_upload(&res);
+        ds.apply_upload(&res, "");
         assert!(ds.changes().is_empty());
         assert_eq!(ds.find_node(900), Some(c));
     }

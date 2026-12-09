@@ -85,6 +85,15 @@ Register** with:
 - **Confidential application**: unchecked (public client)
 - **Permissions**: *read user preferences*, *modify the map*, *modify notes*, and *comment on changesets*
 
+## Mapillary token
+
+Mapillary photos need a client token. The build reads one from
+`MAPACHE_MAPILLARY_TOKEN` (in the environment or in the untracked
+`.cargo/config.toml`, as above), and the app uses it unless the user
+gives one of their own in **Settings > Services**. A build compiled
+without it asks the user for a token. To get one, register an app at
+mapillary.com > Developers.
+
 ## Contact in the User-Agent
 
 Set `MAPACHE_CONTACT` when building to include a contact URL or email

@@ -786,7 +786,7 @@ impl Editor {
         {
             return found.clone();
         }
-        let mut found = if l.ds.is_live(p) { mapache_validator::validate_objects(&l.ds, &[p]) } else { Vec::new() };
+        let mut found = mapache_validator::validate_selected(&l.ds, p);
         found.retain(|i| i.severity == mapache_validator::Severity::Error || !is_ignored(&l.ds, &self.ignored, i));
         *cache = Some((key, found.clone()));
         found
@@ -848,12 +848,12 @@ impl Editor {
         &self.issues
     }
 
-    pub fn finish_upload(&mut self, changesets: &[u64], results: &[mapache_core::UploadResult]) {
+    pub fn finish_upload(&mut self, changesets: &[u64], results: &[mapache_core::UploadResult], user: &str) {
         if results.is_empty() {
             return;
         }
         let Some(l) = self.layer_mut() else { return };
-        l.ds.apply_upload(results);
+        l.ds.apply_upload(results, user);
         l.history = mapache_core::History::default();
         l.prune_selection();
         let n = results.len();

@@ -22,6 +22,7 @@ pub struct UploadResult {
     pub old_id: i64,
     pub new_id: Option<i64>,
     pub new_version: Option<u32>,
+    pub changeset: u64,
 }
 
 impl DataSet {
@@ -121,7 +122,9 @@ impl DataSet {
         out
     }
 
-    pub fn apply_upload(&mut self, results: &[UploadResult]) {
+    pub fn apply_upload(&mut self, results: &[UploadResult], user: &str) {
+        let user = (!user.is_empty()).then(|| self.intern(user));
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         for r in results {
             let prim = match r.kind {
                 OsmType::Node => self.find_node(r.old_id).map(Prim::Node),
@@ -134,11 +137,18 @@ impl DataSet {
                     if id != r.old_id {
                         self.reassign_id(p, r.old_id, id);
                     }
-                    let version = r.new_version;
+                    let (version, changeset) = (r.new_version, u32::try_from(r.changeset).unwrap_or(0));
                     self.update_meta(p, |m| {
                         if let Some(v) = version {
                             m.version = v;
                         }
+                        if let Some(u) = user {
+                            m.user = u;
+                        }
+                        if changeset != 0 {
+                            m.changeset = changeset;
+                        }
+                        m.timestamp = now;
                         m.flags &= !flags::MODIFIED;
                     });
                 }
@@ -195,7 +205,8 @@ mod tests {
         let mut ds = DataSet::new();
         let m = |id| Meta { id, version: 3, ..Default::default() };
         let a = ds.load_node(m(1), Tags::default(), LatLon::from_degrees(0.0, 0.0));
-        let b = ds.load_node(m(2), Tags::default(), LatLon::from_degrees(0.0, 0.001));
+        let bo = ds.intern("bo");
+        let b = ds.load_node(Meta { user: bo, changeset: 5, timestamp: 1, ..m(2) }, Tags::default(), LatLon::from_degrees(0.0, 0.001));
         let gone = ds.load_node(m(3), Tags::default(), LatLon::from_degrees(0.0, 0.002));
         let w = ds.load_way(m(10), Tags::default(), vec![a, b]);
         ds.finish_load();
@@ -217,17 +228,22 @@ mod tests {
 
         let (cid, wid) = (ds.node(c).meta.id, ds.way(nw).meta.id);
         ds.apply_upload(&[
-            UploadResult { kind: OsmType::Node, old_id: cid, new_id: Some(500), new_version: Some(1) },
-            UploadResult { kind: OsmType::Way, old_id: wid, new_id: Some(600), new_version: Some(1) },
-            UploadResult { kind: OsmType::Node, old_id: 2, new_id: Some(2), new_version: Some(4) },
-            UploadResult { kind: OsmType::Node, old_id: 3, new_id: None, new_version: None },
-        ]);
+            UploadResult { kind: OsmType::Node, old_id: cid, new_id: Some(500), new_version: Some(1), changeset: 77 },
+            UploadResult { kind: OsmType::Way, old_id: wid, new_id: Some(600), new_version: Some(1), changeset: 77 },
+            UploadResult { kind: OsmType::Node, old_id: 2, new_id: Some(2), new_version: Some(4), changeset: 77 },
+            UploadResult { kind: OsmType::Node, old_id: 3, new_id: None, new_version: None, changeset: 77 },
+        ], "ana");
         assert!(ds.changes().is_empty(), "{:?}", ds.changes());
         assert_eq!(ds.find_node(500), Some(c));
         assert_eq!(ds.find_node(cid), None);
         assert_eq!(ds.find_way(600), Some(nw));
         assert_eq!(ds.node(b).meta.version(), 4);
         assert!(ds.node(gone).meta.is_deleted());
+        for p in [Prim::Node(c), Prim::Way(nw), Prim::Node(b)] {
+            let m = ds.meta(p);
+            assert_eq!((ds.str(m.user), m.changeset), ("ana", 77), "{p:?}");
+            assert!(m.timestamp > 1_700_000_000, "now: {}", m.timestamp);
+        }
     }
 
     #[test]

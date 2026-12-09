@@ -192,6 +192,20 @@ fn the_form_and_setting_several() {
     assert!(tools::SetBuilding.run(&mut ds, &sel, &json!({ "key": "height", "value": "tall" })).is_err());
 }
 
+#[test]
+fn the_summary_says_the_height_drawn() {
+    let mut ds = DataSet::new();
+    let mut id = 0;
+    let b = square(&mut ds, &mut id, 0.0, 0.0, 0.0002, &[("building", "apartments"), ("building:levels", "6"), ("roof:shape", "hipped")]);
+    ds.finish_load();
+    let ins = inspect(&ds, &[Prim::Way(b)]).unwrap();
+    let form = ins.building.unwrap();
+    let top = form.drawn.unwrap()[2];
+    assert!(top > 18.0, "{top}");
+    assert_eq!(form.estimated_height, Some(top));
+    assert_eq!(ins.summary, format!("Levels: 6 · ≈ {top:.0} m"));
+}
+
 mod model_tests {
     use crate::model::{self, Shape, Tri};
     use mapache_core::{Prim, WayIdx};

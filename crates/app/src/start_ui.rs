@@ -50,10 +50,6 @@ impl StartWindow {
         if !self.open {
             return out;
         }
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !ctx.egui_wants_keyboard_input() {
-            self.open = false;
-            return out;
-        }
         let mut open = true;
         theme::window(ctx, tr("Welcome to Mapache"), egui::Id::unique("start_window"))
             .open(&mut open)

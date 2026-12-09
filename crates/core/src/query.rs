@@ -1,5 +1,5 @@
 use crate::value::Unit;
-use crate::{DataSet, OsmType, Prim};
+use crate::{DataSet, OsmId, OsmType, Prim};
 
 #[derive(Clone, Debug)]
 pub struct Pattern {
@@ -117,6 +117,72 @@ pub enum Op {
     Le,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Count {
+    Version,
+    Changeset,
+    Timestamp,
+    Nodes,
+    Ways,
+}
+
+impl Count {
+    const ALL: [Count; 5] = [Count::Version, Count::Changeset, Count::Timestamp, Count::Nodes, Count::Ways];
+
+    fn name(self) -> &'static str {
+        match self {
+            Count::Version => "version",
+            Count::Changeset => "changeset",
+            Count::Timestamp => "timestamp",
+            Count::Nodes => "nodes",
+            Count::Ways => "ways",
+        }
+    }
+
+    fn of(self, ds: &DataSet, p: Prim) -> Option<i64> {
+        let known = |n: i64| (n > 0).then_some(n);
+        match (self, p) {
+            (Count::Version, _) => known(ds.meta(p).version as i64),
+            (Count::Changeset, _) => known(ds.meta(p).changeset as i64),
+            (Count::Timestamp, _) => known(ds.meta(p).timestamp),
+            (Count::Nodes, Prim::Way(w)) => Some(ds.way(w).nodes.len() as i64),
+            (Count::Ways, Prim::Node(n)) => Some(ds.parent_ways(n).len() as i64),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Range {
+    pub lo: Option<i64>,
+    pub hi: Option<i64>,
+    pub written: String,
+}
+
+impl Range {
+    fn parse(of: Count, w: &str) -> Result<Range, String> {
+        let (op, v) = [">=", "<=", ">", "<"].iter().find_map(|op| w.strip_prefix(op).map(|v| (*op, v))).unwrap_or(("", w));
+        let (start, end) = if of == Count::Timestamp {
+            crate::timestamp::period(v).ok_or_else(|| format!("not a date in {}:{w} (2020, 2020-05 or 2020-05-17)", of.name()))?
+        } else {
+            let n: i64 = v.parse().ok().filter(|n| *n >= 0).ok_or_else(|| format!("not a number in {}:{w}", of.name()))?;
+            (n, n + 1)
+        };
+        let (lo, hi) = match op {
+            ">" => (Some(end), None),
+            ">=" => (Some(start), None),
+            "<" => (None, Some(start)),
+            "<=" => (None, Some(end)),
+            _ => (Some(start), Some(end)),
+        };
+        Ok(Range { lo, hi, written: w.to_string() })
+    }
+
+    fn holds(&self, n: i64) -> bool {
+        self.lo.is_none_or(|lo| n >= lo) && self.hi.is_none_or(|hi| n < hi)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Within {
     Way,
@@ -142,6 +208,9 @@ pub enum Term {
     In { within: Within, negated: bool },
     Modified,
     New,
+    Id(OsmId),
+    User { name: String, negated: bool },
+    Count { of: Count, range: Range, negated: bool },
 }
 
 fn raw_words(s: &str) -> Vec<String> {
@@ -190,6 +259,12 @@ fn unquote(s: &str) -> String {
     s.replace('"', "")
 }
 
+fn object_id(w: &str) -> Option<OsmId> {
+    let digits = w.get(1..)?;
+    let number = digits.strip_prefix('-').unwrap_or(digits);
+    (w.starts_with(['n', 'w', 'r']) && !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then(|| w.parse().ok()).flatten()
+}
+
 fn find_outside(s: &str, pat: &[char]) -> Option<usize> {
     let mut quoted = false;
     for (i, c) in s.char_indices() {
@@ -214,6 +289,23 @@ impl Term {
             "closed" => return Ok(Term::Closed),
             "untagged" => return Ok(Term::Untagged),
             _ => {}
+        }
+        if let Some(id) = object_id(w) {
+            return Ok(Term::Id(id));
+        }
+        let (negated, bare) = match w.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, w),
+        };
+        if let Some(name) = bare.strip_prefix("user:") {
+            let name = unquote(name);
+            if name.is_empty() {
+                return Err(format!("no user name in {w:?}"));
+            }
+            return Ok(Term::User { name, negated });
+        }
+        if let Some((of, v)) = Count::ALL.iter().find_map(|c| bare.strip_prefix(c.name()).and_then(|r| r.strip_prefix(':')).map(|v| (*c, v))) {
+            return Ok(Term::Count { of, range: Range::parse(of, v)?, negated });
         }
         if let Some(ty) = w.strip_prefix("type:") {
             return Ok(Term::Type(OsmType::parse(ty).ok_or_else(|| format!("unknown type: {ty}"))?));
@@ -375,6 +467,12 @@ impl Term {
                 edited(p) || matches!(p, Prim::Way(w) if ds.way(w).nodes.iter().any(|&n| edited(Prim::Node(n))))
             }
             Term::New => ds.meta(p).is_new(),
+            Term::Id(id) => ds.osm_id(p) == *id,
+            Term::User { name, negated } => {
+                let user = ds.meta(p).user;
+                (user != crate::Sym::EMPTY && ds.str(user) == name) != *negated
+            }
+            Term::Count { of, range, negated } => of.of(ds, p).is_some_and(|n| range.holds(n)) != *negated,
             _ => {
                 let Some(k) = self.on_key() else { return false };
                 let some = match k {
@@ -441,6 +539,12 @@ impl std::fmt::Display for Term {
             }
             Term::Modified => write!(f, "modified"),
             Term::New => write!(f, "new"),
+            Term::Id(id) => write!(f, "{id}"),
+            Term::User { name, negated } => {
+                let neg = if *negated { "-" } else { "" };
+                if name.contains(char::is_whitespace) { write!(f, "{neg}user:\"{name}\"") } else { write!(f, "{neg}user:{name}") }
+            }
+            Term::Count { of, range, negated } => write!(f, "{}{}:{}", if *negated { "-" } else { "" }, of.name(), range.written),
         }
     }
 }
@@ -475,11 +579,12 @@ impl Query {
     }
 
     pub fn asks_local(&self) -> bool {
-        self.groups.iter().flatten().any(|t| matches!(t, Term::Modified | Term::New))
+        self.groups.iter().flatten().any(|t| matches!(t, Term::Modified | Term::New) || matches!(t, Term::Id(id) if id.id < 0))
     }
 
     pub fn looks_like_query(s: &str) -> bool {
-        s.contains(['=', '~', '*']) || ["type:", "in:", "-in:", "only:"].iter().any(|p| s.starts_with(p))
+        let s = s.strip_prefix('-').unwrap_or(s);
+        s.contains(['=', '~', '*']) || ["type:", "in:", "only:", "user:", "version:", "changeset:", "timestamp:", "nodes:", "ways:"].iter().any(|p| s.starts_with(p))
     }
 
     pub fn matches(&self, ds: &DataSet, p: Prim) -> bool {
@@ -500,11 +605,19 @@ impl Query {
             Some(&Some(t)) if types.iter().all(|x| *x == Some(t)) => Some(t),
             _ => None,
         };
-        let want = move |ty| only.is_none_or(|o| o == ty);
+        let ids: Option<Vec<OsmId>> = self.groups.iter().map(|g| g.iter().find_map(|t| if let Term::Id(id) = t { Some(*id) } else { None })).collect();
+        let ids = ids.map(|mut ids| {
+            ids.sort();
+            ids.dedup();
+            ids
+        });
+        let scan = ids.is_none();
+        let want = move |ty| scan && only.is_none_or(|o| o == ty);
         let nodes = want(OsmType::Node).then(|| ds.node_indices().map(Prim::Node));
         let ways = want(OsmType::Way).then(|| ds.way_indices().map(Prim::Way));
         let relations = want(OsmType::Relation).then(|| ds.relation_indices().map(Prim::Relation));
-        let all = nodes.into_iter().flatten().chain(ways.into_iter().flatten()).chain(relations.into_iter().flatten());
+        let named = ids.into_iter().flatten().filter_map(|id| ds.find(id));
+        let all = nodes.into_iter().flatten().chain(ways.into_iter().flatten()).chain(relations.into_iter().flatten()).chain(named);
         all.filter(move |&p| ds.is_live(p) && self.matches(ds, p))
     }
 }
@@ -515,7 +628,17 @@ impl Query {
         let bb = format!("({area})");
         let mut statements = String::new();
         for g in &self.groups {
+            let id = g.iter().find_map(|t| if let Term::Id(id) = t { Some(*id) } else { None });
             let ty = g.iter().find_map(|t| if let Term::Type(ty) = t { Some(ty.name()) } else { None }).unwrap_or("nwr");
+            let ty = match g.iter().find_map(|t| if let Term::Count { of: of @ (Count::Nodes | Count::Ways), .. } = t { Some(*of) } else { None }) {
+                Some(Count::Nodes) if ty == "nwr" => "way",
+                Some(Count::Ways) if ty == "nwr" => "node",
+                _ => ty,
+            };
+            let (ty, bb) = match id {
+                Some(id) => (id.kind.name(), format!("({})", id.id)),
+                None => (ty, bb.clone()),
+            };
             let mut filters = String::new();
             for t in g {
                 let cant = || Err(format!("{t} can't be asked of Overpass"));
@@ -558,7 +681,12 @@ impl Query {
                     Term::Closed => "(if:is_closed())".to_string(),
                     Term::Untagged => "(if:count_tags()==0)".to_string(),
                     Term::Compare { .. } | Term::Only(_) | Term::In { .. } => return cant(),
-                    Term::Type(_) | Term::Modified | Term::New => String::new(),
+                    Term::Id(id) if id.id < 0 => return cant(),
+                    Term::User { name, negated: false } => format!("(user:\"{}\")", q(name)),
+                    Term::User { name, negated: true } => format!("(if:user()!=\"{}\")", q(name)),
+                    Term::Count { of: Count::Ways, .. } => return cant(),
+                    Term::Count { of, range, negated } => overpass_count(*of, range, *negated),
+                    Term::Type(_) | Term::Modified | Term::New | Term::Id(_) => String::new(),
                 });
             }
             statements.push_str(&format!("  {ty}{filters}{bb};\n"));
@@ -602,7 +730,7 @@ impl Query {
                         }
                         Term::Closed => ":closed".to_string(),
                         Term::Untagged => ":untagged".to_string(),
-                        Term::Compare { .. } | Term::Only(_) | Term::In { .. } => return Err(format!("{t} can't be said in MapCSS")),
+                        Term::Compare { .. } | Term::Only(_) | Term::In { .. } | Term::Id(_) | Term::User { .. } | Term::Count { .. } => return Err(format!("{t} can't be said in MapCSS")),
                         Term::Type(_) | Term::Modified | Term::New => String::new(),
                     });
                 }
@@ -610,6 +738,23 @@ impl Query {
             })
             .collect()
     }
+}
+
+fn overpass_count(of: Count, range: &Range, negated: bool) -> String {
+    let (value, bound): (&str, &dyn Fn(i64) -> String) = match of {
+        Count::Version => ("version()", &|n| n.to_string()),
+        Count::Changeset => ("changeset()", &|n| n.to_string()),
+        Count::Timestamp => ("date(timestamp())", &|t| format!("date(\"{}\")", crate::timestamp::format(t))),
+        Count::Nodes | Count::Ways => ("count_members()", &|n| n.to_string()),
+    };
+    let cond = match (range.lo, range.hi) {
+        (Some(lo), Some(hi)) if hi == lo + 1 && of != Count::Timestamp => format!("{value}=={}", bound(lo)),
+        (lo, hi) => {
+            let parts: Vec<String> = lo.map(|lo| format!("{value}>={}", bound(lo))).into_iter().chain(hi.map(|hi| format!("{value}<{}", bound(hi)))).collect();
+            parts.join("&&")
+        }
+    };
+    if negated { format!("(if:!({cond}))") } else { format!("(if:{cond})") }
 }
 
 fn regex_literal(s: &str) -> String {
@@ -857,6 +1002,96 @@ mod language_tests {
         }
         assert!(Query::parse("*:width>3").unwrap().to_mapcss(None).is_err());
         assert!(Query::looks_like_query("name:*"));
+    }
+
+    #[test]
+    fn objects_by_id() {
+        let mut b = Builder::new();
+        let a = b.node(0.0, 0.0, &[("amenity", "bench")]);
+        let c = b.node(0.0, 0.001, &[]);
+        let w = b.way(&[a, c], &[("highway", "footway")]);
+        let ds = b.done();
+        let (an, wn) = (ds.osm_id(Prim::Node(a)), ds.osm_id(Prim::Way(w)));
+        let q = |s: &str| Query::parse(s).unwrap().run(&ds);
+        assert_eq!(q(&an.to_string()), [Prim::Node(a)]);
+        assert_eq!(q(&format!("{an} | {wn} | {an}")).len(), 2, "each once");
+        assert_eq!(q(&format!("{wn} highway")), [Prim::Way(w)]);
+        assert!(q(&format!("{wn} -highway")).is_empty());
+        assert_eq!(q(&format!("{an} | highway")).len(), 2, "with other alternatives: all looked at");
+        assert!(q("r999").is_empty());
+        for w in ["n123", "w45", "r6", "n-1"] {
+            assert_eq!(Term::parse(w).unwrap().to_string(), w);
+        }
+        for key in ["node1", "N1", "n+1", "n", "n-", "nx1", "w1.5"] {
+            assert!(!matches!(Term::parse(key), Ok(Term::Id(_))), "{key} is a key");
+        }
+        let ql = Query::parse("n123 | w45 highway").unwrap().to_overpass("{{bbox}}").unwrap();
+        assert!(ql.contains("  node(123);\n  way[\"highway\"](45);\n"), "{ql}");
+        assert!(Query::parse("n123").unwrap().to_mapcss(None).is_err());
+        let local = Query::parse("n-1").unwrap();
+        assert!(local.asks_local() && local.to_overpass("{{bbox}}").is_err());
+        assert!(!Query::parse("n123").unwrap().asks_local());
+    }
+
+    #[test]
+    fn edits_and_counts() {
+        use crate::{LatLon, Meta, Tags};
+        let mut ds = DataSet::new();
+        let (ana, bo) = (ds.intern("ana"), ds.intern("Bo Bo"));
+        let t = |s: &str| crate::timestamp::parse(s).unwrap();
+        let m = |id, user, version, changeset, at: &str| Meta { id, user, version, changeset, timestamp: t(at), ..Default::default() };
+        let a = ds.load_node(m(1, ana, 1, 10, "2012-06-01T00:00:00Z"), Tags::default(), LatLon::from_degrees(0.0, 0.0));
+        let b = ds.load_node(m(2, bo, 4, 20, "2020-05-17T23:59:59Z"), Tags::default(), LatLon::from_degrees(0.0, 0.001));
+        let c = ds.load_node(m(3, ana, 2, 20, "2021-01-01T00:00:00Z"), Tags::default(), LatLon::from_degrees(0.001, 0.0));
+        let bare = ds.load_node(Meta { id: 4, ..Default::default() }, Tags::default(), LatLon::from_degrees(0.001, 0.001));
+        let w = ds.load_way(m(10, bo, 3, 20, "2020-05-18T00:00:00Z"), Tags::default(), vec![a, b, c, a]);
+        let w2 = ds.load_way(m(11, bo, 1, 30, "2024-01-01T00:00:00Z"), Tags::default(), vec![b, c]);
+        ds.finish_load();
+        let (a, b, c, bare, w, w2) = (Prim::Node(a), Prim::Node(b), Prim::Node(c), Prim::Node(bare), Prim::Way(w), Prim::Way(w2));
+        let q = |s: &str| {
+            let q = Query::parse(s).unwrap();
+            let mut found = q.run(&ds);
+            found.sort();
+            found
+        };
+        assert_eq!(q("user:ana"), [a, c]);
+        assert_eq!(q(r#"user:"Bo Bo" type:node"#), [b]);
+        assert_eq!(q("-user:ana type:node"), [b, bare], "no user known: not ana's");
+        assert_eq!(q("changeset:20"), [b, c, w]);
+        assert_eq!(q("version:1"), [a, w2]);
+        assert_eq!(q("version:>=3"), [b, w]);
+        assert_eq!(q("version:<2"), [a, w2], "an unknown version is in no range");
+        assert_eq!(q("-version:<2 type:node"), [b, c, bare]);
+        assert_eq!(q("timestamp:2020"), [b, w]);
+        assert_eq!(q("timestamp:2020-05-17"), [b], "the whole day, UTC");
+        assert_eq!(q("timestamp:<2020"), [a]);
+        assert_eq!(q("timestamp:<=2020"), [a, b, w]);
+        assert_eq!(q("timestamp:>2020"), [c, w2]);
+        assert_eq!(q("timestamp:>=2020-05-18"), [c, w, w2]);
+        assert_eq!(q("nodes:4"), [w], "a closed way counts its first node twice");
+        assert_eq!(q("nodes:<3"), [w2]);
+        assert_eq!(q("ways:2"), [b, c]);
+        assert_eq!(q("ways:0"), [bare]);
+        assert_eq!(q("ways:1 | -nodes:>0 type:way"), [a]);
+        for w in ["user:ana", "-user:ana", r#"user:"Bo Bo""#, "version:1", "version:>=3", "-changeset:20", "timestamp:2020-05", "timestamp:<2015", "nodes:>500", "ways:>2"] {
+            assert_eq!(Term::parse(w).unwrap().to_string(), w);
+        }
+        for bad in ["user:", "version:x", "version:-1", "timestamp:2020-13", "timestamp:yesterday", "nodes:"] {
+            assert!(Term::parse(bad).is_err(), "{bad}");
+        }
+        assert!(Query::looks_like_query("user:ana") && Query::looks_like_query("-timestamp:2020"));
+        let ql = |s: &str| Query::parse(s).unwrap().to_overpass("{{bbox}}").unwrap();
+        assert!(ql("user:ana").contains(r#"  nwr(user:"ana")({{bbox}});"#), "{}", ql("user:ana"));
+        assert!(ql("-user:ana").contains(r#"nwr(if:user()!="ana")"#));
+        assert!(ql("changeset:20").contains("nwr(if:changeset()==20)"));
+        assert!(ql("version:>3").contains("nwr(if:version()>=4)"));
+        assert!(ql("-version:1").contains("nwr(if:!(version()==1))"));
+        assert!(ql("timestamp:2020").contains(r#"nwr(if:date(timestamp())>=date("2020-01-01T00:00:00Z")&&date(timestamp())<date("2021-01-01T00:00:00Z"))"#), "{}", ql("timestamp:2020"));
+        assert!(ql("nodes:>500").contains("  way(if:count_members()>=501)({{bbox}});"));
+        assert!(Query::parse("ways:>2").unwrap().to_overpass("{{bbox}}").is_err());
+        for s in ["user:ana", "version:1", "timestamp:2020", "nodes:3"] {
+            assert!(Query::parse(s).unwrap().to_mapcss(None).is_err(), "{s}");
+        }
     }
 
     #[test]

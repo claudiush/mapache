@@ -289,6 +289,7 @@ pub struct MapView {
     repeat_cache: StyleCache<WayIdx, Option<mapache_render::mapcss::RepeatLook>>,
     oneway_cache: StyleCache<WayIdx, Option<(i8, Color32, f32)>>,
     view_ways: std::cell::RefCell<Option<((u64, u64, BBox), std::sync::Arc<[WayIdx]>)>>,
+    data_extent: std::cell::RefCell<Option<((u64, u64), BBox)>>,
     style_textures: std::cell::RefCell<(Option<StyleImages>, [FxHashMap<String, Option<egui::TextureHandle>>; 2])>,
     remote_images: std::sync::Arc<std::sync::Mutex<FxHashMap<String, Option<Vec<u8>>>>>,
     fill_image_cache: StyleCache<WayIdx, Option<((String, f32), Vec<u32>)>>,
@@ -375,6 +376,7 @@ impl Default for MapView {
             repeat_cache: Default::default(),
             oneway_cache: Default::default(),
             view_ways: Default::default(),
+            data_extent: Default::default(),
             style_textures: Default::default(),
             remote_images: Default::default(),
             fill_image_cache: Default::default(),
@@ -768,6 +770,35 @@ impl MapView {
         best_way.map(|(_, h)| h)
     }
 
+    fn area_at(&self, ds: &DataSet, p: Pos2) -> Option<Prim> {
+        let ll = LatLon::from_en(self.to_world(p));
+        let filters = &self.look.filters;
+        let mut best: Option<(f64, Prim)> = None;
+        let mut seen = FxHashSet::default();
+        for w in ds.ways_in(&BBox::point(ll)) {
+            if !ds.way(w).is_closed() {
+                continue;
+            }
+            let rels = ds.relations_of(Prim::Way(w)).iter().filter(|&&r| ds.tag(Prim::Relation(r), "type") == Some("multipolygon")).map(|&r| Prim::Relation(r));
+            for a in std::iter::once(Prim::Way(w)).chain(rels) {
+                if !seen.insert(a) || !ds.is_live(a) || !filters.pickable(ds, a) {
+                    continue;
+                }
+                if a.way().is_some() && mapache_presets::geometry_of(ds, a) != mapache_presets::Geometry::Area {
+                    continue;
+                }
+                if !mapache_core::multipolygon::area_contains(ds, a, ll) {
+                    continue;
+                }
+                let size: f64 = mapache_core::multipolygon::area_polygons(ds, a).iter().map(|(outer, _)| mapache_core::measure::ring_area(ds, outer).abs()).sum();
+                if best.is_none_or(|(b, _)| size < b) {
+                    best = Some((size, a));
+                }
+            }
+        }
+        best.map(|(_, a)| a)
+    }
+
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -800,7 +831,7 @@ impl MapView {
         let veil_color = c32(self.look.style.palette.background).gamma_multiply(self.veil_strength);
         imagery.paint_all(&painter, self.rect, self.scale, ppp, |p| self.to_world(p), |e| self.to_screen(e), |painter, source| {
             if self.veil_osm_maps && source.category == "osmbasedmap" {
-                let veil = veil.get_or_init(|| editor.layer().filter(|l| l.visible).map(|l| self.area_cells(&l.ds, true)).unwrap_or_default());
+                let veil = veil.get_or_init(|| editor.layer().filter(|l| l.visible).map(|l| self.veil_cells(l)).unwrap_or_default());
                 for r in veil {
                     painter.rect_filled(*r, 0.0, veil_color);
                 }
@@ -1398,10 +1429,13 @@ impl MapView {
                     }
                     return;
                 }
-                let data_hit = self.pick(ds, p, &FxHashSet::default());
+                let data_hit = self.pick(ds, p, &FxHashSet::default()).map(Hit::prim).or_else(|| match self.pick_reference(editor, p) {
+                    Some(_) => None,
+                    None => self.area_at(ds, p),
+                });
                 match data_hit {
-                    Some(h) if shift => out.push(ActionCall::new("selection.toggle", json!({ "ids": [ds.osm_id(h.prim()).to_string()] }))),
-                    Some(h) => out.push(select(ds, &[h.prim()])),
+                    Some(h) if shift => out.push(ActionCall::new("selection.toggle", json!({ "ids": [ds.osm_id(h).to_string()] }))),
+                    Some(h) => out.push(select(ds, &[h])),
                     None if shift => {}
                     None => {
                         if !l.selection().is_empty() {
@@ -1640,12 +1674,32 @@ impl MapView {
     }
 
     fn area_cells(&self, ds: &DataSet, inside: bool) -> Vec<Rect> {
-        if ds.bounds.is_empty() {
+        self.cells_of(&ds.bounds, inside)
+    }
+
+    fn veil_cells(&self, l: &mapache_editor::Layer) -> Vec<Rect> {
+        if !l.ds.bounds.is_empty() {
+            return self.area_cells(&l.ds, true);
+        }
+        let key = (l.uid, l.ds.generation());
+        let mut memo = self.data_extent.borrow_mut();
+        let extent = match &*memo {
+            Some((k, b)) if *k == key => *b,
+            _ => {
+                let b = l.ds.data_bbox();
+                *memo = Some((key, b));
+                b
+            }
+        };
+        if extent.is_empty() { Vec::new() } else { self.cells_of(&[extent], true) }
+    }
+
+    fn cells_of(&self, bounds: &[BBox], inside: bool) -> Vec<Rect> {
+        if bounds.is_empty() {
             return Vec::new();
         }
         let view = self.rect;
-        let mut areas: Vec<Rect> = ds
-            .bounds
+        let mut areas: Vec<Rect> = bounds
             .iter()
             .map(|b| self.bbox_rect(b))
             .filter(|r| r.intersects(view))
@@ -2349,8 +2403,9 @@ impl MapView {
                     Some(s) => mapache_mod_sidewalks::surface_color(Some(s)),
                     None => [0xd0, 0x40, 0xc8],
                 };
-                shapes.push(Shape::line(pts.clone(), Stroke::new(6.0, Color32::from_black_alpha(140).gamma_multiply(fade))));
-                shapes.push(Shape::line(pts, Stroke::new(4.0, crate::theme::rgb(c).gamma_multiply(fade))));
+                let width = self.look.new_halo(ds, w).map_or(4.0, |h| h + 4.0);
+                shapes.push(Shape::line(pts.clone(), Stroke::new(width + 2.0, Color32::from_black_alpha(140).gamma_multiply(fade))));
+                shapes.push(Shape::line(pts, Stroke::new(width, crate::theme::rgb(c).gamma_multiply(fade))));
             }
         }
         let streets = self.ways_to_draw(ds, &ds.ways_in(&self.view_bbox()), 4000, |w| mapache_mod_sidewalks::is_street(ds, w) && ds.tag_pairs(Prim::Way(w)).any(|(k, _)| k.starts_with("sidewalk")));
@@ -4039,6 +4094,34 @@ mod slide_tests {
     }
 
     #[test]
+    fn a_click_on_a_fill_takes_the_smallest_area() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let ring = |b: &mut mapache_core::testkit::Builder, r: f64| {
+            let ns: Vec<NodeIdx> = [(-r, -r), (-r, r), (r, r), (r, -r)].iter().map(|&(la, lo)| b.point(la, lo)).collect();
+            [ns.clone(), vec![ns[0]]].concat()
+        };
+        let park = ring(&mut b, 0.004);
+        let park = b.way(&park, &[("leisure", "park")]);
+        let house = ring(&mut b, 0.0005);
+        let house = b.way(&house, &[("building", "yes")]);
+        let shift = |b: &mut mapache_core::testkit::Builder, r: f64| {
+            let ns: Vec<NodeIdx> = [(-r, -r), (-r, r), (r, r), (r, -r)].iter().map(|&(la, lo)| b.point(la, 0.01 + lo)).collect();
+            [ns.clone(), vec![ns[0]]].concat()
+        };
+        let (outer, inner) = (shift(&mut b, 0.004), shift(&mut b, 0.001));
+        let (outer, inner) = (b.way(&outer, &[]), b.way(&inner, &[]));
+        let mp = b.rel(&[(Prim::Way(outer), "outer"), (Prim::Way(inner), "inner")], &[("type", "multipolygon"), ("landuse", "grass")]);
+        let ds = b.done();
+        let m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0)), center: LatLon::from_degrees(0.0, 0.005).project(), scale: 2.0, ..Default::default() };
+        let at = |lat: f64, lon: f64| m.to_screen(LatLon::from_degrees(lat, lon).project());
+        assert_eq!(m.area_at(&ds, at(0.0, 0.0)), Some(Prim::Way(house)));
+        assert_eq!(m.area_at(&ds, at(0.002, 0.002)), Some(Prim::Way(park)));
+        assert_eq!(m.area_at(&ds, at(0.0025, 0.0125)), Some(Prim::Relation(mp)));
+        assert_eq!(m.area_at(&ds, at(0.0, 0.01)), None, "the hole, an untagged ring");
+        assert_eq!(m.area_at(&ds, at(0.0, 0.005)), None);
+    }
+
+    #[test]
     fn the_selection_set_is_built_only_when_the_selection_changes() {
         let mut m = MapView::default();
         let sel: Vec<Prim> = (0..1000).map(|i| Prim::Node(NodeIdx(i))).collect();
@@ -4237,6 +4320,30 @@ mod area_cells_tests {
             }
             y += 3.0;
         }
+    }
+}
+
+#[cfg(test)]
+mod veil_tests {
+    use super::*;
+    use mapache_core::{Meta, Tags};
+
+    #[test]
+    fn data_without_areas_is_veiled_where_it_is() {
+        let mut ds = DataSet::new();
+        for (i, (lat, lon)) in [(0.001, 0.001), (0.003, 0.004)].into_iter().enumerate() {
+            ds.load_node(Meta { id: i as i64 + 1, version: 1, ..Default::default() }, Tags::default(), LatLon::from_degrees(lat, lon));
+        }
+        let m = MapView { rect: Rect::from_min_size(Pos2::new(0.0, 0.0), Vec2::new(400.0, 300.0)), center: LatLon::from_degrees(0.002, 0.0025).project(), scale: 6.0, ..Default::default() };
+        let l = mapache_editor::Layer::new("file", ds, None);
+        assert!(l.ds.bounds.is_empty() && m.area_cells(&l.ds, true).is_empty(), "no areas: nothing downloaded");
+        let want = m.bbox_rect(&l.ds.data_bbox());
+        let veil = m.veil_cells(&l);
+        assert_eq!(veil.len(), 1);
+        assert!((veil[0].center() - want.center()).length() < 1.0 && (veil[0].size() - want.size()).length() < 2.0, "{veil:?} vs {want:?}");
+        let mut l = l;
+        l.ds.bounds.push(BBox::around([LatLon::from_degrees(0.0, 0.0), LatLon::from_degrees(0.0005, 0.0005)]));
+        assert_eq!(m.veil_cells(&l), m.area_cells(&l.ds, true), "with areas, only the areas");
     }
 }
 

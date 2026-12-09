@@ -55,7 +55,7 @@ estilo de JOSM**.
 | Buscar y reemplazar en etiquetas | `Ctrl+⇧+F` | `⇧⌘F` |
 | Duplicar | `⇧D` | `⇧D` |
 | Eliminar selección | `Supr` / `Retroceso` | `Supr` / `Retroceso` |
-| Deseleccionar / cancelar herramienta | `Esc` | `Esc` |
+| Cerrar el menú o la ventana de delante; si no hay, deseleccionar / cancelar herramienta | `Esc` | `Esc` |
 | Historial de OSM del objeto seleccionado | `H` | `H` |
 | Nueva nota de OSM (con la capa de notas visible) | `N` | `N` |
 

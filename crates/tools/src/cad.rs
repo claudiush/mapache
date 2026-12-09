@@ -90,6 +90,13 @@ fn first_hit(ds: &DataSet, from: EastNorth, to: EastNorth, skip: WayIdx, end: No
     best
 }
 
+fn passed_through(ds: &DataSet, n: NodeIdx, w: WayIdx) -> bool {
+    ds.ways_of(n).any(|o| {
+        let ns = &ds.way(o).nodes;
+        o != w && ds.is_live(Prim::Way(o)) && (ds.way(o).is_closed() || (ns[0] != n && ns[ns.len() - 1] != n))
+    })
+}
+
 pub struct JoinCrossings;
 
 impl Tool for JoinCrossings {
@@ -310,26 +317,38 @@ impl Tool for Trim {
             }
             let reach = proj_m(ds, e, max);
             let mut walked = 0.0;
-            let mut cut: Option<(usize, WayIdx, NodeIdx, NodeIdx, EastNorth)> = None;
+            let mut cut: Option<(usize, Option<(WayIdx, NodeIdx, NodeIdx, EastNorth)>)> = None;
             let k_end = list.len() - 1;
             for k in (1..=k_end).rev() {
                 let (p, q) = (en(ds, list[k]), en(ds, list[k - 1]));
                 if let Some((o, a, b, t, at)) = first_hit(ds, p, q, w, list[k])
-                    && walked + t * dist(p, q) <= reach && !(list[k - 1] == a || list[k - 1] == b)
+                    && walked + t * dist(p, q) <= reach
                 {
-                    cut = Some((k, o, a, b, at));
-                    break;
+                    if list[k - 1] != a && list[k - 1] != b {
+                        cut = Some((k, Some((o, a, b, at))));
+                        break;
+                    }
+                    if passed_through(ds, list[k - 1], w) {
+                        cut = Some((k, None));
+                        break;
+                    }
                 }
                 walked += dist(p, q);
                 if walked > reach {
                     break;
                 }
             }
-            let Some((k, o, a, b, at)) = cut else { continue };
-            let j = junction_on(ds, &mut cmd, &mut pend, o, a, b, at);
+            let Some((k, crossing)) = cut else { continue };
             let removed: Vec<NodeIdx> = list[k..].to_vec();
             list.truncate(k);
-            list.push(j);
+            let j = match crossing {
+                Some((o, a, b, at)) => {
+                    let j = junction_on(ds, &mut cmd, &mut pend, o, a, b, at);
+                    list.push(j);
+                    j
+                }
+                None => list[k - 1],
+            };
             if list.len() < 2 {
                 continue;
             }
@@ -531,6 +550,28 @@ mod tests {
         assert_eq!(&nodes[..2], &[a0, a1]);
         assert_eq!(shared(&ds, wa, wb), vec![nodes[2]]);
         assert!(!ds.node(a2).meta.is_live(), "the overshooting end is gone");
+    }
+
+    #[test]
+    fn trim_cuts_the_overshoot_past_a_shared_node() {
+        let mut b = B::new();
+        let (a0, a1, a2) = (b.point(0.0, -3.0 * D), b.point(0.0, 0.0), b.point(0.0, D));
+        let (b0, b1) = (b.point(-D, 0.0), b.point(D, 0.0));
+        let wa = b.way(&[a0, a1, a2], &[("highway", "service")]);
+        let wb = b.way(&[b0, a1, b1], &[("highway", "residential")]);
+        let mut ds = b.done();
+        let out = Trim.run(&mut ds, &[w(wa)], &Value::Null).unwrap();
+        apply(&mut ds, out);
+        assert_eq!(ds.way(wa).nodes, vec![a0, a1]);
+        assert_eq!(ds.way(wb).nodes, vec![b0, a1, b1], "the road is left as it was");
+        assert!(!ds.node(a2).meta.is_live(), "the overshooting end is gone");
+        let mut b = B::new();
+        let (a0, a1, a2) = (b.point(0.0, -3.0 * D), b.point(0.0, 0.0), b.point(0.0, D));
+        let b0 = b.point(-D, 0.0);
+        let wa = b.way(&[a0, a1, a2], &[("highway", "residential")]);
+        b.way(&[b0, a1], &[("highway", "residential")]);
+        let mut ds = b.done();
+        assert!(Trim.run(&mut ds, &[w(wa)], &Value::Null).is_err());
     }
 
     #[test]

@@ -53,6 +53,13 @@ impl Scroll {
         self
     }
 
+    pub fn back_to_top(mut self, top: bool) -> Self {
+        if top {
+            self.area = self.area.vertical_scroll_offset(0.0);
+        }
+        self
+    }
+
     pub fn stick_to_bottom(mut self, stick: bool) -> Self {
         self.area = self.area.stick_to_bottom(stick);
         self

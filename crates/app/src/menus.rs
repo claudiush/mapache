@@ -109,6 +109,7 @@ pub fn spec(editor: &Editor, keys: &crate::keymap::Keymap) -> Vec<Menu> {
                 item("app.paste_tags", tr("Paste Tags"), Some("Cmd+Shift+V"), Some("clipboard-paste")),
                 Entry::Separator,
                 item("tool.delete", tr("Delete"), None, Some("trash-2")),
+                item("ui.find", tr("Find…"), Some("Cmd+F"), Some("search")),
                 item("app.replace_tags", tr("Find and Replace in Tags…"), Some("Cmd+Shift+F"), Some("replace")),
                 item("selection.clear", tr("Deselect All"), None, Some("x")),
                 Entry::Separator,

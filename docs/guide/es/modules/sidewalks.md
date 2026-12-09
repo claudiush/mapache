@@ -71,7 +71,8 @@ generados empiezan sin tipo definido para que revises cada uno.
 
 - **Vista → Colorear aceras por superficie** pinta las aceras y pasos
   peatonales según su valor de `surface` (en magenta destacan las vías
-  que aún no tienen superficie mapeada).
+  que aún no tienen superficie mapeada). Las nuevas conservan el resaltado
+  de **Resaltar objetos nuevos**, con el color de su superficie alrededor.
 - Con una capa de fotos a pie de calle activa, el panel de la calle
   lista las fotos de Mapillary y Panoramax a menos de 20 m para
   comprobar superficies y bordillos sobre el terreno.

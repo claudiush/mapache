@@ -205,7 +205,7 @@ fn summary_of(ds: &DataSet, p: Prim) -> String {
     if let Some(l) = ds.tag(p, "building:levels") {
         parts.push(format!("Levels: {l}"));
     }
-    match (ds.tag(p, "height"), height_of(ds, p)) {
+    match (ds.tag(p, "height"), drawn_height(ds, p)) {
         (Some(h), _) => parts.push(format!("{} m", h.trim_end_matches('m').trim())),
         (None, Some(h)) => parts.push(format!("≈ {h:.0} m")),
         _ => {}
@@ -213,8 +213,13 @@ fn summary_of(ds: &DataSet, p: Prim) -> String {
     parts.join(" · ")
 }
 
+fn drawn_height(ds: &DataSet, p: Prim) -> Option<f64> {
+    let h = height_of(ds, p);
+    if ds.tag(p, "height").is_some() { h } else { h.map(|_| model::placed(ds, p).top) }
+}
+
 fn range_of(ds: &DataSet, p: Prim) -> String {
-    match (mapache_core::building::base(ds, p), height_of(ds, p)) {
+    match (mapache_core::building::base(ds, p), drawn_height(ds, p)) {
         (b, Some(t)) if b > 0.0 => format!("{b} → {t} m"),
         (b, None) if b > 0.0 => format!("from {b} m"),
         _ => summary_of(ds, p),

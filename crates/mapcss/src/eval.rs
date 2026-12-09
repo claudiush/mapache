@@ -72,7 +72,7 @@ pub fn no_obj(_: &str, _: &[Val]) -> Option<Val> {
 }
 
 pub const FUNCTIONS: &[&str] = &[
-    "tag", "prop", "has_tag_key", "number_of_tags", "concat", "cond", "any", "coalesce", "max", "min", "mod", "num", "to_float", "to_double", "to_int", "round", "str", "tr", "upper", "lower", "trim", "URL_decode", "regexp_match", "get", "split", "count", "uniq_list", "join_list", "tag_regex", "siunit_length", "eval", "println", "replace", "length", "equal", "not", "boolean",
+    "tag", "prop", "has_tag_key", "number_of_tags", "concat", "cond", "any", "coalesce", "max", "min", "mod", "num", "to_float", "to_double", "to_int", "round", "str", "tr", "upper", "lower", "trim", "URL_decode", "regexp_match", "get", "split", "count", "uniq_list", "join_list", "tag_regex", "siunit_length", "eval", "println", "replace", "length", "equal", "not", "boolean", "CRC32_checksum",
 ];
 
 const NULLABLE: &[&str] = &["any", "coalesce", "concat", "cond", "tr", "println", "max", "min", "parent_osm_primitives"];
@@ -394,10 +394,22 @@ pub fn eval(e: &Expr, cx: &Ctx) -> Val {
                 "equal" => Val::Bool(s(0) == s(1)),
                 "not" => Val::Bool(!v.first().is_some_and(Val::truthy)),
                 "boolean" => Val::Bool(v.first().is_some_and(Val::truthy)),
+                "CRC32_checksum" => Val::Num(crc32(s(0).as_bytes()) as f64),
                 _ => (cx.obj)(f, &v).unwrap_or(Val::Null),
             }
         }
     }
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut c = !0u32;
+    for &b in bytes {
+        c ^= b as u32;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+        }
+    }
+    !c
 }
 
 #[cfg(test)]
@@ -419,6 +431,8 @@ mod tests {
         assert_eq!(run("any(tag(missing), tag(ref))", &t), "12");
         assert_eq!(run(r#"tr("{0} lanes", tag(lanes))"#, &t), "3 lanes");
         assert!(parse("concat(").is_err());
+        assert_eq!(run(r#"CRC32_checksum("The quick brown fox jumps over the lazy dog")"#, &t), "1095738169");
+        assert_eq!(run("CRC32_checksum(tag(name))", &t), run(r#"CRC32_checksum("Main")"#, &t));
     }
 
     #[test]

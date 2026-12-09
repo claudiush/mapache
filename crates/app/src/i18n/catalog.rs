@@ -167,6 +167,11 @@ fn code(src: &str) -> String {
     out
 }
 
+fn only_some_builds(path: &Path) -> bool {
+    let src = std::fs::read_to_string(path).unwrap_or_default();
+    src.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("//")).is_some_and(|l| l.starts_with("#![cfg("))
+}
+
 fn collect_rs(dir: &Path, skip_i18n: bool, skip_tests: bool, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -180,6 +185,9 @@ fn collect_rs(dir: &Path, skip_i18n: bool, skip_tests: bool, out: &mut Vec<PathB
                 continue;
             }
             if skip_tests && path.ends_with("tests.rs") {
+                continue;
+            }
+            if only_some_builds(&path) {
                 continue;
             }
             out.push(path);

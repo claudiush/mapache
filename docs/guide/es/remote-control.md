@@ -12,12 +12,15 @@ directamente en Mapache.
 
 - **Abrir una zona o un objeto**: haz clic en el botón de JOSM de un
   sitio web para que Mapache se centre ahí y descargue los datos de
-  openstreetmap.org en su propia capa. Si tienes activado el módulo de
-  otro mapa (como [OpenGeofiction](modules/geofiction.md)), los enlaces
-  de sus sitios cambian a su modo y cargan sus datos. Si un enlace no
-  indica de qué sitio procede, en el modo de otro mapa se asume que
-  pertenece a ese mapa, y en modo normal Mapache te pregunta a cuál
-  corresponde.
+  openstreetmap.org. Como cualquier descarga, van a la capa activa si
+  está vacía (como la que trae Mapache al abrirse) o ya tiene datos de
+  openstreetmap.org, y a una capa nueva si tiene datos de otro origen,
+  como el servidor de desarrollo; el enlace también puede pedir una capa
+  nueva. Si tienes activado el módulo de otro mapa (como
+  [OpenGeofiction](modules/geofiction.md)), los enlaces de sus sitios
+  cambian a su modo y cargan sus datos. Si un enlace no indica de qué
+  sitio procede, en el modo de otro mapa se asume que pertenece a ese
+  mapa, y en modo normal Mapache te pregunta a cuál corresponde.
 - **Avisos de seguridad**: los enlaces que solo acercan el mapa o
   descargan datos se ejecutan al instante. Los que modifican datos o
   abren recursos externos (añadir etiquetas u objetos, importar datos,

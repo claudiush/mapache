@@ -475,7 +475,7 @@ fn heatmap(ui: &mut egui::Ui, t: &mut AnalysisTab, ds: &DataSet, packs: &[std::s
                 });
             }
         });
-        let r = ui.add(egui::Slider::new(&mut t.heatmap_opacity, 10..=90).suffix(" %").text(tr("Opacity"))).on_hover_text(tr("How opaque the cells are. Lower it to see the map under them"));
+        let r = crate::theme::percent_slider(ui, &mut t.heatmap_opacity, 10..=90, tr("Opacity")).on_hover_text(tr("How opaque the cells are. Lower it to see the map under them"));
         t.heatmap_opacity_changed |= r.changed();
         t.heatmap_opacity_done |= r.drag_stopped() || (r.changed() && !r.dragged());
     }
@@ -656,7 +656,7 @@ pub fn tab(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, 
                 MapMeasure::Rating(pk, pr) => serde_json::json!({ "measure": "rating", "pack": pk, "profile": pr }),
             });
             let mut export = |name: &str, ext: &str, filter: &str, grid: bool| {
-                let Some(path) = rfd::FileDialog::new().set_file_name(format!("{name}.{ext}")).add_filter(filter, &[ext]).save_file() else { return };
+                let Some(path) = crate::file_dialog::FileDialog::new().set_file_name(format!("{name}.{ext}")).add_filter(filter, &[ext]).save_file() else { return };
                 let mut p = serde_json::json!({ "path": path.to_string_lossy(), "format": ext, "area": area });
                 if grid && let (Some(m), Some(obj)) = (&measure, p.as_object_mut()) {
                     if let Some(mo) = m.as_object() {
@@ -690,7 +690,7 @@ pub fn tab(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, 
             }
         });
         if ui.add(egui::Button::new(centred(&labels[1])).min_size(size(1)).wrap_mode(egui::TextWrapMode::Extend)).on_hover_text(tr("Compare with an earlier JSON export of the same area, to see what changed since")).clicked()
-            && let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file()
+            && let Some(path) = crate::file_dialog::FileDialog::new().add_filter("JSON", &["json"]).pick_file()
         {
             let got = std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|text| mapache_mod_analysis::compare::Figures::read(&text));
             (t.before, t.before_error) = match got {
