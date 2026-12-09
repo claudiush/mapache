@@ -68,16 +68,20 @@ pub fn bbox_param(params: &serde_json::Value, key: &str) -> Result<Option<mapach
 
 pub fn prim_param(ds: &DataSet, params: &serde_json::Value, key: &str) -> Result<Option<Prim>, String> {
     let Some(v) = params.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
-    let s = v.as_str().ok_or_else(|| format!("\"{key}\" is an id like \"w12\""))?;
+    live_prim(ds, v, key).map(Some)
+}
+
+fn live_prim(ds: &DataSet, v: &serde_json::Value, key: &str) -> Result<Prim, String> {
+    let s = v.as_str().ok_or_else(|| format!("\"{key}\" takes ids like \"w12\""))?;
     let id: mapache_core::OsmId = s.parse()?;
-    ds.find_live(id).map(Some).ok_or_else(|| format!("{s} isn't on the map"))
+    ds.find_live(id).ok_or_else(|| format!("{s} isn't on the map"))
 }
 
 pub fn prims_param(ds: &DataSet, sel: &[Prim], params: &serde_json::Value, key: &str) -> Result<Vec<Prim>, String> {
     let out: Vec<Prim> = match params.get(key).filter(|v| !v.is_null()) {
         Some(v) => {
             let list = v.as_array().filter(|l| !l.is_empty()).ok_or_else(|| format!("\"{key}\" is a list of ids like [\"w12\"]"))?;
-            list.iter().map(|id| prim_param(ds, &serde_json::json!({ "id": id }), "id").and_then(|p| p.ok_or_else(|| format!("\"{key}\" is a list of ids")))).collect::<Result<_, _>>()?
+            list.iter().map(|v| live_prim(ds, v, key)).collect::<Result<_, _>>()?
         }
         None => sel.to_vec(),
     };

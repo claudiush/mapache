@@ -171,7 +171,7 @@ struct App {
     changesets: changesets_ui::ChangesetsWindow,
     to_upload: throttle::Throttled<(u64, u64), bool>,
     applicable: std::cell::RefCell<Option<(ApplicableKey, Vec<&'static str>)>>,
-    shape_areas: std::cell::RefCell<(Option<SelectionKey>, Vec<String>)>,
+    shape_areas: std::cell::RefCell<ShapeAreas>,
     view3d: view3d::View3d,
     shapes_win: shapes_ui::ShapesWindow,
     shapes_reopen: bool,
@@ -187,7 +187,7 @@ struct App {
     settings_win: settings_ui::SettingsWindow,
     hovered_tool: Option<String>,
     radial_shown: Option<radial::Shown>,
-    preview: Option<((String, Vec<Prim>, u64), Result<Command, String>)>,
+    preview: Option<((String, u64, u64), Result<Command, String>)>,
     preview_asked: Option<String>,
     had_focus: bool,
     focus_seen: Option<egui::Id>,
@@ -287,21 +287,28 @@ fn menu_ids(menus: &[menus::Menu]) -> Vec<String> {
 }
 
 type ToolEntry = (String, String, Option<String>, &'static str);
-type ApplicableKey = (SelectionKey, usize);
+type ApplicableKey = (SelectionKey, u64);
 
+#[derive(Default)]
+struct ShapeAreas {
+    key: Option<SelectionKey>,
+    any: bool,
+    ids: Option<Vec<String>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct SelectionKey {
-    layer: u64,
     generation: u64,
-    selection: Vec<Prim>,
+    selection: u64,
 }
 
 impl SelectionKey {
     fn of(l: &mapache_editor::Layer) -> Self {
-        SelectionKey { layer: l.uid, generation: l.ds.generation(), selection: l.selection.clone() }
+        SelectionKey { generation: l.ds.generation(), selection: l.selection_version() }
     }
 
     fn fits(&self, l: &mapache_editor::Layer, any_data: bool) -> bool {
-        self.layer == l.uid && (any_data || self.generation == l.ds.generation()) && self.selection[..] == l.selection[..]
+        self.selection == l.selection_version() && (any_data || self.generation == l.ds.generation())
     }
 }
 
@@ -800,7 +807,7 @@ impl App {
                 }
                 let ends = |e: &Editor| -> Result<(Prim, Prim), String> {
                     let l = e.layer().ok_or("no data open")?;
-                    let from = call.params["ids"].get(0).and_then(Value::as_str).map(|s| e.resolve(s)).transpose()?.or(l.selection.first().copied()).ok_or("nothing selected")?;
+                    let from = call.params["ids"].get(0).and_then(Value::as_str).map(|s| e.resolve(s)).transpose()?.or(l.selection().first().copied()).ok_or("nothing selected")?;
                     let to = e.resolve(call.params["target"].as_str().unwrap_or_default())?;
                     Ok((from, to))
                 };
@@ -960,7 +967,7 @@ impl App {
             call.params = p.clone();
         }
         let selection_before: Vec<String> = match self.editor.layer() {
-            Some(l) if tool.is_some() => l.ds.id_strings(l.selection.iter().copied()),
+            Some(l) if tool.is_some() => l.ds.id_strings(l.selection().iter().copied()),
             _ => Vec::new(),
         };
         let is_open = call.action == "file.open";
@@ -1368,19 +1375,19 @@ impl App {
         use mapache_core::filter::Visibility;
         let Some(l) = self.editor.layer() else { return (0, 0) };
         let key = (l.uid, l.ds.generation(), self.editor.view.version);
+        let held = self.ctx.input(|i| i.pointer.any_down());
         if let Some((k, counts)) = self.filtered
-            && k == key
+            && (k == key || held && (k.0, k.2) == (key.0, key.2))
         {
             return counts;
         }
-        let mut f = self.editor.view.filters.clone();
-        f.only = Default::default();
+        let f = &self.editor.view.filters;
         let ds = &l.ds;
         let (mut hidden, mut dimmed) = (0, 0);
         let nodes = ds.node_indices().filter(|&n| !ds.tags(Prim::Node(n)).is_empty() || ds.is_standalone(n)).map(Prim::Node);
         let prims = nodes.chain(ds.way_indices().map(Prim::Way)).chain(ds.relation_indices().map(Prim::Relation));
         for p in prims.filter(|&p| ds.is_live(p)) {
-            match f.visibility(ds, p) {
+            match f.visibility_apart_from_focus(ds, p) {
                 Visibility::Hidden => hidden += 1,
                 Visibility::Dimmed => dimmed += 1,
                 Visibility::Normal => {}
@@ -1804,7 +1811,7 @@ impl App {
             let b = self.map.view_bbox();
             (b.min.lat, b.min.lon, b.max.lat, b.max.lon).hash(&mut h);
             if let Some(l) = self.editor.layer() {
-                (l.uid, &l.selection).hash(&mut h);
+                l.selection_version().hash(&mut h);
             }
             h.finish()
         };
@@ -2050,8 +2057,7 @@ impl App {
     }
 
     fn view3d_place(&self) -> LatLon {
-        let sel = self.editor.selection().to_vec();
-        let b = self.editor.layer().map(|l| l.ds.bbox_of(&sel)).unwrap_or(BBox::EMPTY);
+        let b = self.editor.layer().map(|l| l.ds.bbox_of(l.selection())).unwrap_or(BBox::EMPTY);
         if b.is_empty() {
             LatLon::from_en(self.map.center)
         } else {
@@ -2203,7 +2209,7 @@ impl App {
     }
 
     fn selected_ids(&self) -> Vec<String> {
-        self.editor.layer().map(|l| l.ds.id_strings(l.selection.iter().copied())).unwrap_or_default()
+        self.editor.layer().map(|l| l.ds.id_strings(l.selection().iter().copied())).unwrap_or_default()
     }
 
     fn set_view(&mut self, lat: f64, lon: f64, scale: f64) {
@@ -2291,7 +2297,7 @@ impl App {
         match id {
             "app.save" | "app.save_as" | "app.export_journal" | "app.replace_tags" | "view.zoom_data" => self.editor.layer().is_some(),
             "app.review" | "app.export_changes" => self.has_upload(),
-            "app.review_selection" => self.has_upload() && self.editor.layer().is_some_and(|l| !l.selection.is_empty()),
+            "app.review_selection" => self.has_upload() && self.editor.layer().is_some_and(|l| !l.selection().is_empty()),
             "app.download_view" => self.map.scale < 60.0,
             "app.buildings_3d" => self.editor.has_3d(),
             "app.download_selected_polygon" => self.editor.selected_feature().is_some_and(|f| f.is_area()),
@@ -2408,7 +2414,7 @@ impl App {
             "view.isolate" => {
                 let ids: Vec<String> = self.selected_ids();
                 let same = self.editor.layer().is_some_and(|l| {
-                    let mut a: Vec<_> = l.selection.iter().map(|&p| l.ds.osm_id(p)).collect();
+                    let mut a: Vec<_> = l.selection().iter().map(|&p| l.ds.osm_id(p)).collect();
                     let mut b = self.editor.view.filters.only.to_vec();
                     a.sort();
                     b.sort();
@@ -2769,7 +2775,7 @@ impl App {
     }
 
     fn zoom_to_selection(&mut self) {
-        let mut b = self.editor.layer().map(|l| l.ds.bbox_of(&l.selection)).unwrap_or(BBox::EMPTY);
+        let mut b = self.editor.layer().map(|l| l.ds.bbox_of(l.selection())).unwrap_or(BBox::EMPTY);
         if b.is_empty()
             && let Some(f) = self.editor.selected_feature()
         {
@@ -2779,7 +2785,7 @@ impl App {
             self.set_status(tr("Nothing selected to zoom to").into());
             return;
         }
-        let sel = self.editor.layer().map(|l| l.selection.clone()).unwrap_or_default();
+        let sel = self.editor.layer().map(|l| l.selection().to_vec()).unwrap_or_default();
         self.view3d.look_at(&b, &sel);
         self.frame(b);
     }
@@ -2925,7 +2931,7 @@ impl App {
             return;
         }
         let Some(l) = self.editor.layer() else { return };
-        let key = (format!("{tool}|{params}"), l.selection.clone(), l.ds.generation());
+        let key = (format!("{tool}|{params}"), l.selection_version(), l.ds.generation());
         if self.preview.as_ref().is_some_and(|(k, _)| *k == key) {
             return;
         }
@@ -2938,7 +2944,7 @@ impl App {
             *self.applicable.borrow_mut() = None;
             return;
         };
-        let tools = self.editor.tools().len();
+        let tools = self.editor.tools_version();
         let held = self.ctx.input(|i| i.pointer.any_down());
         let fresh = self.applicable.borrow().as_ref().is_some_and(|((k, n), _)| k.fits(l, held) && *n == tools);
         if !fresh {
@@ -2947,27 +2953,37 @@ impl App {
         }
     }
 
-    fn shape_areas(&self) -> std::cell::Ref<'_, Vec<String>> {
+    fn has_shape_areas(&self) -> bool {
         let l = self.editor.layer();
-        let fresh = self.shape_areas.borrow().0.as_ref().is_some_and(|k| l.is_some_and(|l| k.fits(l, false)));
+        let held = self.ctx.input(|i| i.pointer.any_down());
+        let fresh = self.shape_areas.borrow().key.as_ref().is_some_and(|k| l.is_some_and(|l| k.fits(l, held)));
         if !fresh {
             *self.shape_areas.borrow_mut() = match l {
-                Some(l) => (Some(SelectionKey::of(l)), l.ds.id_strings(mapache_mod_shapes::existing::areas_of(&l.ds, &l.selection))),
+                Some(l) => ShapeAreas { key: Some(SelectionKey::of(l)), any: mapache_mod_shapes::existing::openable(&l.ds, l.selection()), ids: None },
                 None => Default::default(),
             };
         }
-        std::cell::Ref::map(self.shape_areas.borrow(), |c| &c.1)
+        self.shape_areas.borrow().any
+    }
+
+    fn shape_areas(&self) -> std::cell::Ref<'_, [String]> {
+        if self.has_shape_areas() && self.shape_areas.borrow().ids.is_none()
+            && let Some(l) = self.editor.layer()
+        {
+            self.shape_areas.borrow_mut().ids = Some(l.ds.id_strings(mapache_mod_shapes::existing::areas_of(&l.ds, l.selection())));
+        }
+        std::cell::Ref::map(self.shape_areas.borrow(), |c| c.ids.as_deref().unwrap_or(&[]))
     }
 
     fn tool_applies(&self, id: &str) -> bool {
+        self.refresh_tool_checks();
         self.applicable.borrow().as_ref().is_some_and(|(_, ids)| ids.contains(&id))
     }
 
     fn tool_groups(&self) -> Vec<Vec<ToolEntry>> {
-        if self.editor.layer().is_none_or(|l| l.selection.is_empty()) {
+        if self.editor.layer().is_none_or(|l| l.selection().is_empty()) {
             return Vec::new();
         }
-        self.refresh_tool_checks();
         let mut groups = Vec::new();
         let mut delete = Vec::new();
         for (_, list) in self.editor.tool_sections() {
@@ -2997,7 +3013,7 @@ impl App {
 
     fn photos_along_selection(&self) -> Vec<(usize, String)> {
         let Some(l) = self.editor.layer() else { return Vec::new() };
-        let [mapache_core::Prim::Way(w)] = l.selection[..] else { return Vec::new() };
+        let [mapache_core::Prim::Way(w)] = l.selection()[..] else { return Vec::new() };
         if self.photos.photos.is_empty() || !mapache_mod_sidewalks::is_street(&l.ds, w) {
             return Vec::new();
         }
@@ -3025,7 +3041,7 @@ impl App {
         let session = self.session_path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| tr("Untitled").to_string(), |s| s.to_string_lossy().into_owned());
         let title = match self.editor.layer() {
             Some(l) => {
-                let picked = match l.selection.as_slice() {
+                let picked = match l.selection() {
                     [] => String::new(),
                     [p] => match l.ds.name_or_ref(*p) {
                         Some(name) => format!(" | {}: {name}", l.ds.osm_id(*p)),
@@ -3958,7 +3974,6 @@ impl eframe::App for App {
         self.poll_wikidata_facts();
         self.map.loading = self.loading.is_some();
         self.refresh_upload(&ctx);
-        self.refresh_tool_checks();
         #[cfg(target_os = "macos")]
         {
             for id in self.native_menu.poll() {
@@ -3982,17 +3997,14 @@ impl eframe::App for App {
                     }
                 }
             }
-            let states: Vec<(String, bool)> = self
+            let states: rustc_hash::FxHashMap<&str, bool> = self
                 .menus
                 .iter()
                 .flat_map(|m| &m.entries)
-                .filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.clone()) } else { None })
-                .map(|id| {
-                    let on = self.can_run(&id);
-                    (id, on)
-                })
+                .filter_map(|e| if let menus::Entry::Item { id, .. } = e { Some(id.as_str()) } else { None })
+                .map(|id| (id, self.can_run(id)))
                 .collect();
-            self.native_menu.sync_enabled(|id| states.iter().find(|(i, _)| i == id).is_none_or(|(_, on)| *on));
+            self.native_menu.sync_enabled(|id| states.get(id).is_none_or(|on| *on));
             self.native_menu.sync_checked(|id| self.toggle_state(id));
         }
         self.handle_keys(&ctx);
@@ -4057,10 +4069,7 @@ impl eframe::App for App {
                 }
                 if shapes_on {
                     let open = self.shapes_win.open;
-                    let to_edit = {
-                        let areas = self.shape_areas();
-                        !areas.is_empty() && !(open && self.shapes_win.sources() == &areas[..])
-                    };
+                    let to_edit = self.has_shape_areas() && !(open && *self.shapes_win.sources() == *self.shape_areas());
                     let tip = if to_edit { tr("Edit the selection precisely") } else { tr("Precision shapes") };
                     let b = egui::Button::new(RichText::new(icons::icon("drafting-compass")).size(theme::size::ICON + 1.0)).selected(open).min_size(Vec2::new(28.0, 28.0));
                     if ui.add(b).on_hover_text(tip).clicked() {
@@ -4182,7 +4191,7 @@ impl eframe::App for App {
             let strong = ui.visuals().strong_text_color();
             let middle: Option<RichText> = self.editor.layer().and_then(|l| {
                 let hovered = self.map.hover_ll.and(self.map.hover).map(|h| h.prim()).filter(|&p| l.ds.is_live(p));
-                match (hovered, &l.selection[..]) {
+                match (hovered, l.selection()) {
                     (Some(p), _) | (None, &[p]) if l.ds.is_live(p) => Some(RichText::new(view3d::pointed_name(&l.ds, p)).color(strong)),
                     (None, sel) if sel.len() > 1 => Some(RichText::new(i18n::trn("{n} selected", "{n} selected", sel.len()))),
                     _ => None,
@@ -4962,11 +4971,10 @@ impl eframe::App for App {
             self.notes.new_at = Some(at);
             self.set_status(tr("Write the note; Move pin to put it elsewhere").into());
         }
-        let hover = self.map.highlight.clone();
         let room = egui::Rect::from_min_max(egui::pos2(ctx.content_rect().left(), self.room_top), egui::pos2(ctx.content_rect().right(), self.room_bottom));
         self.view3d.room = room;
         self.shapes_win.room = room;
-        calls.extend(self.view3d.ui(&ctx, &self.editor, frame.wgpu_render_state(), &hover, LatLon::from_en(self.map.center), &mut self.imagery));
+        calls.extend(self.view3d.ui(&ctx, &self.editor, frame.wgpu_render_state(), &self.map.highlight, LatLon::from_en(self.map.center), &mut self.imagery));
         if let Some(at) = self.view3d.map_to.take() {
             self.map.center = at.project();
         }

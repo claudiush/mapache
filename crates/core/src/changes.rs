@@ -32,8 +32,8 @@ impl DataSet {
     pub(crate) fn with_changes<R>(&self, f: impl FnOnce(&Changes) -> R) -> R {
         let mut cache = self.changes_cache.lock().unwrap_or_else(|e| e.into_inner());
         match &*cache {
-            Some((g, c)) if *g == self.generation => f(c),
-            _ => f(&cache.insert((self.generation, self.work_out_changes())).1),
+            Some((g, c)) if *g == self.generation() => f(c),
+            _ => f(&cache.insert((self.generation(), self.work_out_changes())).1),
         }
     }
 
@@ -148,7 +148,7 @@ impl DataSet {
             }
             self.changed.insert(p);
         }
-        self.generation += 1;
+        self.generation = crate::dataset::Generation::next();
     }
 
     fn reassign_id(&mut self, p: Prim, old: i64, new: i64) {

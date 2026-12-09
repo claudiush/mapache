@@ -42,6 +42,7 @@ settings view.
 | Zoom in / out | `+` (or `=`) / `−` | `+` (or `=`) / `−` |
 | Pan the map | Right or middle drag, `Space` + drag, arrow keys | Right or middle drag, `Space` + drag, arrow keys |
 | Show or hide roads with lanes (Lanes module) | `V` | `V` |
+| Turn view filters off and on | `⇧F` | `⇧F` |
 
 ## Editing and selection
 

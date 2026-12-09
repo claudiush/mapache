@@ -256,7 +256,10 @@ pub fn inspect(ds: &DataSet, sel: &[Prim]) -> Option<Inspector> {
 
     let mut rows = Vec::new();
     let mut issues = Vec::new();
-    for &p in sel {
+    for &p in sel.iter().take(200) {
+        if issues.len() >= 8 {
+            break;
+        }
         checks::check(ds, p, &mut issues);
     }
     for i in issues.iter().take(8) {

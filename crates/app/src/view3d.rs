@@ -123,6 +123,13 @@ impl Tile {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lit {
+    No,
+    Selected,
+    Hovered,
+}
+
 struct Framing {
     lo: [f32; 2],
     hi: [f32; 2],
@@ -139,7 +146,8 @@ impl Framing {
         let mut add = |a: f32, b: f32| z = Some(z.map_or((a, b), |(lo, hi)| (lo.min(a), hi.max(b))));
         for t in tiles {
             let apart = t.hi[0] < self.lo[0] || t.lo[0] > self.hi[0] || t.hi[1] < self.lo[1] || t.lo[1] > self.hi[1];
-            if apart && !self.sel.iter().any(|p| t.prims.contains(p)) {
+            let holds = || if self.sel.len() < t.prims.len() { self.sel.iter().any(|p| t.prims.contains(p)) } else { t.prims.iter().any(|p| self.sel.contains(p)) };
+            if apart && !holds() {
                 continue;
             }
             for (lo, hi) in &t.blocks {
@@ -191,7 +199,12 @@ pub struct View3d {
     gpu_tiles: FxHashMap<TileId, u64>,
     back_key: Option<u64>,
     framing: Option<Framing>,
-    hover: Vec<Prim>,
+    hover: FxHashSet<Prim>,
+    hover_from: (Vec<Prim>, u64),
+    part_of: FxHashMap<Prim, Prim>,
+    parts_version: u64,
+    selected: (Option<u64>, FxHashSet<Prim>, u64),
+    tile_lit: std::cell::RefCell<FxHashMap<TileId, ((u64, u64, u64), u64)>>,
     pointed: Option<Prim>,
     below: bool,
     layers: BTreeMap<String, bool>,
@@ -247,7 +260,12 @@ impl Default for View3d {
             gpu_tiles: Default::default(),
             back_key: None,
             framing: None,
-            hover: Vec::new(),
+            hover: Default::default(),
+            hover_from: (Vec::new(), 0),
+            part_of: Default::default(),
+            parts_version: 0,
+            selected: (None, Default::default(), 0),
+            tile_lit: Default::default(),
             pointed: None,
             below: std::env::var("MAPACHE_3D_BELOW").is_ok_and(|v| !v.is_empty()),
             layers: std::env::var("MAPACHE_3D_LAYERS").map(|v| ORDER.iter().map(|&id| (id.to_string(), v.split(',').any(|x| x.trim() == id))).collect()).unwrap_or_default(),
@@ -337,6 +355,12 @@ impl View3d {
     fn forget(&mut self) {
         self.datum = None;
         self.tiles.clear();
+        self.part_of.clear();
+        self.parts_version += 1;
+        self.tile_lit.get_mut().clear();
+        self.selected = (None, Default::default(), self.selected.2 + 1);
+        self.hover = Default::default();
+        self.hover_from = (Vec::new(), self.parts_version);
         self.jobs.clear();
         self.gpu_tiles.clear();
         if let Some(g) = self.gpu.as_mut() {
@@ -350,7 +374,7 @@ impl View3d {
         if !left.is_zero() {
             return Some(left);
         }
-        if !self.tiles.is_empty() || !self.jobs.is_empty() {
+        if !self.tiles.is_empty() || !self.jobs.is_empty() || !self.selected.1.is_empty() || !self.hover.is_empty() {
             self.forget();
         }
         if let Some(t) = self.terrain.as_mut() {
@@ -600,6 +624,51 @@ impl View3d {
         self.target = [p[0], p[1], self.ground_h + lift];
     }
 
+    fn learn_parts(&mut self, ds: &mapache_core::DataSet, prims: &FxHashSet<Prim>) {
+        use mapache_mod_buildings::{building_of, kind, Kind};
+        let mut changed = false;
+        for &p in prims {
+            let owner = match p {
+                Prim::Way(w) if ds.is_live(p) && kind(ds, p) == Some(Kind::Part) => building_of(ds, w).filter(|&b| kind(ds, b) == Some(Kind::Building)),
+                _ => None,
+            };
+            let was = match owner {
+                Some(b) => self.part_of.insert(p, b),
+                None => self.part_of.remove(&p),
+            };
+            changed |= was != owner;
+        }
+        if changed {
+            self.parts_version += 1;
+        }
+    }
+
+    fn lit_of(&self, selection: &FxHashSet<Prim>, p: Prim) -> Lit {
+        if self.hover.contains(&p) {
+            Lit::Hovered
+        } else if self.lit_by(selection, p) {
+            Lit::Selected
+        } else {
+            Lit::No
+        }
+    }
+
+    fn lit_by(&self, set: &FxHashSet<Prim>, p: Prim) -> bool {
+        set.contains(&p) || self.part_of.get(&p).is_some_and(|b| set.contains(b))
+    }
+
+    fn selected_in(&self, id: TileId, t: &Tile, selection: &FxHashSet<Prim>) -> u64 {
+        let key = (t.version, self.selected.2, self.parts_version);
+        if let Some(&(k, sum)) = self.tile_lit.borrow().get(&id)
+            && k == key
+        {
+            return sum;
+        }
+        let sum = t.prims.iter().filter(|&&p| self.lit_by(selection, p)).fold(0u64, |a, p| a.wrapping_add(crate::cache::hash_of(p)));
+        self.tile_lit.borrow_mut().insert(id, (key, sum));
+        sum
+    }
+
     fn shown_meshes(&self) -> impl Iterator<Item = &Mesh3d> {
         self.shown.iter().filter_map(|id| self.tiles.get(id)).flat_map(|t| &t.meshes).filter(|m| self.layer_on(m.layer))
     }
@@ -759,7 +828,11 @@ impl View3d {
                 Ok(meshes) => {
                     let j = self.jobs.swap_remove(i);
                     self.versions += 1;
-                    self.tiles.insert(j.id, Tile::new(meshes, j.level, j.outdated, self.versions, j.grounded));
+                    let tile = Tile::new(meshes, j.level, j.outdated, self.versions, j.grounded);
+                    if let Some(l) = editor.layer() {
+                        self.learn_parts(&l.ds, &tile.prims);
+                    }
+                    self.tiles.insert(j.id, tile);
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     let j = self.jobs.swap_remove(i);
@@ -827,6 +900,7 @@ impl View3d {
             for (_, id) in far.into_iter().take(self.tiles.len() - keep) {
                 self.tiles.remove(&id);
                 self.gpu_tiles.remove(&id);
+                self.tile_lit.get_mut().remove(&id);
                 if let Some(g) = self.gpu.as_mut() {
                     g.drop_tile(id);
                 }
@@ -839,15 +913,6 @@ impl View3d {
 
     #[allow(clippy::too_many_arguments)]
     pub fn ui(&mut self, ctx: &egui::Context, editor: &Editor, rs: Option<&egui_wgpu::RenderState>, hover: &[Prim], map: LatLon, imagery: &mut crate::imagery::Imagery) -> Vec<ActionCall> {
-        let mut lit: Vec<Prim> = hover.to_vec();
-        lit.extend(self.pointed);
-        if let Some(l) = editor.layer() {
-            lit = with_parts(&l.ds, &lit);
-        }
-        if self.hover != lit {
-            self.hover = lit;
-            ctx.request_repaint();
-        }
         let mut out = Vec::new();
         self.earth = editor.on_earth();
         if self.open {
@@ -899,6 +964,17 @@ impl View3d {
             self.all_stale();
         }
         self.make_tiles(ctx, editor);
+        let same = self.hover_from.1 == self.parts_version && self.hover_from.0.len() == hover.len() + usize::from(self.pointed.is_some()) && self.hover_from.0.iter().copied().eq(hover.iter().copied().chain(self.pointed));
+        if !same {
+            let from: Vec<Prim> = hover.iter().copied().chain(self.pointed).collect();
+            let mut lit: FxHashSet<Prim> = from.iter().copied().collect();
+            if !lit.is_empty() {
+                let parts: Vec<Prim> = self.part_of.iter().filter(|(_, b)| lit.contains(*b)).map(|(&p, _)| p).collect();
+                lit.extend(parts);
+            }
+            self.hover_from = (from, self.parts_version);
+            self.hover = lit;
+        }
         if self.separate && !self.embed_only && !ctx.embed_viewports() {
             let start = *self.window_start.get_or_insert(self.window_rect);
             let builder = egui::ViewportBuilder::default().with_title(tr("3D view")).with_min_inner_size([480.0, 320.0]);
@@ -1028,8 +1104,12 @@ impl View3d {
         let size = (ui.available_size() - Vec2::new(0.0, line)).max(Vec2::new(200.0, 160.0));
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
         self.camera(ui, &resp);
-        let selection: Vec<Prim> = with_parts(&l.ds, &l.selection);
+        if self.selected.0 != Some(l.selection_version()) {
+            self.selected = (Some(l.selection_version()), l.selection().iter().copied().collect(), self.selected.2 + 1);
+        }
+        let selection = std::mem::take(&mut self.selected.1);
         let picked = self.paint(ui, rect, &selection, resp.hover_pos().filter(|_| self.select), rs, &l.ds, imagery);
+        self.selected.1 = selection;
         if picked != self.pointed {
             self.pointed = picked;
             ui.ctx().request_repaint();
@@ -1142,11 +1222,11 @@ impl View3d {
         Cam { eye, f, right, up, focal: rect.height().min(rect.width()) * 0.9, rect }
     }
 
-    fn color(&self, t: &Tri3d, layer: &str, selection: &[Prim], accent: Color32) -> Color32 {
-        self.color_lit(t, layer, selection, accent, norm(normal(&t.p)))
+    fn color(&self, t: &Tri3d, layer: &str, selection: &FxHashSet<Prim>, accent: Color32) -> Color32 {
+        self.color_lit(t, layer, self.lit_of(selection, t.prim), accent, norm(normal(&t.p)))
     }
 
-    fn color_lit(&self, t: &Tri3d, layer: &str, selection: &[Prim], accent: Color32, n: [f32; 3]) -> Color32 {
+    fn color_lit(&self, t: &Tri3d, layer: &str, lit: Lit, accent: Color32, n: [f32; 3]) -> Color32 {
         let light = norm(LIGHT);
         let base = match self.mode {
             Mode::Shaded => shade(layer, t.face, t.color),
@@ -1154,29 +1234,27 @@ impl View3d {
         };
         let col = scale(base, 0.55 + 0.45 * dot(n, light).abs());
         let col = if self.guessed && t.guessed { col.lerp_to_gamma(GUESS, 0.55) } else { col };
-        let col = if self.hover.contains(&t.prim) {
-            col.lerp_to_gamma(HOVER, 0.55)
-        } else if selection.contains(&t.prim) {
-            col.lerp_to_gamma(accent, 0.45)
-        } else {
-            col
+        let col = match lit {
+            Lit::Hovered => col.lerp_to_gamma(HOVER, 0.55),
+            Lit::Selected => col.lerp_to_gamma(accent, 0.45),
+            Lit::No => col,
         };
         if t.under { col.lerp_to_gamma(Color32::from_rgb(0x40, 0x46, 0x50), 0.6) } else { col }
     }
 
-    fn edge_color(&self, e: &Edge3d, selection: &[Prim], ink: Color32, floor_ink: Color32) -> Color32 {
+    fn edge_color(&self, e: &Edge3d, selection: &FxHashSet<Prim>, ink: Color32, floor_ink: Color32) -> Color32 {
         if e.floor {
             floor_ink
         } else if self.mode == Mode::Wireframe && self.hover.contains(&e.prim) {
             HOVER
-        } else if self.mode == Mode::Wireframe && selection.contains(&e.prim) {
+        } else if self.mode == Mode::Wireframe && self.lit_by(selection, e.prim) {
             SELECTED
         } else {
             ink
         }
     }
 
-    fn tile_geometry(&self, t: &Tile, selection: &[Prim], ink: Color32, floor_ink: Color32, ground_colour: Color32) -> Geometry {
+    fn tile_geometry(&self, t: &Tile, selection: &FxHashSet<Prim>, ink: Color32, floor_ink: Color32, ground_colour: Color32) -> Geometry {
         let v = Vert::new;
         let light = norm(LIGHT);
         let ground: Vec<Vert> = t
@@ -1196,25 +1274,30 @@ impl View3d {
         let mut lit = Vec::new();
         for m in t.meshes.iter().filter(|m| self.drawn(m.layer)) {
             if self.mode != Mode::Wireframe {
-                let vs = m.tris.iter().enumerate().flat_map(|(k, t)| match m.normals.get(k) {
-                    Some(ns) => [0, 1, 2].map(|i| v(t.p[i], self.color_lit(t, m.layer, selection, SELECTED, ns[i]))),
-                    None => {
-                        let c = self.color(t, m.layer, selection, SELECTED);
-                        t.p.map(|p| v(p, c))
-                    }
-                });
-                if m.flat {
-                    match flat.iter_mut().find(|f| f.0 == m.order) {
-                        Some(f) => f.1.extend(vs),
-                        None => flat.push((m.order, vs.collect())),
-                    }
-                } else {
-                    let start = tris.len();
-                    tris.extend(vs);
-                    for (k, tr) in m.tris.iter().enumerate() {
-                        if self.hover.contains(&tr.prim) || selection.contains(&tr.prim) {
-                            lit.extend_from_slice(&tris[start + 3 * k..start + 3 * k + 3]);
+                let out: &mut Vec<Vert> = if m.flat {
+                    let k = match flat.iter().position(|f| f.0 == m.order) {
+                        Some(k) => k,
+                        None => {
+                            flat.push((m.order, Vec::new()));
+                            flat.len() - 1
                         }
+                    };
+                    &mut flat[k].1
+                } else {
+                    &mut tris
+                };
+                for (k, tr) in m.tris.iter().enumerate() {
+                    let l = self.lit_of(selection, tr.prim);
+                    let vs = match m.normals.get(k) {
+                        Some(ns) => [0, 1, 2].map(|i| v(tr.p[i], self.color_lit(tr, m.layer, l, SELECTED, ns[i]))),
+                        None => {
+                            let c = self.color_lit(tr, m.layer, l, SELECTED, norm(normal(&tr.p)));
+                            tr.p.map(|p| v(p, c))
+                        }
+                    };
+                    out.extend_from_slice(&vs);
+                    if !m.flat && l != Lit::No {
+                        lit.extend_from_slice(&vs);
                     }
                 }
             }
@@ -1227,7 +1310,7 @@ impl View3d {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint(&mut self, ui: &egui::Ui, rect: egui::Rect, selection: &[Prim], pointer: Option<Pos2>, rs: Option<&egui_wgpu::RenderState>, ds: &mapache_core::DataSet, imagery: &mut crate::imagery::Imagery) -> Option<Prim> {
+    fn paint(&mut self, ui: &egui::Ui, rect: egui::Rect, selection: &FxHashSet<Prim>, pointer: Option<Pos2>, rs: Option<&egui_wgpu::RenderState>, ds: &mapache_core::DataSet, imagery: &mut crate::imagery::Imagery) -> Option<Prim> {
         self.imagery_laid = self.imagery && imagery.has_visible() && rs.is_some();
         let painter = ui.painter_at(rect);
         let dark = ui.visuals().dark_mode;
@@ -1275,17 +1358,17 @@ impl View3d {
                     gpu.set_back(&rs.device, &back, &lines);
                     self.back_key = Some(back_key);
                 }
-                let look = crate::cache::hash_of(&(dark, self.mode, self.guessed, self.imagery_laid, self.layers.iter().collect::<Vec<_>>()));
+                let look = crate::cache::hash_of(&(dark, self.mode, self.guessed, self.imagery_laid, &self.layers));
                 let mut updates = Vec::new();
                 for id in &self.shown {
                     let Some(t) = self.tiles.get(id) else { continue };
                     let key = {
                         use std::hash::{Hash, Hasher};
                         let mut h = std::collections::hash_map::DefaultHasher::new();
-                        (t.version, look).hash(&mut h);
-                        selection.iter().filter(|p| t.prims.contains(p)).for_each(|p| p.hash(&mut h));
-                        1u8.hash(&mut h);
-                        self.hover.iter().filter(|p| t.prims.contains(p)).for_each(|p| p.hash(&mut h));
+                        (t.version, look, self.selected_in(*id, t, selection)).hash(&mut h);
+                        let sum = |a: u64, p: &Prim| a.wrapping_add(crate::cache::hash_of(p));
+                        let lit = if self.hover.len() <= t.prims.len() { self.hover.iter().filter(|p| t.prims.contains(*p)).fold(0, sum) } else { t.prims.iter().filter(|p| self.hover.contains(*p)).fold(0, sum) };
+                        lit.hash(&mut h);
                         h.finish()
                     };
                     if self.gpu_tiles.get(id) != Some(&key) {
@@ -1508,7 +1591,7 @@ impl View3d {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint_cpu(&self, painter: &egui::Painter, cam: &Cam, selection: &[Prim], sky: Color32, ground: Color32, grid: Color32, at: [f32; 2], g: f32) {
+    fn paint_cpu(&self, painter: &egui::Painter, cam: &Cam, selection: &FxHashSet<Prim>, sky: Color32, ground: Color32, grid: Color32, at: [f32; 2], g: f32) {
         painter.rect_filled(cam.rect, 4.0, sky);
         let n = 16;
         let step = 2.0 * g / n as f32;
@@ -1678,16 +1761,6 @@ pub(crate) fn pointed_name(ds: &mapache_core::DataSet, p: Prim) -> String {
 
 fn shapes(ds: &mapache_core::DataSet, r: mapache_core::RelIdx) -> bool {
     mapache_core::multipolygon::is_multipolygon(ds, r) || ds.tag(Prim::Relation(r), "type") == Some("building")
-}
-
-fn with_parts(ds: &mapache_core::DataSet, prims: &[Prim]) -> Vec<Prim> {
-    let mut out = prims.to_vec();
-    for &p in prims {
-        if mapache_mod_buildings::kind(ds, p) == Some(mapache_mod_buildings::Kind::Building) {
-            out.extend(mapache_mod_buildings::parts_of(ds, p).into_iter().map(Prim::Way));
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -2082,5 +2155,20 @@ mod tests {
         assert_eq!(pointed_name(&ds, Prim::Way(part)), "El Pilar");
         assert_eq!(pointed_name(&ds, Prim::Way(b)), "El Pilar");
         assert_eq!(pointed_name(&ds, Prim::Way(lone)), "w12");
+        let mut v = View3d::default();
+        let (b, part, lone) = (Prim::Way(b), Prim::Way(part), Prim::Way(lone));
+        v.learn_parts(&ds, &[b, part, lone].into_iter().collect());
+        let set = |ps: &[Prim]| -> FxHashSet<Prim> { ps.iter().copied().collect() };
+        assert!(v.lit_by(&set(&[b]), part) && v.lit_by(&set(&[b]), b));
+        assert!(!v.lit_by(&set(&[lone]), part) && !v.lit_by(&set(&[part]), b), "a part selected lights only itself");
+        let known = v.parts_version;
+        v.learn_parts(&ds, &[part].into_iter().collect());
+        assert_eq!(v.parts_version, known, "the same again: nothing changed");
+        let tile = Tile::new(Vec::new(), 0, false, 1, false);
+        let mut t = tile;
+        t.prims = [b, part, lone].into_iter().collect();
+        let none = v.selected_in((0, 0), &t, &set(&[]));
+        v.selected.2 += 1;
+        assert_ne!(v.selected_in((0, 0), &t, &set(&[b])), none);
     }
 }

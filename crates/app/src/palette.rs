@@ -146,8 +146,7 @@ impl Palette {
         if q.is_empty() {
             return vec![item("circle-help", syntax, String::new(), None, PickKind::App("app.query_help"))];
         }
-        let parsed = Query::parse(q);
-        let bad = parsed.as_ref().err().cloned();
+        let bad = Query::parse(q).err();
         let count = self.count.as_ref().filter(|((.., t), _)| t == q).and_then(|(_, n)| *n);
         let mut items = vec![item(
             "search",
@@ -163,7 +162,7 @@ impl Palette {
         ] {
             items.push(item(icon, label, tr("View").into(), bad.clone(), PickKind::Action(ActionCall::new("filter.add", params))));
         }
-        let overpass = parsed.and_then(|x| x.to_overpass("{{bbox}}")).err();
+        let overpass = mapache_io::overpass::ql_text(q).err().map(|e| crate::i18n::tr_msg(&e));
         items.push(item("cloud-download", tr("Download with a query (Overpass)…").into(), String::new(), overpass, PickKind::Query(q.to_string())));
         items.sort_by_key(|i| i.disabled.is_some());
         items.push(reference());
@@ -383,7 +382,7 @@ impl Palette {
             (Some(l), Some(t)) => {
                 let at = (l.uid, l.ds.generation(), t.trim().to_string());
                 if self.count.as_ref().is_none_or(|(k, _)| *k != at) {
-                    let n = Query::parse(t.trim()).ok().map(|q| q.run(&l.ds).len());
+                    let n = Query::parse(t.trim()).ok().map(|q| q.count(&l.ds));
                     self.count = Some((at, n));
                 }
             }
@@ -526,5 +525,22 @@ impl Palette {
             }
         });
         (pick, hovered_tool)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overpass_left_out_for_what_exists_only_here() {
+        let overpass = |q: &str| {
+            let items = Palette::default().query_items(q, &Editor::new());
+            items.into_iter().find(|i| matches!(i.pick, PickKind::Query(_))).unwrap().disabled
+        };
+        assert!(overpass("building").is_none());
+        assert!(overpass("modified").is_some());
+        assert!(overpass("new building").is_some());
+        assert!(overpass("a |").is_some());
     }
 }

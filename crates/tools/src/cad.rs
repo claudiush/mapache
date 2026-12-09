@@ -3,7 +3,7 @@ use mapache_core::{plane, BBox, Command, DataSet, EastNorth, Edit, NodeIdx, Prim
 use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
-use crate::util::{dist, en, is_important, nodes, to_ll, ways, xy, PendingWays};
+use crate::util::{dist, en, is_important, to_ll, ways, xy, PendingWays};
 use crate::{param_f64, Category, Output, ParamKind, ParamSpec, Tool, ToolInfo};
 
 const SAME_POINT_M: f64 = 0.3;
@@ -27,34 +27,34 @@ fn bbox_around(points: &[EastNorth], pad: f64) -> BBox {
     b
 }
 
-fn free_ends(ds: &DataSet, sel: &[Prim]) -> Vec<(NodeIdx, WayIdx, bool)> {
-    let mut out = Vec::new();
-    let is_free = |n: NodeIdx| ds.parent_ways(n).len() == 1;
-    for w in ways(sel) {
+fn free_ends<'a>(ds: &'a DataSet, sel: &'a [Prim]) -> impl Iterator<Item = (NodeIdx, WayIdx, bool)> + 'a {
+    let only_way = move |n: NodeIdx| {
+        let mut ws = ds.ways_of(n);
+        let w = ws.next()?;
+        ws.all(|o| o == w).then_some(w)
+    };
+    let of_ways = sel.iter().filter_map(|p| p.way()).flat_map(move |w| {
+        let ns = &ds.way(w).nodes;
+        let open = ns.len() >= 2 && !ds.way(w).is_closed();
+        open.then(|| [(ns[0], w, true), (ns[ns.len() - 1], w, false)]).into_iter().flatten()
+    });
+    let mut chosen: Option<FxHashSet<WayIdx>> = None;
+    let of_nodes = sel.iter().filter_map(|p| p.node()).filter_map(move |n| {
+        let w = only_way(n)?;
         let ns = &ds.way(w).nodes;
         if ns.len() < 2 || ds.way(w).is_closed() {
-            continue;
+            return None;
         }
-        for (n, first) in [(ns[0], true), (*ns.last().unwrap(), false)] {
-            if is_free(n) {
-                out.push((n, w, first));
-            }
-        }
-    }
-    for n in nodes(sel) {
-        if let [w] = ds.parent_ways(n).as_slice() {
-            let ns = &ds.way(*w).nodes;
-            if ds.way(*w).is_closed() || out.iter().any(|e| e.0 == n) {
-                continue;
-            }
-            if ns[0] == n {
-                out.push((n, *w, true));
-            } else if *ns.last().unwrap() == n {
-                out.push((n, *w, false));
-            }
-        }
-    }
-    out
+        let first = if ns[0] == n {
+            true
+        } else if ns[ns.len() - 1] == n {
+            false
+        } else {
+            return None;
+        };
+        (!chosen.get_or_insert_with(|| sel.iter().filter_map(|p| p.way()).collect()).contains(&w)).then_some((n, w, first))
+    });
+    of_ways.filter(move |e| only_way(e.0).is_some()).chain(of_nodes)
 }
 
 fn junction_on(ds: &mut DataSet, cmd: &mut Command, pend: &mut PendingWays, o: WayIdx, a: NodeIdx, b: NodeIdx, at: EastNorth) -> NodeIdx {
@@ -210,7 +210,7 @@ impl Tool for Extend {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if free_ends(ds, sel).is_empty() {
+        if free_ends(ds, sel).next().is_none() {
             Err("Select a way with a loose end (or its end node)".into())
         } else {
             Ok(())
@@ -223,7 +223,7 @@ impl Tool for Extend {
         let mut pend = PendingWays::default();
         let mut moved: FxHashMap<NodeIdx, EastNorth> = FxHashMap::default();
         let mut done = Vec::new();
-        for (e, w, first) in free_ends(ds, sel) {
+        for (e, w, first) in free_ends(ds, sel).collect::<Vec<_>>() {
             let ns = &ds.way(w).nodes;
             let prev = if first { ns[1] } else { ns[ns.len() - 2] };
             let (pe, pp) = (en(ds, e), en(ds, prev));
@@ -290,7 +290,7 @@ impl Tool for Trim {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if free_ends(ds, sel).is_empty() {
+        if free_ends(ds, sel).next().is_none() {
             Err("Select a way with a loose end (or its end node)".into())
         } else {
             Ok(())
@@ -303,7 +303,7 @@ impl Tool for Trim {
         let mut pend = PendingWays::default();
         let mut drop: Vec<NodeIdx> = Vec::new();
         let mut done = Vec::new();
-        for (e, w, first) in free_ends(ds, sel) {
+        for (e, w, first) in free_ends(ds, sel).collect::<Vec<_>>() {
             let mut list = pend.get(w).cloned().unwrap_or_else(|| ds.way(w).nodes.clone());
             if first {
                 list.reverse();
@@ -370,7 +370,7 @@ impl Tool for ConnectEnds {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        if free_ends(ds, sel).is_empty() {
+        if free_ends(ds, sel).next().is_none() {
             Err("Select a way with a loose end (or its end node)".into())
         } else {
             Ok(())
@@ -385,7 +385,7 @@ impl Tool for ConnectEnds {
         let mut delete: Vec<NodeIdx> = Vec::new();
         let mut done = Vec::new();
         let mut kept: FxHashSet<NodeIdx> = FxHashSet::default();
-        let ends = free_ends(ds, sel);
+        let ends: Vec<_> = free_ends(ds, sel).collect();
         for &(e, w, _) in &ends {
             if kept.contains(&e) {
                 done.push(Prim::Way(w));
@@ -482,6 +482,16 @@ mod tests {
         let c = ds.coord(s[0]);
         assert!(c.lat().abs() < 1e-7 && c.lon().abs() < 1e-7);
         assert!(JoinCrossings.run(&mut ds, &[w(wa)], &Value::Null).is_err());
+    }
+
+    #[test]
+    fn a_way_of_one_node_has_no_loose_end() {
+        let mut b = B::new();
+        let a = b.point(0.0, 0.0);
+        b.way(&[a], &[("highway", "residential")]);
+        let ds = b.done();
+        assert!(free_ends(&ds, &[n(a)]).next().is_none());
+        assert!(Extend.check(&ds, &[n(a)]).is_err());
     }
 
     #[test]

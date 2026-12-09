@@ -547,7 +547,7 @@ pub fn tab(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, 
     ui.horizontal(|ui| {
         let analyse = icons::with("chart-no-axes-combined", tr("Analyze"));
         let width = ui.available_width() - button_width(ui, &analyse) - ui.spacing().item_spacing.x;
-        pick_area(ui, &mut t.area, ds, &l.selection, width);
+        pick_area(ui, &mut t.area, ds, l.selection(), width);
         clicked = ui.add_enabled(t.running.is_none(), egui::Button::new(analyse)).on_hover_text(tr("Measure the area; all loaded data is checked for issues first")).clicked();
     });
     let packs = mapache_mod_ontology::enabled();
@@ -601,11 +601,11 @@ pub fn tab(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, 
         let auto = t.result.is_none() && t.running.is_none() && std::env::var_os("MAPACHE_ANALYSIS").is_some();
         if (clicked && t.running.is_none()) || auto {
             let copy = ds.copy_for_reading();
-            let (area, selection, ignored, packs) = (t.area, l.selection.clone(), editor.ignored.clone(), packs.clone());
+            let (area, selection, ignored, packs) = (t.area, l.selection().to_vec(), editor.ignored.clone(), packs.clone());
             let grid_area = match t.area {
                 Area::All => mapache_mod_analysis::grid::Area::All,
                 Area::View => mapache_mod_analysis::grid::Area::Box(view),
-                Area::Selection => mapache_mod_analysis::grid::Area::These(l.selection.clone()),
+                Area::Selection => mapache_mod_analysis::grid::Area::These(l.selection().to_vec()),
                 Area::Inside(a) => mapache_mod_analysis::grid::Area::Inside(a),
             };
             let run = spawn(ui.ctx(), auto, move || {
@@ -999,7 +999,7 @@ fn gaps(ui: &mut egui::Ui, t: &mut AnalysisTab, editor: &Editor, view: BBox, aft
                 GapRule::Reference => H::Reference { layer: 0, query: g.query.clone(), within: g.within },
             };
             let copy = ds.copy_for_reading();
-            let (area, selection) = (t.area, l.selection.clone());
+            let (area, selection) = (t.area, l.selection().to_vec());
             g.running = Some(spawn(ui.ctx(), auto, move || {
                 let ds = copy;
                 let objs = objects(&ds, area, view, &selection);

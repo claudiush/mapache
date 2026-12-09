@@ -153,7 +153,7 @@ impl DataSet {
     }
 
     pub fn apply(&mut self, e: Edit, inverse: &mut Vec<Edit>) {
-        self.generation += 1;
+        self.generation = crate::dataset::Generation::next();
         match e {
             Edit::Coord { node, coord } => {
                 let i = node.0 as usize;

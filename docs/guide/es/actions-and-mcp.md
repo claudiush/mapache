@@ -160,6 +160,7 @@ acciones especializadas que aportan los módulos activados.
 | Añadir a la selección | `selection.add` | `ids` |  |
 | Alternar selección | `selection.toggle` | `ids` |  |
 | Deseleccionar | `selection.clear` |  |  |
+| Seleccionar dentro de un recuadro | `selection.box` | `bbox` [`add`] |  |
 | Seleccionar dentro de una forma | `selection.polygon` | `polygon` [`add`] |  |
 | Seleccionar por etiquetas | `selection.query` | `query` |  |
 

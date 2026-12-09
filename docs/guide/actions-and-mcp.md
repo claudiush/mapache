@@ -155,6 +155,7 @@ enabled modules.
 | Add to selection | `selection.add` | `ids` |  |
 | Toggle selection | `selection.toggle` | `ids` |  |
 | Deselect | `selection.clear` |  |  |
+| Select inside a box | `selection.box` | `bbox` [`add`] |  |
 | Select inside a shape | `selection.polygon` | `polygon` [`add`] |  |
 | Select by tags | `selection.query` | `query` |  |
 

@@ -1123,7 +1123,7 @@ impl Outliner {
             });
             return;
         }
-        let selection = if active { l.selection.as_slice() } else { &[] };
+        let selection = if active { l.selection() } else { &[] };
         let only = editor.view.filters.only.clone();
         let web = l.server().map_or_else(|| editor.download_server.web.clone(), |w| w.to_string());
         let mut hover = None;
@@ -1401,7 +1401,7 @@ fn issues_tab(ui: &mut egui::Ui, editor: &Editor, calls: &mut Vec<ActionCall>, c
     ui.label(crate::theme::hint(parts.join(" · ")));
     ignored_line(ui, calls);
     ui.add_space(crate::theme::space::S);
-    let selected = &l.selection;
+    let selected = l.selection();
     enum Group {
         Kind,
         Pack(String),

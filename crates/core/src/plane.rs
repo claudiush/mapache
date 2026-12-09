@@ -111,6 +111,26 @@ pub fn along(a: P, b: P, t: f64) -> P {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 }
 
+pub fn segment_meets_box(a: P, b: P, lo: P, hi: P) -> bool {
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for i in 0..2 {
+        let d = b[i] - a[i];
+        if d == 0.0 {
+            if a[i] < lo[i] || a[i] > hi[i] {
+                return false;
+            }
+            continue;
+        }
+        let (u, v) = ((lo[i] - a[i]) / d, (hi[i] - a[i]) / d);
+        t0 = t0.max(u.min(v));
+        t1 = t1.min(u.max(v));
+        if t0 > t1 {
+            return false;
+        }
+    }
+    true
+}
+
 pub fn segments_cross(a: P, b: P, c: P, d: P) -> bool {
     const IN: f64 = 1e-9;
     line_crossing(a, b, c, d).is_some_and(|(t, u)| t > IN && t < 1.0 - IN && u > IN && u < 1.0 - IN)
@@ -281,6 +301,16 @@ pub fn triangles<R: AsRef<[P]>>(rings: &[R]) -> Vec<[P; 3]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_segment_meets_a_box_through_it_not_past_its_corner() {
+        let (lo, hi) = ([0.0, 0.0], [1.0, 1.0]);
+        assert!(segment_meets_box([-1.0, 0.5], [2.0, 0.5], lo, hi), "across");
+        assert!(segment_meets_box([0.5, 0.5], [0.6, 0.6], lo, hi), "inside");
+        assert!(segment_meets_box([-1.0, 1.0], [2.0, 1.0], lo, hi), "along an edge");
+        assert!(!segment_meets_box([-1.0, 0.5], [1.0, 2.5], lo, hi), "past the corner, the boxes overlapping");
+        assert!(!segment_meets_box([2.0, 0.0], [2.0, 1.0], lo, hi), "beside it");
+    }
 
     #[test]
     fn halves_meet_at_the_same_points() {

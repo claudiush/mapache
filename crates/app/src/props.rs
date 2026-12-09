@@ -12,20 +12,17 @@ use crate::i18n::{tr, tr_msg, trf, trn};
 const MIXED: &str = "‹mixed›";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SelKey(u64, usize, u64);
+pub struct SelKey(u64, u64);
 
 impl SelKey {
-    pub fn of(generation: u64, sel: &[Prim]) -> SelKey {
-        use std::hash::{Hash, Hasher};
-        let mut h = rustc_hash::FxHasher::default();
-        sel.hash(&mut h);
-        SelKey(generation, sel.len(), h.finish())
+    pub fn of(l: &mapache_editor::Layer) -> SelKey {
+        SelKey(l.ds.generation(), l.selection_version())
     }
 }
 
 struct Shown {
     key: SelKey,
-    tags: BTreeMap<String, Option<String>>,
+    tags: std::rc::Rc<BTreeMap<String, Option<String>>>,
     measured: Option<String>,
     here: Option<mapache_presets::Here<'static>>,
     geometries: Vec<mapache_presets::Geometry>,
@@ -57,6 +54,7 @@ pub struct Props {
     add_rel: (Vec<Prim>, String, String),
     rel_found: Option<RelFound>,
     member_of: Option<MemberOf>,
+    solo: Option<(SelKey, std::sync::Arc<[mapache_core::OsmId]>, bool)>,
     pub wants_history: bool,
     pub wants_isolate: bool,
     pub scrolls: bool,
@@ -68,17 +66,17 @@ pub struct Props {
     pub favorites: Vec<String>,
     pub recent: Vec<String>,
     pub prefs_changed: bool,
-    inspectors: Option<((Vec<Prim>, u64), Vec<mapache_editor::module::Inspector>)>,
+    inspectors: Option<(SelKey, Vec<mapache_editor::module::Inspector>)>,
     inspecting: bool,
     key_issues: Vec<mapache_validator::Issue>,
     form_keys: Vec<(String, String)>,
-    reveal: Option<(String, String, Vec<Prim>)>,
+    reveal: Option<(String, String, u64)>,
     pub wiki_request: Option<(String, Option<String>)>,
     pub hover: Vec<Prim>,
     pub focus: Option<Vec<Prim>>,
     pub fit: Option<Vec<Prim>>,
-    map_mode_for: Option<(Vec<Prim>, usize, usize)>,
-    auto_mode_for: Option<Vec<Prim>>,
+    map_mode_for: Option<(u64, usize, usize)>,
+    auto_mode_for: Option<u64>,
     pub click: Option<(String, String, bool, Value)>,
     aiming: Option<(String, Vec<Prim>)>,
     members_mode: Option<Prim>,
@@ -126,23 +124,17 @@ impl Props {
 }
 
 fn common_tags(ds: &DataSet, sel: &[Prim]) -> BTreeMap<String, Option<String>> {
-    let mut seen: BTreeMap<String, (Option<String>, usize)> = BTreeMap::new();
+    let mut seen: rustc_hash::FxHashMap<mapache_core::Sym, (Option<mapache_core::Sym>, usize)> = Default::default();
     for &p in sel {
-        for (k, v) in ds.tag_pairs(p) {
-            match seen.get_mut(k) {
-                Some((slot, n)) => {
-                    *n += 1;
-                    if slot.as_deref() != Some(v) {
-                        *slot = None;
-                    }
-                }
-                None => {
-                    seen.insert(k.to_string(), (Some(v.to_string()), 1));
-                }
+        for &(k, v) in ds.tags(p) {
+            let (slot, n) = seen.entry(k).or_insert((Some(v), 0));
+            *n += 1;
+            if *slot != Some(v) {
+                *slot = None;
             }
         }
     }
-    seen.into_iter().map(|(k, (v, n))| (k, v.filter(|_| n == sel.len()))).collect()
+    seen.into_iter().map(|(k, (v, n))| (ds.str(k).to_string(), v.filter(|_| n == sel.len()).map(|v| ds.str(v).to_string()))).collect()
 }
 
 fn tags_text(tags: &BTreeMap<String, Option<String>>) -> String {
@@ -1063,7 +1055,7 @@ impl Props {
                         });
                         let (r, go) = row.inner;
                         if let Some(title) = go {
-                            self.reveal = Some((title, f.key.clone(), editor.selection().to_vec()));
+                            self.reveal = Some((title, f.key.clone(), editor.layer().map_or(0, |l| l.selection_version())));
                             ui.ctx().request_repaint();
                         }
                         r
@@ -1212,7 +1204,7 @@ impl Props {
             return out;
         };
         let ds = &l.ds;
-        let sel = &l.selection;
+        let sel = l.selection();
         if self.aiming.as_ref().is_some_and(|a| a.1 != *sel) {
             self.aiming = None;
         }
@@ -1231,6 +1223,7 @@ impl Props {
         }
         if sel.is_empty() {
             self.shown = None;
+            self.solo = None;
             if !editor.view.filters.only.is_empty() {
                 return out;
             }
@@ -1250,7 +1243,7 @@ impl Props {
             _ => Vec::new(),
         };
 
-        let key = SelKey::of(ds.generation(), sel);
+        let key = SelKey::of(l);
         if self.shown.as_ref().is_none_or(|s| s.key != key) {
             let tags = common_tags(ds, sel);
             self.text = tags_text(&tags);
@@ -1259,7 +1252,7 @@ impl Props {
             let mut geometries: Vec<mapache_presets::Geometry> = sel.iter().take(300).map(|&p| geometry_of(ds, p)).collect();
             geometries.sort_by_key(|g| *g as u8);
             geometries.dedup();
-            self.shown = Some(Shown { key, tags, measured: measure_line(ds, sel), here: sel.iter().take(300).find_map(|&p| mapache_presets::Here::of_prim(ds, p)), geometries });
+            self.shown = Some(Shown { key, tags: tags.into(), measured: measure_line(ds, sel), here: sel.iter().take(300).find_map(|&p| mapache_presets::Here::of_prim(ds, p)), geometries });
         }
         let (tags, measured) = self.shown.as_ref().map(|s| (s.tags.clone(), s.measured.clone())).unwrap_or_default();
         let (here, geometries) = self.shown.as_ref().map(|s| (s.here.clone(), s.geometries.clone())).unwrap_or_default();
@@ -1281,12 +1274,21 @@ impl Props {
         let mut history = false;
         let mut isolate = false;
         let mut search_button = egui::Rect::NOTHING;
-        let solo = sel.len() == editor.view.filters.only.len() && {
-            let mut a: Vec<_> = sel.iter().map(|&p| ds.osm_id(p)).collect();
-            let mut b = editor.view.filters.only.to_vec();
-            a.sort();
-            b.sort();
-            a == b
+        let only = &editor.view.filters.only;
+        let key = SelKey::of(l);
+        let solo = match &self.solo {
+            Some((k, o, solo)) if *k == key && std::sync::Arc::ptr_eq(o, only) => *solo,
+            _ => {
+                let solo = sel.len() == only.len() && {
+                    let mut a: Vec<_> = sel.iter().map(|&p| ds.osm_id(p)).collect();
+                    let mut b = only.to_vec();
+                    a.sort_unstable();
+                    b.sort_unstable();
+                    a == b
+                };
+                self.solo = Some((key, only.clone(), solo));
+                solo
+            }
         };
         if !solo {
             let text = trn("Focus on this object", "Focus on these objects", sel.len());
@@ -1443,24 +1445,25 @@ impl Props {
                 self.search = None;
             }
         }
-        let key = (sel.clone(), ds.generation());
-        if self.inspectors.as_ref().map(|c| &c.0) != Some(&key) {
+        let key = SelKey::of(l);
+        let version = l.selection_version();
+        if self.inspectors.as_ref().map(|c| c.0) != Some(key) {
             self.inspectors = Some((key, editor.inspectors()));
         }
         let cache = self.inspectors.take();
         let list: &[mapache_editor::module::Inspector] = cache.as_ref().map_or(&[], |c| &c.1);
         let replaces_members = list.iter().any(|i| i.replaces_members);
         self.form_keys = list.iter().flat_map(|i| i.hours.iter().flat_map(|h| h.fields.iter().map(|f| (f.key.clone(), i.title.clone())))).collect();
-        if self.reveal.as_ref().is_some_and(|(title, _, asked)| asked != sel || !list.iter().any(|i| i.title == *title)) {
+        if self.reveal.as_ref().is_some_and(|(title, _, asked)| *asked != version || !list.iter().any(|i| i.title == *title)) {
             self.reveal = None;
         }
         let onto = editor.modules().any(|(m, on)| m.id == "ontology" && on);
         let (mut hover, mut focus) = (Vec::new(), None);
-        let mut mode_on: Option<(usize, usize)> = self.map_mode_for.as_ref().filter(|m| m.0 == *sel).map(|m| (m.1, m.2));
-        if mode_on.is_none() && self.auto_mode_for.as_ref() != Some(sel) {
+        let mut mode_on: Option<(usize, usize)> = self.map_mode_for.filter(|m| m.0 == version).map(|m| (m.1, m.2));
+        if mode_on.is_none() && self.auto_mode_for != Some(version) {
             mode_on = list.iter().enumerate().find_map(|(k, ins)| ins.map_modes.iter().position(|m| m.start).map(|i| (k, i)));
             if mode_on.is_some() {
-                self.auto_mode_for = Some(sel.clone());
+                self.auto_mode_for = Some(version);
             }
         }
 
@@ -1480,7 +1483,7 @@ impl Props {
         if !sel.is_empty() {
             shown.push(Section::MemberOf);
         }
-        if let &[Prim::Relation(r)] = &sel[..] {
+        if let &[Prim::Relation(r)] = sel {
             shown.push(Section::Members(r));
         }
         let ids: Vec<String> = shown
@@ -1602,7 +1605,7 @@ impl Props {
         } else if mode_on.is_some() || self.aiming.is_some() {
             self.members_mode = None;
         }
-        self.map_mode_for = mode_on.map(|(k, i)| (sel.clone(), k, i));
+        self.map_mode_for = mode_on.map(|(k, i)| (version, k, i));
         if !hover.is_empty() {
             self.hover = hover;
         }
@@ -1622,8 +1625,8 @@ impl Props {
 
     fn member_of_ui(&mut self, ui: &mut egui::Ui, editor: &Editor, l: &mapache_editor::Layer, out: &mut Vec<ActionCall>) {
         let ds = &l.ds;
-        let sel = &l.selection;
-        let key = (l.uid, SelKey::of(ds.generation(), sel));
+        let sel = l.selection();
+        let key = SelKey::of(l);
         if self.member_of.as_ref().is_none_or(|c| c.0 != key) {
             self.member_of = Some((key, member_of_rows(ds, sel)));
         }
@@ -1693,7 +1696,7 @@ impl Props {
             ui.label(crate::theme::hint(trn("and {n} more", "and {n} more", rows.len() - MAX_ROWS)));
         }
         if self.add_rel.0 != *sel {
-            self.add_rel = (sel.clone(), String::new(), String::new());
+            self.add_rel = (sel.to_vec(), String::new(), String::new());
         }
         if open {
             let (_, q, role) = &mut self.add_rel;
@@ -1747,7 +1750,7 @@ impl Props {
                         }
                         if b.clicked() {
                             let new = missing(r);
-                            let ids = ds.id_strings(if new.is_empty() { sel.clone() } else { new });
+                            let ids = ds.id_strings(if new.is_empty() { sel.to_vec() } else { new });
                             out.push(ActionCall::new(
                                 "relation.add_member",
                                 json!({ "relation": ds.osm_id(Prim::Relation(r)).to_string(), "ids": ids, "role": role.trim(), "connect": true }),
@@ -1769,12 +1772,15 @@ struct MemberOfRow {
     first: bool,
 }
 
-type MemberOf = ((u64, SelKey), Vec<MemberOfRow>);
+type MemberOf = (SelKey, Vec<MemberOfRow>);
 
 fn member_of_rows(ds: &DataSet, sel: &[Prim]) -> Vec<MemberOfRow> {
-    let picked: rustc_hash::FxHashSet<Prim> = sel.iter().copied().collect();
     let mut seen = rustc_hash::FxHashSet::default();
     let rels: Vec<mapache_core::RelIdx> = sel.iter().flat_map(|&p| ds.relations_of(p).iter().copied()).filter(|&r| seen.insert(r)).collect();
+    if rels.is_empty() {
+        return Vec::new();
+    }
+    let picked: rustc_hash::FxHashSet<Prim> = sel.iter().copied().collect();
     let mut out = Vec::new();
     for r in rels {
         let members = &ds.relation(r).members;
@@ -3076,7 +3082,7 @@ fn edited_tags(editor: &Editor, ds: &DataSet) -> FxHashMap<String, Edited> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mapache_core::{NodeIdx, WayIdx};
+    use mapache_core::NodeIdx;
 
     #[test]
     fn common_tags_of_a_selection() {
@@ -3120,20 +3126,6 @@ mod tests {
         let rows = member_of_rows(&ds, &ways[..1]);
         let got: Vec<_> = rows.iter().map(|w| (w.indices.clone(), w.role.map(|x| ds.str(x)), w.first)).collect();
         assert_eq!(got, [(vec![0], Some(""), true), (vec![2], Some("backward"), false)]);
-    }
-
-    #[test]
-    fn a_selection_is_told_apart_without_copying_it() {
-        let sel: Vec<Prim> = (0..500).map(|i| Prim::Node(NodeIdx(i))).collect();
-        assert_eq!(SelKey::of(7, &sel), SelKey::of(7, &sel.clone()));
-        assert_ne!(SelKey::of(7, &sel), SelKey::of(8, &sel));
-        let mut other = sel.clone();
-        other[10] = Prim::Way(WayIdx(10));
-        assert_ne!(SelKey::of(7, &sel), SelKey::of(7, &other));
-        other = sel.clone();
-        other.swap(0, 1);
-        assert_ne!(SelKey::of(7, &sel), SelKey::of(7, &other));
-        assert_ne!(SelKey::of(7, &sel), SelKey::of(7, &sel[..499]));
     }
 
     #[test]

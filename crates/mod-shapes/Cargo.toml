@@ -11,5 +11,6 @@ publish.workspace = true
 mapache-core.workspace = true
 mapache-tools.workspace = true
 mapache-editor.workspace = true
+rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true

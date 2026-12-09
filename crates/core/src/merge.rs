@@ -289,7 +289,7 @@ impl DataSet {
             self.server = other.server.clone();
         }
         self.reindex_loaded(&touched, ix);
-        self.generation += 1;
+        self.generation = crate::dataset::Generation::next();
         self.outside_history += 1;
         stats
     }
@@ -370,7 +370,7 @@ impl DataSet {
         if self.node_ways.overlay_len() > self.nodes.len() / 8 + 4096 {
             self.build_node_ways();
         }
-        self.generation += 1;
+        self.generation = crate::dataset::Generation::next();
     }
 
     pub fn forget_deleted_on_server(&mut self, ids: &[OsmId]) -> (Vec<OsmId>, Vec<OsmId>) {
@@ -396,7 +396,7 @@ impl DataSet {
             self.apply_all(vec![crate::Edit::Flags { prim: p, flags: (self.meta(p).flags | flags::DELETED) & !flags::MODIFIED }]);
             forgotten.push(id);
         }
-        self.generation += 1;
+        self.generation = crate::dataset::Generation::next();
         if !forgotten.is_empty() {
             self.outside_history += 1;
         }

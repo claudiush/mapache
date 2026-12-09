@@ -1,4 +1,4 @@
-use mapache_core::multipolygon::{join, ring_inside};
+use mapache_core::multipolygon::{ends_pair_up, join, ring_inside, rings_only};
 use mapache_core::{Command, DataSet, Edit, Member, NodeIdx, Prim, RelIdx, Sym, WayIdx};
 use serde_json::Value;
 
@@ -37,6 +37,12 @@ impl Tool for CreateMultipolygon {
         let ways: Vec<WayIdx> = sel.iter().filter_map(|p| p.way()).collect();
         if ways.is_empty() || ways.len() != sel.len() {
             return Err("Select the ways that outline the area (outer and inner rings)".into());
+        }
+        if !ends_pair_up(ds, &ways) {
+            return Err("The selected ways don't form closed rings".into());
+        }
+        if let Some(any) = rings_only(ds, &ways) {
+            return if any { Ok(()) } else { Err("No closed ring in the selection".into()) };
         }
         let (rings, unclosed) = join(ds, &ways);
         if !unclosed.is_empty() {
@@ -85,14 +91,25 @@ impl UpdateMultipolygon {
             return Err("Select one multipolygon, and the ways to add to it".into());
         }
         let current: Vec<WayIdx> = ds.relation(r).members.iter().filter_map(|m| if let Prim::Way(w) = m.prim { ds.is_live(m.prim).then_some(w) } else { None }).collect();
-        let added: Vec<WayIdx> = sel.iter().filter_map(|p| p.way()).filter(|w| !current.contains(w)).collect();
+        let members: rustc_hash::FxHashSet<WayIdx> = current.iter().copied().collect();
+        let added: Vec<WayIdx> = sel.iter().filter_map(|p| p.way()).filter(|w| !members.contains(w)).collect();
         let mut all = current.clone();
         all.extend(&added);
-        let (rings, unclosed) = join(ds, &all);
-        if !unclosed.is_empty() {
-            return Err(if added.is_empty() { "Its ways don't all close into rings" } else { "The ways don't close into rings with the multipolygon's" }.into());
+        let open = || Err(if added.is_empty() { "Its ways don't all close into rings" } else { "The ways don't close into rings with the multipolygon's" }.into());
+        if !ends_pair_up(ds, &all) {
+            return open();
         }
-        if rings.is_empty() {
+        let any = match rings_only(ds, &all) {
+            Some(any) => any,
+            None => {
+                let (rings, unclosed) = join(ds, &all);
+                if !unclosed.is_empty() {
+                    return open();
+                }
+                !rings.is_empty()
+            }
+        };
+        if !any {
             return Err("No closed ring in the multipolygon".into());
         }
         Ok((r, current, added))

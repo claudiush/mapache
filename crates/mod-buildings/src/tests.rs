@@ -1265,6 +1265,24 @@ mod more_parts_tests {
     }
 
     #[test]
+    fn split_along_leaves_out_what_the_line_does_not_reach() {
+        let mut ds = DataSet::new();
+        let mut id = 0;
+        let b = hall(&mut ds, &mut id);
+        let n: Vec<_> = [(0.01, 0.01), (0.01, 0.0105), (0.0105, 0.0105), (0.0105, 0.01)].iter().map(|&(a, o)| node(&mut ds, &mut id, a, o)).collect();
+        let far = way(&mut ds, &mut id, vec![n[0], n[1], n[2], n[3], n[0]], &[("building", "yes")]);
+        let l: Vec<_> = [(-0.00002, 0.00005), (0.00012, 0.00006)].iter().map(|&(a, o)| node(&mut ds, &mut id, a, o)).collect();
+        let line = way(&mut ds, &mut id, l, &[]);
+        ds.finish_load();
+        assert!(SplitAlong.check(&ds, &[Prim::Way(line), Prim::Way(far)]).is_err());
+        let sel = [Prim::Way(far), Prim::Way(line), Prim::Way(b)];
+        let out = SplitAlong.run(&mut ds, &sel, &json!({})).unwrap();
+        apply(&mut ds, out);
+        assert_eq!(parts_of(&ds, Prim::Way(b)).len(), 2);
+        assert!(parts_of(&ds, Prim::Way(far)).is_empty());
+    }
+
+    #[test]
     fn what_parts_leave_becomes_a_part() {
         let mut ds = DataSet::new();
         let mut id = 0;

@@ -5647,6 +5647,10 @@ msgstr ""
 msgid "No value matching it, or no value"
 msgstr ""
 
+#: crates/editor/src/actions.rs
+msgid "No view filters set"
+msgstr ""
+
 #: crates/tools/src/cad.rs
 msgid "No way ahead within {max} m"
 msgstr ""
@@ -7995,6 +7999,10 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "Select by tags"
+msgstr ""
+
+#: crates/editor/src/actions.rs
+msgid "Select inside a box"
 msgstr ""
 
 #: crates/editor/src/actions.rs

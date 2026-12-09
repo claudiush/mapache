@@ -99,6 +99,15 @@ pub fn ring_area(ds: &DataSet, ring: &[NodeIdx]) -> f64 {
     crate::geodesy::ring_area(&ds.placed(ring))
 }
 
+fn ring_measure(ds: &DataSet, ring: &[NodeIdx]) -> (f64, f64) {
+    let open = &ring[..ring.len().saturating_sub(1)];
+    if open.len() >= 3 && open.iter().all(|&n| ds.is_placed(n)) {
+        crate::geodesy::ring_perimeter_area(open.iter().map(|&n| ds.coord(n)))
+    } else {
+        (path_length(ds, ring), ring_area(ds, open))
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Measure {
     pub length: f64,
@@ -129,8 +138,9 @@ fn measure_part(ds: &DataSet, prims: &[Prim]) -> Measure {
             Prim::Way(w) => {
                 let nodes = &ds.way(w).nodes;
                 if ds.way(w).is_ring() {
-                    m.perimeter += path_length(ds, nodes);
-                    m.area += ring_area(ds, &nodes[..nodes.len() - 1]);
+                    let (perimeter, area) = ring_measure(ds, nodes);
+                    m.perimeter += perimeter;
+                    m.area += area;
                 } else {
                     m.length += path_length(ds, nodes);
                 }
@@ -138,12 +148,14 @@ fn measure_part(ds: &DataSet, prims: &[Prim]) -> Measure {
             Prim::Relation(r) if crate::multipolygon::is_multipolygon(ds, r) => {
                 let rings = crate::multipolygon::rings(ds, r);
                 for o in &rings.outer {
-                    m.perimeter += path_length(ds, o);
-                    m.area += ring_area(ds, &o[..o.len() - 1]);
+                    let (perimeter, area) = ring_measure(ds, o);
+                    m.perimeter += perimeter;
+                    m.area += area;
                 }
                 for i in &rings.inner {
-                    m.perimeter += path_length(ds, i);
-                    m.area -= ring_area(ds, &i[..i.len() - 1]);
+                    let (perimeter, area) = ring_measure(ds, i);
+                    m.perimeter += perimeter;
+                    m.area -= area;
                 }
             }
             Prim::Relation(r) => {
@@ -208,6 +220,9 @@ mod tests {
         ds.finish_load();
         let s = measure(&ds, &[Prim::Way(sq)]);
         assert!((s.area - 110.574 * 111.319).abs() < 1.0 && (s.perimeter - 443.787).abs() < 0.01, "{s:?}");
+        let ring = &ds.way(sq).nodes;
+        let (p, a) = ring_measure(&ds, ring);
+        assert!((p - path_length(&ds, ring)).abs() < 1e-6 && (a - ring_area(&ds, &ring[..4])).abs() < 1e-6, "{p} {a}");
         let l = measure(&ds, &[Prim::Way(line), Prim::Way(sq)]);
         assert!((l.length - 111.319).abs() < 0.001 && l.area > 0.0, "{l:?}");
         let many: Vec<Prim> = [Prim::Way(line), Prim::Way(sq)].repeat(5000);

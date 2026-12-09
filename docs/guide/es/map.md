@@ -88,7 +88,8 @@ dibujarse para mantener la claridad; un aviso abajo a la izquierda
 indica qué se ha ocultado. Los puntos siguen visibles en zonas poco
 densas para que no parezcan vacías, y los objetos en
 [modo enfocado](editing.md#modo-enfocado-e-historial) permanecen
-visibles a cualquier zoom.
+visibles a cualquier zoom si son hasta unos 20 000 (una ciudad entera
+enfocada se dibuja como cualquier zona grande).
 
 ![La pestaña Vista: qué se muestra en el mapa, iconos por tipo, niveles y filtros rápidos](images/map-view-tab.jpg)
 

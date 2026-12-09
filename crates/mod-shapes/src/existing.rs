@@ -35,20 +35,25 @@ pub fn ring_ways(ds: &DataSet, p: Prim) -> Result<Vec<WayIdx>, String> {
 }
 
 pub fn areas_of(ds: &DataSet, sel: &[Prim]) -> Vec<Prim> {
-    let mut seen = std::collections::HashSet::new();
-    sel.iter().filter_map(|&p| area_of(ds, p)).filter(|&a| seen.insert(a)).collect()
+    let mut seen = rustc_hash::FxHashSet::default();
+    let mut opens = Opens::default();
+    sel.iter().filter_map(|&p| area_of(ds, p, &mut opens)).filter(|&a| seen.insert(a)).collect()
 }
 
-fn area_of(ds: &DataSet, p: Prim) -> Option<Prim> {
+type Opens = rustc_hash::FxHashMap<Prim, bool>;
+
+fn area_of(ds: &DataSet, p: Prim, opens: &mut Opens) -> Option<Prim> {
+    let mut opens_rel = |r: Prim| *opens.entry(r).or_insert_with(|| ring_ways(ds, r).is_ok());
     match p {
-        Prim::Way(_) => ds.relations_of(p).iter().map(|&r| Prim::Relation(r)).find(|&r| ring_ways(ds, r).is_ok()).or_else(|| ring_ways(ds, p).is_ok().then_some(p)),
-        Prim::Relation(_) => ring_ways(ds, p).is_ok().then_some(p),
+        Prim::Way(_) => ds.relations_of(p).iter().map(|&r| Prim::Relation(r)).find(|&r| opens_rel(r)).or_else(|| ring_ways(ds, p).is_ok().then_some(p)),
+        Prim::Relation(_) => opens_rel(p).then_some(p),
         Prim::Node(_) => None,
     }
 }
 
 pub fn openable(ds: &DataSet, sel: &[Prim]) -> bool {
-    sel.iter().any(|&p| area_of(ds, p).is_some())
+    let mut opens = Opens::default();
+    sel.iter().any(|&p| area_of(ds, p, &mut opens).is_some())
 }
 
 fn ring_nodes(ds: &DataSet, w: WayIdx) -> Vec<NodeIdx> {

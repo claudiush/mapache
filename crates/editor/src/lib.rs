@@ -43,10 +43,16 @@ pub struct Layer {
     pub path: Option<PathBuf>,
     pub ds: DataSet,
     pub history: History,
-    pub selection: Vec<Prim>,
+    selection: Vec<Prim>,
+    selection_version: u64,
     pub visible: bool,
     saved_at: Option<usize>,
     pub queries: Vec<(String, mapache_core::BBox)>,
+}
+
+fn next_selection_version() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Layer {
@@ -60,9 +66,35 @@ impl Layer {
             ds,
             history: History::default(),
             selection: Vec::new(),
+            selection_version: next_selection_version(),
             visible: true,
             saved_at: saved.then_some(0),
             queries: Vec::new(),
+        }
+    }
+
+    pub fn selection(&self) -> &[Prim] {
+        &self.selection
+    }
+
+    pub fn selection_version(&self) -> u64 {
+        self.selection_version
+    }
+
+    pub fn select(&mut self, sel: Vec<Prim>) -> bool {
+        if self.selection == sel {
+            return false;
+        }
+        self.selection = sel;
+        self.selection_version = next_selection_version();
+        true
+    }
+
+    pub fn prune_selection(&mut self) {
+        let (ds, n) = (&self.ds, self.selection.len());
+        self.selection.retain(|&p| ds.is_live(p));
+        if self.selection.len() != n {
+            self.selection_version = next_selection_version();
         }
     }
 
@@ -141,6 +173,7 @@ pub struct Editor {
     layers: Vec<Layer>,
     active: Option<usize>,
     tools: Vec<Box<dyn Tool>>,
+    tools_version: u64,
     tool_sections: Vec<(&'static str, Vec<mapache_tools::ToolInfo>)>,
     has_3d: bool,
     modules: Vec<(Box<dyn module::Module>, bool)>,
@@ -413,6 +446,7 @@ impl Editor {
             layers: Vec::new(),
             active: None,
             tools: mapache_tools::builtin(),
+            tools_version: 0,
             tool_sections: sections_of(&mapache_tools::builtin(), &[]),
             has_3d: false,
             modules: Vec::new(),
@@ -541,6 +575,7 @@ impl Editor {
             mapache_io::osm_auth::set_servers(m.info().id, if *on { servers } else { Vec::new() });
         }
         self.tools = mapache_tools::builtin();
+        self.tools_version += 1;
         let mut checks = Vec::new();
         let mut catalog = Vec::new();
         let mut quiet = Vec::new();
@@ -607,6 +642,10 @@ impl Editor {
     pub fn tools(&self) -> &[Box<dyn Tool>] {
         &self.tools
     }
+
+    pub fn tools_version(&self) -> u64 {
+        self.tools_version
+    }
     pub fn tool_sections(&self) -> &[(&'static str, Vec<mapache_tools::ToolInfo>)] {
         &self.tool_sections
     }
@@ -619,13 +658,12 @@ impl Editor {
     }
 
     pub fn selection(&self) -> &[Prim] {
-        self.layer().map_or(&[], |l| l.selection.as_slice())
+        self.layer().map_or(&[], |l| l.selection())
     }
     pub fn set_selection(&mut self, sel: Vec<Prim>) {
         if let Some(l) = self.layer_mut()
-            && l.selection != sel
+            && l.select(sel)
         {
-            l.selection = sel;
             self.events.push(Event::SelectionChanged);
         }
     }
@@ -639,18 +677,13 @@ impl Editor {
             return false;
         }
         if let Some(sel) = select {
-            l.selection = sel;
+            l.select(sel);
         }
-        Self::prune_selection(l);
+        l.prune_selection();
         self.events.push(Event::DataChanged);
         self.events.push(Event::SelectionChanged);
         self.events.push(Event::Message(name));
         true
-    }
-
-    fn prune_selection(l: &mut Layer) {
-        let ds = &l.ds;
-        l.selection.retain(|&p| ds.is_live(p));
     }
 
     pub fn set_language(&mut self, lang: &str) {
@@ -722,7 +755,7 @@ impl Editor {
         if let Some(l) = self.layer_mut() {
             l.history.go_to(&mut l.ds, done);
             l.history.discard_redo();
-            Self::prune_selection(l);
+            l.prune_selection();
             self.emit(Event::DataChanged);
             self.emit(Event::SelectionChanged);
         }
@@ -822,7 +855,7 @@ impl Editor {
         let Some(l) = self.layer_mut() else { return };
         l.ds.apply_upload(results);
         l.history = mapache_core::History::default();
-        l.selection.retain(|&p| l.ds.is_live(p));
+        l.prune_selection();
         let n = results.len();
         self.invalidate_issues();
         self.emit(Event::DataChanged);

@@ -60,6 +60,29 @@ pub fn join(ds: &DataSet, ways: &[WayIdx]) -> (Vec<Vec<NodeIdx>>, Vec<WayIdx>) {
     (rings, unclosed)
 }
 
+pub fn ends_pair_up(ds: &DataSet, ways: &[WayIdx]) -> bool {
+    let mut odd: rustc_hash::FxHashSet<NodeIdx> = rustc_hash::FxHashSet::default();
+    for &w in ways {
+        let n = &ds.way(w).nodes;
+        if n.len() < 2 || crate::is_ring(n) {
+            continue;
+        }
+        for e in [n[0], n[n.len() - 1]] {
+            if !odd.insert(e) {
+                odd.remove(&e);
+            }
+        }
+    }
+    odd.is_empty()
+}
+
+pub fn rings_only(ds: &DataSet, ways: &[WayIdx]) -> Option<bool> {
+    if !ways.iter().all(|&w| crate::is_ring(&ds.way(w).nodes)) {
+        return None;
+    }
+    Some(ways.iter().any(|&w| !split_touching(ds.way(w).nodes.clone()).is_empty()))
+}
+
 fn split_touching(ring: Vec<NodeIdx>) -> Vec<Vec<NodeIdx>> {
     let mut out = Vec::new();
     let mut stack: Vec<NodeIdx> = Vec::with_capacity(ring.len());
@@ -200,6 +223,11 @@ mod tests {
         let eight = way(&mut ds, 104, vec![n, a, b, c, n, d, e, f, n]);
         let (r8, _) = join(&ds, &[eight]);
         assert_eq!(r8.len(), 2);
+        assert!(ends_pair_up(&ds, &ws));
+        assert!(!ends_pair_up(&ds, &ws[..3]));
+        assert!(!join(&ds, &ws[..3]).1.is_empty());
+        assert_eq!(rings_only(&ds, &[eight]), Some(true));
+        assert_eq!(rings_only(&ds, &ws), None);
     }
 
     #[test]

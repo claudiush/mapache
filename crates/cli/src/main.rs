@@ -257,7 +257,7 @@ fn own_view(ed: &Editor) -> Value {
     };
     let d = l.ds.data_bbox();
     let b = (!d.is_empty()).then(|| d.swne());
-    let selection: Vec<String> = l.ds.id_strings(l.selection.iter().copied());
+    let selection: Vec<String> = l.ds.id_strings(l.selection().iter().copied());
     serde_json::json!({ "mode": "own", "layers": layers, "active": l.name, "selection": selection, "bbox": b })
 }
 

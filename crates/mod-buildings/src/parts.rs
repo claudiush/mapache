@@ -678,8 +678,33 @@ impl SplitAlong {
         let Some(line) = line else { return Err("Select a line drawn across the building (and the building or part)".into()) };
         let nodes = ds.way(line).nodes.clone();
         let given: Vec<Prim> = sel.iter().copied().filter(|&p| p != Prim::Way(line) && kind(ds, p).is_some()).collect();
+        let segs: Vec<(EastNorth, EastNorth, mapache_core::BBox)> = nodes.windows(2).map(|s| (ds.coord(s[0]).project(), ds.coord(s[1]).project(), mapache_core::BBox::around(ds.placed(s)))).collect();
+        let meets = |a: EastNorth, b: EastNorth, bb: &mapache_core::BBox| {
+            let (lo, hi) = (bb.min.project(), bb.max.project());
+            plane::segment_meets_box([a.x, a.y], [b.x, b.y], [lo.x, lo.y], [hi.x, hi.y])
+        };
+        let mut met: rustc_hash::FxHashSet<WayIdx> = rustc_hash::FxHashSet::default();
+        let mut near: Vec<WayIdx> = Vec::new();
+        for &(a, b, sb) in &segs {
+            for w in ds.ways_in(&sb) {
+                if !met.contains(&w) && kind(ds, Prim::Way(w)).is_some() && ds.way_bbox(w).is_some_and(|bb| meets(a, b, &bb)) {
+                    met.insert(w);
+                    near.push(w);
+                }
+            }
+        }
         let mut candidates: Vec<WayIdx> = Vec::new();
         for &p in &given {
+            let reached = match p {
+                Prim::Way(w) => met.contains(&w),
+                _ => {
+                    let bb = ds.bbox_of(&[p]);
+                    segs.iter().any(|&(a, b, sb)| sb.intersects(&bb) && meets(a, b, &bb))
+                }
+            };
+            if !reached {
+                continue;
+            }
             match (p, kind(ds, p)) {
                 (Prim::Way(w), Some(Kind::Part)) => candidates.push(w),
                 (_, Some(Kind::Building)) => {
@@ -692,22 +717,16 @@ impl SplitAlong {
                 _ => {}
             }
         }
-        let mut found_near = false;
-        if given.is_empty() {
-            found_near = true;
-            let mut seen = rustc_hash::FxHashSet::default();
-            for seg in nodes.windows(2) {
-                for w in ds.ways_in(&mapache_core::BBox::around(ds.placed(seg))) {
-                    if seen.insert(w) && matches!(kind(ds, Prim::Way(w)), Some(Kind::Part | Kind::Building)) {
-                        candidates.push(w);
-                    }
-                }
-            }
+        let found_near = given.is_empty();
+        if found_near {
+            candidates.extend(near);
         }
-        candidates.sort_by(|&a, &b| area(ds, a).total_cmp(&area(ds, b)));
-        candidates.dedup();
+        let mut candidates: Vec<(f64, WayIdx)> = candidates.into_iter().map(|w| (area(ds, w), w)).collect();
+        candidates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        candidates.dedup_by_key(|c| c.1);
         candidates
             .into_iter()
+            .map(|(_, w)| w)
             .filter(|&w| w != line)
             .find_map(|w| {
                 let cut = cut_through(ds, &nodes, w)?;

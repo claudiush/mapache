@@ -215,7 +215,7 @@ mod tests {
     fn every_access_is_one_grants_know() {
         let mut e = Editor::new();
         for m in e.modules().map(|(m, _)| m.id).collect::<Vec<_>>() {
-            let _ = e.run_id("module.set", json!({ "id": m, "on": true }));
+            e.run_id("module.set", json!({ "id": m, "enabled": true })).unwrap();
         }
         for a in e.actions() {
             for x in a.access.iter().chain(a.access_if.iter().map(|(_, x)| x)) {

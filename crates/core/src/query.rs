@@ -16,7 +16,37 @@ impl PartialEq for Pattern {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Key {
     Exact(String),
-    Glob(Pattern),
+    Glob(KeyPattern),
+}
+
+#[derive(Clone, Debug)]
+pub struct KeyPattern {
+    pub written: String,
+    pub re: regex::Regex,
+    ends: Ends,
+}
+
+#[derive(Clone, Debug)]
+enum Ends {
+    Start(String),
+    End(String),
+    Other,
+}
+
+impl PartialEq for KeyPattern {
+    fn eq(&self, o: &KeyPattern) -> bool {
+        self.written == o.written
+    }
+}
+
+impl KeyPattern {
+    fn matches(&self, key: &str) -> bool {
+        match &self.ends {
+            Ends::Start(s) => key.starts_with(s.as_str()),
+            Ends::End(s) => key.ends_with(s.as_str()),
+            Ends::Other => self.re.is_match(key),
+        }
+    }
 }
 
 impl Key {
@@ -26,7 +56,12 @@ impl Key {
         }
         let body = w.split('*').map(regex_literal).collect::<Vec<_>>().join(".*");
         let re = regex::Regex::new(&format!("^{body}$")).map_err(|e| format!("bad key {w:?}: {e}"))?;
-        Ok(Key::Glob(Pattern { written: w.to_string(), re }))
+        let ends = match w.split_once('*') {
+            Some((start, "")) if !start.contains('*') => Ends::Start(start.to_string()),
+            Some(("", end)) if !end.contains('*') => Ends::End(end.to_string()),
+            _ => Ends::Other,
+        };
+        Ok(Key::Glob(KeyPattern { written: w.to_string(), re, ends }))
     }
 
     pub fn text(&self) -> &str {
@@ -39,8 +74,17 @@ impl Key {
     pub fn matches(&self, key: &str) -> bool {
         match self {
             Key::Exact(k) => k == key,
-            Key::Glob(g) => g.re.is_match(key),
+            Key::Glob(g) => g.matches(key),
         }
+    }
+}
+
+fn contains_folded(v: &str, lower: &str) -> bool {
+    if v.is_ascii() {
+        let (v, x) = (v.as_bytes(), lower.as_bytes());
+        lower.is_ascii() && (x.is_empty() || v.windows(x.len()).any(|w| w.eq_ignore_ascii_case(x)))
+    } else {
+        v.to_lowercase().contains(lower)
     }
 }
 
@@ -290,7 +334,7 @@ impl Term {
         match self {
             Term::Has(_) | Term::Lacks(_) => true,
             Term::Eq(_, vs) | Term::Ne(_, vs) => vs.iter().any(|x| x == v),
-            Term::Contains(_, x) | Term::NotContains(_, x) => v.to_lowercase().contains(x.as_str()),
+            Term::Contains(_, x) | Term::NotContains(_, x) => contains_folded(v, x),
             Term::Regex(_, pat) | Term::NotRegex(_, pat) => pat.re.is_match(v),
             Term::Compare { abs, op, value, unit, .. } => crate::value::number(v, *unit).is_some_and(|n| {
                 let n = if *abs { n.abs() } else { n };
@@ -443,23 +487,25 @@ impl Query {
     }
 
     pub fn run(&self, ds: &DataSet) -> Vec<Prim> {
+        self.found(ds).collect()
+    }
+
+    pub fn count(&self, ds: &DataSet) -> usize {
+        self.found(ds).count()
+    }
+
+    fn found<'a>(&'a self, ds: &'a DataSet) -> impl Iterator<Item = Prim> + 'a {
         let types: Vec<Option<OsmType>> = self.groups.iter().map(|g| g.iter().find_map(|t| if let Term::Type(ty) = t { Some(*ty) } else { None })).collect();
         let only = match types.first() {
             Some(&Some(t)) if types.iter().all(|x| *x == Some(t)) => Some(t),
             _ => None,
         };
-        let mut out = Vec::new();
-        let want = |ty| only.is_none_or(|o| o == ty);
-        if want(OsmType::Node) {
-            out.extend(ds.node_indices().map(Prim::Node).filter(|&p| ds.is_live(p) && self.matches(ds, p)));
-        }
-        if want(OsmType::Way) {
-            out.extend(ds.way_indices().map(Prim::Way).filter(|&p| ds.is_live(p) && self.matches(ds, p)));
-        }
-        if want(OsmType::Relation) {
-            out.extend(ds.relation_indices().map(Prim::Relation).filter(|&p| ds.is_live(p) && self.matches(ds, p)));
-        }
-        out
+        let want = move |ty| only.is_none_or(|o| o == ty);
+        let nodes = want(OsmType::Node).then(|| ds.node_indices().map(Prim::Node));
+        let ways = want(OsmType::Way).then(|| ds.way_indices().map(Prim::Way));
+        let relations = want(OsmType::Relation).then(|| ds.relation_indices().map(Prim::Relation));
+        let all = nodes.into_iter().flatten().chain(ways.into_iter().flatten()).chain(relations.into_iter().flatten());
+        all.filter(move |&p| ds.is_live(p) && self.matches(ds, p))
     }
 }
 
@@ -587,7 +633,7 @@ fn one_of(vs: &[String]) -> String {
     vs.iter().map(|v| regex_literal(v)).collect::<Vec<_>>().join("|")
 }
 
-fn glob_overpass(t: &Term, key: &Pattern) -> Result<String, String> {
+fn glob_overpass(t: &Term, key: &KeyPattern) -> Result<String, String> {
     let q = crate::text::escape_quotes;
     let (value, any_case) = match t {
         Term::Has(_) => (".".to_string(), false),
@@ -602,7 +648,7 @@ fn glob_overpass(t: &Term, key: &Pattern) -> Result<String, String> {
     Ok(format!("[~\"{}\"~\"{}\"{}]", q(key.re.as_str()), q(&value), if any_case { ",i" } else { "" }))
 }
 
-fn glob_mapcss(t: &Term, key: &Pattern) -> Result<String, String> {
+fn glob_mapcss(t: &Term, key: &KeyPattern) -> Result<String, String> {
     let k = slashed(key.re.as_str());
     let value = match t {
         Term::Has(_) => return Ok(format!("[/{k}/]")),
@@ -618,6 +664,20 @@ fn glob_mapcss(t: &Term, key: &Pattern) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn key_patterns_and_text_as_the_regular_expression_says() {
+        let keys = ["name", "name:es", "old_name", "name:", "lanes", "turn:lanes", "lanes:forward", "", "a*b", "NAME:es"];
+        for w in ["name:*", "*:lanes", "*name", "*", "na*e", "*:*", "turn:*:forward"] {
+            let Key::Glob(g) = Key::parse(w).unwrap() else { panic!("{w}") };
+            for k in keys {
+                assert_eq!(g.matches(k), g.re.is_match(k), "{w} {k}");
+            }
+        }
+        for (v, x) in [("Main Street", "main st"), ("MAIN", "ain"), ("abc", ""), ("", "a"), ("Calle Núñez", "núñez"), ("ÁRBOL", "árbol"), ("x", "é"), ("cafe", "café"), ("Straße", "strasse"), ("CAFÉ", "café")] {
+            assert_eq!(contains_folded(v, x), v.to_lowercase().contains(x), "{v} {x}");
+        }
+    }
 
     #[test]
     fn a_new_object_read_from_a_file_is_modified() {
@@ -715,7 +775,12 @@ mod language_tests {
         let route = b.rel(&[(Prim::Way(road), "")], &[("type", "route"), ("route", "bus")]);
         let mp = b.rel(&[(Prim::Way(ring), "outer")], &[("type", "multipolygon")]);
         let ds = b.done();
-        let q = |s: &str| Query::parse(s).unwrap().run(&ds);
+        let q = |s: &str| {
+            let q = Query::parse(s).unwrap();
+            let found = q.run(&ds);
+            assert_eq!(q.count(&ds), found.len(), "count as run: {s}");
+            found
+        };
         let (ring, road, route, mp) = (Prim::Way(ring), Prim::Way(road), Prim::Relation(route), Prim::Relation(mp));
         assert_eq!(q("highway=primary|secondary"), [road]);
         assert!(q("maxspeed>70").is_empty(), "50 mph read with no unit asked: not a number");

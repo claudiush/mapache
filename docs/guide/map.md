@@ -79,7 +79,8 @@ out, small features are hidden for clarity, with a note at the bottom
 left listing what is omitted. Points remain visible in sparse areas so
 quiet neighborhoods don't look empty, and objects in
 [focus mode](editing.md#focus-mode-and-history) remain visible at every
-zoom level.
+zoom level when there are up to about 20,000 of them (a whole city in
+focus is drawn like any large area).
 
 ![The View tab: what the map shows, icons by kind, levels and quick filters](images/map-view-tab.jpg)
 

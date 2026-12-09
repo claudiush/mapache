@@ -414,8 +414,24 @@ pub struct AllocMark {
     next_id: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Generation(u64);
+
+impl Generation {
+    pub(crate) fn next() -> Generation {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Generation(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl Default for Generation {
+    fn default() -> Generation {
+        Generation::next()
+    }
+}
+
 pub struct Trial {
-    generation: u64,
+    generation: Generation,
     changed: FxHashSet<Prim>,
 }
 
@@ -440,7 +456,7 @@ pub struct DataSet {
     pub server: Option<String>,
     pub upload_never: bool,
     pub(crate) changed: FxHashSet<Prim>,
-    pub(crate) generation: u64,
+    pub(crate) generation: Generation,
     pub(crate) outside_history: u64,
     pub(crate) changes_cache: std::sync::Mutex<Option<(u64, crate::Changes)>>,
     relation_boxes: std::sync::Mutex<Option<(u64, std::sync::Arc<Vec<BBox>>)>>,
@@ -817,10 +833,10 @@ impl DataSet {
     pub(crate) fn focus_set(&self, only: &std::sync::Arc<[OsmId]>, make: impl FnOnce() -> FxHashSet<Prim>) -> std::sync::Arc<FxHashSet<Prim>> {
         let mut cache = self.focus_cache.lock().unwrap_or_else(|e| e.into_inner());
         match cache.as_ref() {
-            Some((g, list, set)) if *g == self.generation && std::sync::Arc::ptr_eq(list, only) => set.clone(),
+            Some((g, list, set)) if *g == self.generation() && std::sync::Arc::ptr_eq(list, only) => set.clone(),
             _ => {
                 let set = std::sync::Arc::new(make());
-                *cache = Some((self.generation, only.clone(), set.clone()));
+                *cache = Some((self.generation(), only.clone(), set.clone()));
                 set
             }
         }
@@ -830,10 +846,10 @@ impl DataSet {
         let boxes = {
             let mut cache = self.relation_boxes.lock().unwrap_or_else(|e| e.into_inner());
             match cache.as_ref() {
-                Some((g, boxes)) if *g == self.generation => boxes.clone(),
+                Some((g, boxes)) if *g == self.generation() => boxes.clone(),
                 _ => {
                     let boxes = std::sync::Arc::new(self.relation_indices().map(|r| self.member_ways_box(r)).collect::<Vec<_>>());
-                    *cache = Some((self.generation, boxes.clone()));
+                    *cache = Some((self.generation(), boxes.clone()));
                     boxes
                 }
             }
@@ -960,12 +976,22 @@ impl DataSet {
     pub fn in_polygon(&self, ring: &[crate::LatLon]) -> Vec<Prim> {
         let mut b = BBox::EMPTY;
         ring.iter().for_each(|&p| b.extend(p));
-        if ring.len() < 3 || b.is_empty() {
+        if ring.len() < 3 {
             return Vec::new();
         }
-        let inside = |p| crate::geo::ring_contains(ring, p);
-        let mut out: Vec<Prim> = self.ways_in(&b).into_iter().filter(|&w| self.way(w).nodes.iter().all(|&n| inside(self.coord(n)))).map(Prim::Way).collect();
-        out.extend(self.points_in(&b).into_iter().filter(|&n| inside(self.coord(n))).map(Prim::Node));
+        self.inside(&b, |p| crate::geo::ring_contains(ring, p))
+    }
+
+    pub fn in_box(&self, b: &BBox) -> Vec<Prim> {
+        self.inside(b, |p| b.contains(p))
+    }
+
+    fn inside(&self, b: &BBox, inside: impl Fn(crate::LatLon) -> bool) -> Vec<Prim> {
+        if b.is_empty() {
+            return Vec::new();
+        }
+        let mut out: Vec<Prim> = self.ways_in(b).into_iter().filter(|&w| self.way(w).nodes.iter().all(|&n| inside(self.coord(n)))).map(Prim::Way).collect();
+        out.extend(self.points_in(b).into_iter().filter(|&n| inside(self.coord(n))).map(Prim::Node));
         out
     }
 
@@ -1090,7 +1116,7 @@ impl DataSet {
     }
 
     pub fn generation(&self) -> u64 {
-        self.generation
+        self.generation.0
     }
 
     pub fn outside_history(&self) -> u64 {
@@ -1249,7 +1275,7 @@ impl DataSet {
             }
         }
         self.changed.clear();
-        self.generation += 1;
+        self.generation = Generation::next();
     }
 
     pub(crate) fn build_node_ways(&mut self) {
@@ -1346,6 +1372,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn two_data_sets_never_share_a_generation() {
+        let load = || {
+            let mut ds = DataSet::new();
+            ds.load_node(Meta { id: 1, version: 1, ..Default::default() }, Default::default(), LatLon::from_degrees(0.0, 0.0));
+            ds
+        };
+        let (mut a, mut b) = (load(), load());
+        assert_ne!(a.generation(), b.generation(), "new");
+        a.finish_load();
+        b.finish_load();
+        assert_ne!(a.generation(), b.generation(), "loaded alike");
+        let t = a.trial_start();
+        let g = a.generation();
+        a.finish_load();
+        assert_ne!(a.generation(), g);
+        a.trial_end(t);
+        assert_eq!(a.generation(), g, "a trial puts it back");
+    }
 
     #[test]
     fn shapes_leave_out_nodes_not_downloaded() {

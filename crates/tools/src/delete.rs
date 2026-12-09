@@ -102,15 +102,8 @@ impl Purge {
             return Err("Select something to purge".into());
         }
         for &p in sel.iter().filter(|&&p| ds.is_live(p)) {
-            let user = ds
-                .relations_of(p)
-                .iter()
-                .map(|&r| Prim::Relation(r))
-                .chain(match p {
-                    Prim::Node(n) => ds.parent_ways(n).into_iter().map(Prim::Way).collect(),
-                    _ => Vec::new(),
-                })
-                .find(|u| !out.contains(u));
+            let ways = p.node().into_iter().flat_map(|n| ds.ways_of(n)).map(Prim::Way);
+            let user = ds.relations_of(p).iter().map(|&r| Prim::Relation(r)).chain(ways).find(|u| !out.contains(u));
             if let Some(u) = user {
                 return Err(format!("{0} uses {1}. Select it too, or delete instead", ds.osm_id(u), ds.osm_id(p)));
             }
@@ -123,9 +116,12 @@ impl Purge {
         let ways: Vec<WayIdx> = out.iter().filter_map(|p| p.way()).collect();
         for w in ways {
             for &n in &ds.way(w).nodes {
+                if out.contains(&Prim::Node(n)) {
+                    continue;
+                }
                 let only_here = ds.node(n).tags.is_empty()
                     && ds.relations_of(Prim::Node(n)).iter().all(|r| out.contains(&Prim::Relation(*r)))
-                    && ds.parent_ways(n).iter().all(|pw| out.contains(&Prim::Way(*pw)));
+                    && ds.ways_of(n).all(|pw| out.contains(&Prim::Way(pw)));
                 if only_here {
                     out.insert(Prim::Node(n));
                 }

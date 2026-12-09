@@ -94,6 +94,13 @@ impl FilterSet {
         !self.hidden_levels.is_empty() || self.filters.iter().any(|f| f.enabled)
     }
 
+    pub fn focus_size(&self, ds: &DataSet) -> usize {
+        if self.only.is_empty() {
+            return 0;
+        }
+        ds.focus_set(&self.only, || Self::focus_objects(ds, &self.only)).len()
+    }
+
     fn focus_objects(ds: &DataSet, only: &[OsmId]) -> FxHashSet<Prim> {
         let mut set = FxHashSet::default();
         let add = |set: &mut FxHashSet<Prim>, p: Prim| {
@@ -127,6 +134,10 @@ impl FilterSet {
         if !self.only.is_empty() && !ds.focus_set(&self.only, || Self::focus_objects(ds, &self.only)).contains(&p) {
             return Visibility::Hidden;
         }
+        self.visibility_apart_from_focus(ds, p)
+    }
+
+    pub fn visibility_apart_from_focus(&self, ds: &DataSet, p: Prim) -> Visibility {
         if self.off {
             return Visibility::Normal;
         }
@@ -269,6 +280,8 @@ mod tests {
         ds.finish_load();
         let f = FilterSet { filters: Vec::new(), only: vec![ds.osm_id(Prim::Relation(r))].into(), ..Default::default() };
         assert!(f.is_active());
+        assert_eq!(f.focus_size(&ds), 4, "one in focus, four shown: it, its way and the way's nodes");
+        assert_eq!(FilterSet::default().focus_size(&ds), 0);
         for p in [Prim::Relation(r), Prim::Way(inside), Prim::Node(a), Prim::Node(b)] {
             assert_eq!(f.visibility(&ds, p), Visibility::Normal, "{p:?}");
         }

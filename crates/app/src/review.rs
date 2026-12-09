@@ -165,14 +165,14 @@ impl ReviewPanel {
             self.changes = Changes::default();
             return had;
         };
-        let sel = crate::cache::hash_of(&(&l.selection, self.only_selection));
+        let sel = crate::cache::hash_of(&(l.selection_version(), self.only_selection));
         let key = (l.uid, l.ds.generation(), sel);
         if self.key == Some(key) {
             return false;
         }
         self.key = Some(key);
         let all = l.ds.changes();
-        let selected = if l.selection.is_empty() { Changes::default() } else { l.ds.changes_of(l.selection.iter().copied()) };
+        let selected = if l.selection().is_empty() { Changes::default() } else { l.ds.changes_of(l.selection().iter().copied()) };
         self.total = all.len();
         self.in_selection = selected.len();
         self.changes = if self.only_selection { selected } else { all };
@@ -600,7 +600,7 @@ pub fn change_rows(ui: &mut egui::Ui, l: &mapache_editor::Layer, web: &str, item
         rows.push(Row::Agent(name, group.len()));
         rows.extend(group.iter().map(|i| Row::Item(i, true)));
     }
-    let sel = &l.selection;
+    let sel = l.selection();
     crate::ui::Scroll::vertical().auto_shrink([false, false]).show_rows(ui, 30.0, rows.len(), |ui, range| {
         for row in &rows[range] {
             let (item, agent) = match row {

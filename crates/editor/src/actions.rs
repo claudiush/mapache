@@ -238,6 +238,7 @@ fn icon_for(id: &str) -> Option<&'static str> {
         "selection.query" => "search",
         "selection.set" | "selection.add" | "selection.toggle" => "mouse-pointer-2",
         "selection.polygon" => "lasso-select",
+        "selection.box" => "square-dashed",
         "preset.apply" => "shapes",
         "data.get" | "data.info" | "data.changes" => "info",
         "file.export_changes" => "file-diff",
@@ -341,6 +342,7 @@ fn make_core_specs() -> Vec<ActionSpec> {
         spec("place.search", "Find a place", "View", "Places matching a name or an address, best first, from OpenStreetMap Nominatim (as ⌘K does): name, kind, lat, lon, bbox [min_lat, min_lon, max_lat, max_lon] and the OSM object it is (id), when it is one", None, &[("query", "a place's name or an address", true), ("outline", "true: also its outline's outer rings (area), when it has one", false)], false),
         spec("view.go_to", "Go to a place", "View", "Move the map to an area (bbox) or a point (lat, lon). Only in the app", None, &[("bbox", "[min_lat, min_lon, max_lat, max_lon]", false), ("lat", "latitude", false), ("lon", "longitude", false)], false),
         spec("data.query", "Find by tags", "Data", "The ids of what matches a query (the selection stays as it is): highway=residential name~main -oneway type:way", None, &[("query", "query", true), ("limit", "at most this many ids", false)], false),
+        spec("selection.box", "Select inside a box", "Selection", "Select what lies inside a box (dragged on the map): ways with every node inside, and points inside; hidden objects are left out", None, &[("bbox", "[min_lat, min_lon, max_lat, max_lon]", true), ("add", "true: add to the selection", false)], true),
         spec("selection.polygon", "Select inside a shape", "Selection", "Select what lies inside a polygon (a lasso): ways with every node inside, and points inside; hidden objects are left out", None, &[("polygon", "[[lat, lon], ...]", true), ("add", "true: add to the selection", false)], true),
         spec("selection.query", "Select by tags", "Selection", "Select everything matching a query: highway=residential name~main -oneway type:way", None, &[("query", "query", true)], true),
         spec("preset.packs", "Preset packs", "Presets", "The packs whose presets are offered: id, name, how many presets, iD's or another; packs are added with pack.install (a JOSM presets file too) and turned on and off with pack.enable", None, &[], false),
@@ -587,7 +589,7 @@ impl Editor {
         let Some(l) = self.layer_mut() else { return Value::Null };
         let st = l.ds.merge(&ds);
         let (dropped, kept) = l.ds.forget_deleted_on_server(gone);
-        l.selection.retain(|&p| l.ds.is_live(p));
+        l.prune_selection();
         self.invalidate_issues();
         self.emit(Event::DataChanged);
         self.emit(Event::SelectionChanged);
@@ -688,6 +690,7 @@ impl Editor {
             "osm.update" | "osm.download_referrers" => self.server_objects(&Value::Null).map(|_| ()),
             "osm.update_areas" => self.update_sources().map(|_| ()),
             "layer.merge" if self.layers.len() < 2 => Err("There is only one layer".into()),
+            "filter.toggle" if !self.view.filters.any_set() => Err("No view filters set".into()),
             _ => match id.strip_prefix("tool.") {
                 Some(t) => self.tool(t).ok_or("unknown tool")?.check(&l.ds, &l.selection),
                 None => Ok(()),
@@ -1012,7 +1015,7 @@ impl Editor {
                         Some(format!("History at step {n}"))
                     }
                 };
-                Self::prune_selection(l);
+                l.prune_selection();
                 self.emit(Event::DataChanged);
                 self.emit(Event::SelectionChanged);
                 if let Some(n) = name {
@@ -1022,17 +1025,8 @@ impl Editor {
             }
             "selection.set" | "selection.add" | "selection.toggle" => {
                 let ids = self.ids_param(p, false)?;
-                let mut sel = if id == "selection.set" { Vec::new() } else { self.selection().to_vec() };
-                for x in ids {
-                    match sel.iter().position(|&s| s == x) {
-                        Some(i) if id == "selection.toggle" => {
-                            sel.remove(i);
-                        }
-                        Some(_) => {}
-                        None => sel.push(x),
-                    }
-                }
-                self.set_selection(sel);
+                let sel = if id == "selection.set" { Vec::new() } else { self.selection().to_vec() };
+                self.set_selection(merged_selection(sel, ids, id == "selection.toggle"));
                 Ok(json!({ "count": self.selection().len() }))
             }
             "selection.clear" => {
@@ -1132,22 +1126,22 @@ impl Editor {
                 let ids: Vec<String> = l.ds.id_strings(found.iter().take(limit).copied());
                 Ok(json!({ "count": found.len(), "ids": ids }))
             }
-            "selection.polygon" => {
-                let ring: Vec<LatLon> = p.get("polygon").and_then(Value::as_array).ok_or("missing \"polygon\": [[lat, lon], ...]")?.iter().map(latlon).collect::<Result<_, _>>()?;
-                if ring.len() < 3 {
-                    return Err("a polygon needs three points or more".into());
-                }
+            "selection.polygon" | "selection.box" => {
                 let l = self.layer().ok_or("no layer")?;
-                let mut found = l.ds.in_polygon(&ring);
+                let mut found = if id == "selection.box" {
+                    let b = mapache_tools::bbox_param(p, "bbox")?.ok_or("missing \"bbox\": [min_lat, min_lon, max_lat, max_lon]")?;
+                    l.ds.in_box(&b)
+                } else {
+                    let ring: Vec<LatLon> = p.get("polygon").and_then(Value::as_array).ok_or("missing \"polygon\": [[lat, lon], ...]")?.iter().map(latlon).collect::<Result<_, _>>()?;
+                    if ring.len() < 3 {
+                        return Err("a polygon needs three points or more".into());
+                    }
+                    l.ds.in_polygon(&ring)
+                };
                 if self.view.filters.is_active() {
                     found.retain(|&x| self.view.filters.pickable(&l.ds, x));
                 }
-                let mut sel = if p.get("add").and_then(Value::as_bool).unwrap_or(false) { l.selection.clone() } else { Vec::new() };
-                for x in found {
-                    if !sel.contains(&x) {
-                        sel.push(x);
-                    }
-                }
+                let sel = if p.get("add").and_then(Value::as_bool).unwrap_or(false) { merged_selection(l.selection.clone(), found, false) } else { found };
                 let n = sel.len();
                 self.set_selection(sel);
                 Ok(json!({ "count": n }))
@@ -2125,6 +2119,7 @@ impl Editor {
                 Ok(json!({ "hidden": self.view.filters.hidden_levels, "present": present.into_iter().collect::<Vec<_>>() }))
             }
             "filter.toggle" => {
+                self.check(id)?;
                 let f = &mut self.view.filters;
                 f.off = !p.get("on").and_then(Value::as_bool).unwrap_or(f.off);
                 let on = !f.off;
@@ -2664,6 +2659,28 @@ pub fn prim_json(ds: &DataSet, p: Prim) -> Value {
     Value::Object(o)
 }
 
+fn merged_selection(mut sel: Vec<Prim>, ids: impl IntoIterator<Item = Prim>, toggle: bool) -> Vec<Prim> {
+    let ids = ids.into_iter();
+    let room = sel.len() + ids.size_hint().0;
+    let mut on: rustc_hash::FxHashSet<Prim> = rustc_hash::FxHashSet::with_capacity_and_hasher(room, Default::default());
+    on.extend(sel.iter().copied());
+    if !toggle {
+        sel.reserve(ids.size_hint().0);
+    }
+    let mut out = false;
+    for x in ids {
+        if on.insert(x) {
+            sel.push(x);
+        } else if toggle {
+            on.remove(&x);
+            out = true;
+        }
+    }
+    if out {
+        sel.retain(|p| on.remove(p));
+    }
+    sel
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3197,6 +3214,32 @@ mod tests {
     }
 
     #[test]
+    fn selections_merged_through_a_set() {
+        let n = |i: u32| Prim::Node(mapache_core::NodeIdx(i));
+        assert_eq!(merged_selection(vec![n(1), n(2)], [n(2), n(3), n(3)], false), [n(1), n(2), n(3)], "added, each once, in order");
+        assert_eq!(merged_selection(vec![n(1), n(2), n(3)], [n(2), n(4)], true), [n(1), n(3), n(4)], "toggled");
+        assert_eq!(merged_selection(vec![n(1)], [n(5), n(5)], true), [n(1)], "toggled twice: as it was");
+        assert_eq!(merged_selection(Vec::new(), [n(2), n(1), n(2)], false), [n(2), n(1)]);
+    }
+
+    #[test]
+    fn the_selection_version_follows_the_selection() {
+        let mut e = ed();
+        e.run_id("draw.node", json!({"lat": 0.0, "lon": 0.0})).unwrap();
+        let v = |e: &Editor| e.layer().unwrap().selection_version();
+        let (one, before) = (e.selection().to_vec(), v(&e));
+        e.set_selection(one.clone());
+        assert_eq!(v(&e), before, "the same selection");
+        e.set_selection(Vec::new());
+        assert_ne!(v(&e), before);
+        e.set_selection(one);
+        let selected = v(&e);
+        e.run_id("tool.delete", Value::Null).unwrap();
+        assert!(e.selection().is_empty());
+        assert_ne!(v(&e), selected, "what was deleted leaves it");
+    }
+
+    #[test]
     fn filters_hide_and_deselect() {
         let mut e = ed();
         e.run_id("draw.way", json!({"nodes": [[0.0, 0.0], [0.0, 0.001], [0.001, 0.001], [0.001, 0.0]], "closed": true, "tags": {"building": "yes"}})).unwrap();
@@ -3206,6 +3249,9 @@ mod tests {
         e.run_id("filter.set", json!({"index": 0})).unwrap();
         assert_eq!(e.run_id("filter.list", Value::Null).unwrap()[0]["enabled"], false);
         assert!(e.run_id("filter.add", json!({"query": "a |"})).is_err());
+        assert!(e.run_id("filter.toggle", Value::Null).is_err(), "nothing set: nothing to turn off");
+        assert!(!e.view.filters.off);
+        e.run_id("filter.set", json!({"index": 0})).unwrap();
         assert_eq!(e.run_id("filter.toggle", Value::Null).unwrap()["on"], false);
         assert!(e.view.filters.off && e.view.filters.filters.len() == 1, "kept while off");
         assert_eq!(e.run_id("filter.toggle", json!({"on": true})).unwrap()["on"], true);
@@ -3460,6 +3506,13 @@ mod tests {
         assert_eq!(e.selection(), [Prim::Way(e.layer().unwrap().ds.find_way(10).unwrap())]);
         let v = e.run_id("selection.polygon", json!({"polygon": [[0.009, 0.009], [0.009, 0.011], [0.011, 0.011], [0.011, 0.009]], "add": true})).unwrap();
         assert_eq!(v["count"], 2);
+        let v = e.run_id("selection.box", json!({"bbox": [-0.001, -0.001, 0.0005, 0.002]})).unwrap();
+        assert_eq!(v["count"], 1);
+        assert_eq!(e.selection(), [Prim::Way(e.layer().unwrap().ds.find_way(10).unwrap())]);
+        assert_eq!(e.run_id("selection.box", json!({"bbox": [0.009, 0.009, 0.011, 0.011], "add": true})).unwrap()["count"], 2);
+        assert_eq!(e.run_id("selection.box", json!({"bbox": [-0.001, -0.001, 0.0005, 0.0005]})).unwrap()["count"], 0, "a way partly in isn't taken");
+        let last = e.journal().last().unwrap();
+        assert_eq!((last.action.as_str(), &last.params), ("selection.box", &json!({"bbox": [-0.001, -0.001, 0.0005, 0.0005]})));
 
         assert_eq!(e.check("layer.merge").unwrap_err(), "There is only one layer");
         e.run_id("file.new", json!({"name": "drawn"})).unwrap();

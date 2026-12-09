@@ -42,6 +42,7 @@ estilo de JOSM**.
 | Acercar / alejar | `+` (o `=`) / `−` | `+` (o `=`) / `−` |
 | Mover el mapa | Arrastrar con botón derecho o central, `Espacio` + arrastrar, flechas | Arrastrar con botón derecho o central, `Espacio` + arrastrar, flechas |
 | Mostrar u ocultar calles con carriles (módulo Carriles) | `V` | `V` |
+| Desactivar y activar los filtros de vista | `⇧F` | `⇧F` |
 
 ## Edición y selección
 

@@ -62,11 +62,16 @@ pub fn ring_area(ring: &[LatLon]) -> f64 {
     if pts.len() < 3 {
         return 0.0;
     }
+    ring_perimeter_area(pts.iter().copied()).1
+}
+
+pub fn ring_perimeter_area(pts: impl IntoIterator<Item = LatLon>) -> (f64, f64) {
     let mut pa = PolygonArea::new(wgs84(), Winding::CounterClockwise);
     for p in pts {
         pa.add_point(p.lat(), p.lon());
     }
-    pa.compute(true).1.abs()
+    let (perimeter, area, _) = pa.compute(true);
+    (perimeter, area.abs())
 }
 
 pub fn degree_lengths(lat: f64) -> (f64, f64) {

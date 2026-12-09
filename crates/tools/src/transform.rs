@@ -1,4 +1,4 @@
-use mapache_core::{Command, DataSet, EastNorth, Edit, NodeIdx, Prim};
+use mapache_core::{Command, DataSet, EastNorth, Edit, NodeIdx, Prim, WayIdx};
 use serde_json::Value;
 
 use crate::util::{centroid, collect_nodes, dist, has_nodes, signed_area, ways, Local};
@@ -107,7 +107,7 @@ impl Tool for MirrorVertical {
 pub struct Distribute;
 
 impl Distribute {
-    fn ordered(ds: &DataSet, sel: &[Prim]) -> Result<Vec<NodeIdx>, String> {
+    fn given(ds: &DataSet, sel: &[Prim]) -> Result<Option<WayIdx>, String> {
         let ws = ways(sel);
         if let [w] = ws[..] {
             let way = ds.way(w);
@@ -117,15 +117,22 @@ impl Distribute {
             if way.nodes.len() < 3 {
                 return Err("The way has no middle nodes to space".into());
             }
-            return Ok(way.nodes.clone());
+            return Ok(Some(w));
         }
         if !ws.is_empty() {
             return Err("Select one way, or the points to space".into());
         }
-        let ns = collect_nodes(ds, sel);
-        if ns.len() < 3 {
+        if !has_nodes(ds, sel, 3) {
             return Err("Select three points or more, or an open way".into());
         }
+        Ok(None)
+    }
+
+    fn ordered(ds: &DataSet, sel: &[Prim]) -> Result<Vec<NodeIdx>, String> {
+        if let Some(w) = Self::given(ds, sel)? {
+            return Ok(ds.way(w).nodes.clone());
+        }
+        let ns = collect_nodes(ds, sel);
         let l = Local::around(ds, &ns);
         let ps: Vec<EastNorth> = ns.iter().map(|&n| l.en(ds, n)).collect();
         let (mut a, mut b, mut best) = (0, 1, -1.0);
@@ -160,7 +167,7 @@ impl Tool for Distribute {
         }
     }
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
-        Self::ordered(ds, sel).map(|_| ())
+        Self::given(ds, sel).map(|_| ())
     }
     fn run(&self, ds: &mut DataSet, sel: &[Prim], _: &Value) -> Result<Output, String> {
         let ns = Self::ordered(ds, sel)?;

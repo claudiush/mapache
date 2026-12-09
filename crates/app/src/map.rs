@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 const FEW_NODES: usize = 20_000;
 const FEW_POINTS: usize = 2_000;
+const MAX_POI_ICONS: usize = 4000;
 const VERTEX_SCALE: f64 = 1.2;
 const PICK_PX: f32 = 7.0;
 const LANES_SCALE: f64 = 1.0;
@@ -212,13 +213,14 @@ pub struct MapView {
     credits_open: bool,
     credits_seen: String,
     prefer: FxHashSet<Prim>,
-    prefer_key: Option<crate::props::SelKey>,
+    prefer_key: Option<u64>,
     pub center: EastNorth,
     pub scale: f64,
     scenes: FxHashMap<u64, Scene>,
     gpu_queue: UpdateQueue,
     lanes_queue: mapache_render::LanesQueue,
     lanes_cache: Option<LanesCache>,
+    lanes_filters: Option<(std::sync::Arc<mapache_core::filter::FilterSet>, u64)>,
     pub lanes_left: usize,
     pub preparing: usize,
     pub loading: bool,
@@ -315,6 +317,7 @@ impl Default for MapView {
             gpu_queue: UpdateQueue::default(),
             lanes_queue: Default::default(),
             lanes_cache: None,
+            lanes_filters: None,
             lanes_left: 0,
             preparing: 0,
             loading: false,
@@ -562,11 +565,11 @@ impl MapView {
         out
     }
 
-    fn quick_edit(&self, ds: &DataSet, selection: &[Prim], p: Pos2, keys: egui::Modifiers) -> Option<QuickEdit> {
+    fn quick_edit(&self, ds: &DataSet, p: Pos2, keys: egui::Modifiers) -> Option<QuickEdit> {
         if keys.shift || keys.alt == keys.command {
             return None;
         }
-        let selected = |w: WayIdx| selection.contains(&Prim::Way(w)) && ds.is_live(Prim::Way(w));
+        let selected = |w: WayIdx| self.prefer.contains(&Prim::Way(w)) && ds.is_live(Prim::Way(w));
         match self.pick_data(ds, p, &FxHashSet::default())? {
             Hit::Node(n) if keys.alt => {
                 let way = ds.ways_of(n).find(|&w| selected(w))?;
@@ -657,7 +660,12 @@ impl MapView {
     }
 
     pub fn screen_bbox(&self, a: Pos2, b: Pos2) -> BBox {
-        BBox::around([a, b].map(|p| LatLon::from_en(self.to_world(p))))
+        BBox::around([a, b].map(|p| self.place_at(p)))
+    }
+
+    fn place_at(&self, p: Pos2) -> LatLon {
+        let (lat, lon) = mapache_core::geo::unproject(self.to_world(p));
+        LatLon::from_degrees(lat, lon.clamp(-180.0, 180.0))
     }
 
     fn sync_scenes(&mut self, editor: &mut Editor) {
@@ -810,7 +818,10 @@ impl MapView {
         let scale_rect = scale_bar.as_ref().map_or(Rect::NOTHING, |s| s.rect);
 
         let mut out = Vec::new();
-        self.sync_prefer(editor.layer().map_or(&[][..], |l| &l.selection));
+        match editor.layer() {
+            Some(l) => self.sync_prefer(l.selection(), l.selection_version()),
+            None => self.sync_prefer(&[], 0),
+        };
         self.handle_input(ui, &response, editor, &mut out);
         let used = response.drag_started() || response.clicked() || response.secondary_clicked() || (response.hovered() && ui.input(|i| i.smooth_scroll_delta != Vec2::ZERO || i.zoom_delta() != 1.0));
         if used && !over_corner {
@@ -830,7 +841,7 @@ impl MapView {
             if self.lanes_drawn(editor)
                 && let Some(format) = format
             {
-                self.draw_lanes_gpu(&painter, l.uid, &l.ds, &l.selection, format);
+                self.draw_lanes_gpu(&painter, l.uid, &l.ds, l.selection(), format);
             }
             if editor.modules().any(|(m, on)| on && m.id == "sidewalks") {
                 self.draw_sidewalk_tags(&painter, &l.ds);
@@ -846,12 +857,13 @@ impl MapView {
             let mut order: Vec<usize> = (0..editor.layers().len()).filter(|&i| editor.layers()[i].visible).collect();
             order.sort_by_key(|&i| Some(i) == active);
             let view = self.view_bbox();
-            let focus = !editor.view.filters.only.is_empty();
             let draws = order
                 .into_iter()
                 .filter_map(|i| {
                     let l = &editor.layers()[i];
                     let scene = self.scenes.get(&l.uid)?;
+                    let in_focus = editor.view.filters.focus_size(&l.ds);
+                    let focus = (1..=FEW_NODES).contains(&in_focus);
                     let few = focus || l.ds.node_count() <= FEW_NODES;
                     let few_points = few || l.ds.nodes_near_count(&view) <= FEW_POINTS;
                     Some(LayerDraw {
@@ -863,7 +875,7 @@ impl MapView {
                             viewport: [self.rect.width() * ppp, self.rect.height() * ppp],
                             show_vertices: if self.shows_vertices() && Some(i) == active { 1.0 } else { 0.0 },
                             point_scale: match self.scale {
-                                _ if focus => 1.0,
+                                _ if (1..=FEW_POINTS).contains(&in_focus) => 1.0,
                                 s if s < 1.0 => 1.0,
                                 s if s < 3.0 => 0.75,
                                 s if s < 8.0 => 0.5,
@@ -913,10 +925,10 @@ impl MapView {
             if editor.modules().any(|(m, on)| on && m.id == "turns") {
                 self.draw_turn_signs(&painter, &l.ds);
             }
-            if l.ds.node_count() > FEW_NODES && editor.view.filters.only.is_empty() {
+            if l.ds.node_count() > FEW_NODES && !few_in_focus(&editor.view.filters, &l.ds) {
                 self.draw_lod_hint(&painter);
             }
-            self.draw_overlays(&painter, &l.ds, &l.selection, preview);
+            self.draw_overlays(&painter, &l.ds, l.selection(), preview);
             self.draw_marks(&painter, &l.ds);
         }
         self.draw_markers(&painter);
@@ -1056,12 +1068,12 @@ impl MapView {
         self.hover = pointer.and_then(|p| self.pick_data(ds, p, &skip));
         let keys = ui.input(|i| i.modifiers) | modifiers_hook();
         self.quick = match (&self.gesture, pointer) {
-            (Gesture::Idle, Some(p)) if self.drawing.is_none() && self.rect_mode.is_none() => self.quick_edit(ds, &l.selection, p, keys),
+            (Gesture::Idle, Some(p)) if self.drawing.is_none() && self.rect_mode.is_none() => self.quick_edit(ds, p, keys),
             _ => None,
         };
         self.hover_ll = pointer.map(|p| LatLon::from_en(self.to_world(p)));
 
-        let on_midpoint = pointer.is_some_and(|p| self.midpoints(ds, &l.selection).iter().any(|m| m.2.distance(p) <= MIDPOINT_REACH));
+        let on_midpoint = pointer.is_some_and(|p| self.midpoints(ds, l.selection()).iter().any(|m| m.2.distance(p) <= MIDPOINT_REACH));
         let cursor = match (&self.gesture, &self.drawing, self.hover) {
             (Gesture::Move { .. } | Gesture::Insert { .. }, ..) => CursorIcon::Default,
             (_, None, _) if on_midpoint => CursorIcon::Default,
@@ -1122,7 +1134,7 @@ impl MapView {
 
         if response.secondary_clicked() {
             if let Some(h) = self.hover
-                && !l.selection.contains(&h.prim())
+                && !self.prefer.contains(&h.prim())
             {
                 out.push(select(ds, &[h.prim()]));
             }
@@ -1141,15 +1153,16 @@ impl MapView {
                 self.start_pan(ui, response);
                 return;
             }
-            let midpoint = self.midpoints(ds, &l.selection).into_iter().find(|m| m.2.distance(press) <= MIDPOINT_REACH);
+            let midpoint = self.midpoints(ds, l.selection()).into_iter().find(|m| m.2.distance(press) <= MIDPOINT_REACH);
             self.gesture = match (drag_start(self.drag_pans, hit.is_some(), midpoint.is_some(), shift, alt), hit, midpoint) {
                 (DragStart::Insert, _, Some((way, index, _))) => Gesture::Insert { way, index, at: self.to_world(press) },
                 (DragStart::Lasso, ..) => Gesture::Lasso(vec![press]),
                 (DragStart::Box, ..) => Gesture::Box(press),
                 (DragStart::Move, Some(h), _) => {
                     let p = h.prim();
-                    let targets: Vec<Prim> = if l.selection.contains(&p) { l.selection.clone() } else { vec![p] };
-                    if !l.selection.contains(&p) {
+                    let selected = self.prefer.contains(&p);
+                    let targets: Vec<Prim> = if selected { l.selection().to_vec() } else { vec![p] };
+                    if !selected {
                         out.push(select(ds, &[p]));
                     }
                     let nodes = mapache_tools::collect_nodes(ds, &targets);
@@ -1269,7 +1282,7 @@ impl MapView {
                     let ring: Vec<Value> = pts
                         .iter()
                         .map(|&p| {
-                            let ll = LatLon::from_en(self.to_world(p));
+                            let ll = self.place_at(p);
                             json!([ll.lat(), ll.lon()])
                         })
                         .collect();
@@ -1277,10 +1290,7 @@ impl MapView {
                 }
                 Gesture::Box(start) => {
                     if let Some(end) = response.interact_pointer_pos() {
-                        let sel = self.box_select(ds, Rect::from_two_pos(start, end));
-                        let mut all = if shift { l.selection.clone() } else { Vec::new() };
-                        all.extend(sel.into_iter().filter(|p| !l.selection.contains(p) || !shift));
-                        out.push(select(ds, &all));
+                        out.push(ActionCall::new("selection.box", json!({ "bbox": self.screen_bbox(start, end).swne(), "add": shift })));
                     }
                 }
                 _ => {}
@@ -1327,7 +1337,7 @@ impl MapView {
         } else if response.clicked() && self.rect_mode.is_some() {
             let world = click_pos.map(|p| self.to_world(p));
             let snap = self.rect_mode.as_ref().filter(|p| p.len() < 2).and_then(|_| self.rect_snap(ds));
-            let extend = self.rect_extends(ds, &l.selection, ui.input(|i| i.modifiers.alt));
+            let extend = self.rect_extends(ds, l.selection(), ui.input(|i| i.modifiers.alt));
             if let (Some(wp), Some(pts)) = (world, &mut self.rect_mode) {
                 pts.push(snap.map_or(wp, |s| s.at(ds)));
                 self.rect_nodes.push(snap);
@@ -1378,9 +1388,14 @@ impl MapView {
                     return;
                 }
                 if let Some(c) = self.grid_cell_at(p) {
-                    let mut all = if shift { l.selection.clone() } else { Vec::new() };
-                    all.extend(c.behind.iter().filter(|p| !all.contains(p)).copied().collect::<Vec<_>>());
-                    out.push(if all.is_empty() { ActionCall::new("selection.clear", Value::Null) } else { select(ds, &all) });
+                    if shift {
+                        let new: Vec<Prim> = c.behind.iter().copied().filter(|p| !self.prefer.contains(p)).collect();
+                        if !new.is_empty() {
+                            out.push(select_more(ds, &new));
+                        }
+                    } else {
+                        out.push(if c.behind.is_empty() { ActionCall::new("selection.clear", Value::Null) } else { select(ds, &c.behind) });
+                    }
                     return;
                 }
                 let data_hit = self.pick(ds, p, &FxHashSet::default());
@@ -1389,7 +1404,7 @@ impl MapView {
                     Some(h) => out.push(select(ds, &[h.prim()])),
                     None if shift => {}
                     None => {
-                        if !l.selection.is_empty() {
+                        if !l.selection().is_empty() {
                             out.push(ActionCall::new("selection.clear", Value::Null));
                         }
                         out.push(self.reference_click(editor, p));
@@ -1828,22 +1843,6 @@ impl MapView {
         painter.circle(head, r, color, Stroke::new(1.5, Color32::WHITE));
         let icon = painter.layout_no_wrap(crate::icons::icon("message-square-plus"), egui::FontId::proportional(13.0), Color32::WHITE);
         painter.galley(head - icon.size() / 2.0, icon, Color32::WHITE);
-    }
-
-    fn box_select(&self, ds: &DataSet, r: Rect) -> Vec<Prim> {
-        let b = self.screen_bbox(r.left_top(), r.right_bottom());
-        let mut out: Vec<Prim> = Vec::new();
-        for w in ds.ways_in(&b) {
-            if ds.way(w).nodes.iter().all(|&n| b.contains(ds.coord(n))) {
-                out.push(Prim::Way(w));
-            }
-        }
-        out.extend(ds.points_in(&b).into_iter().map(Prim::Node));
-        let f = &self.look.filters;
-        if f.is_active() {
-            out.retain(|&p| f.pickable(ds, p));
-        }
-        out
     }
 
     fn on_double_click(&mut self, ds: &DataSet, p: Pos2, out: &mut Vec<ActionCall>) {
@@ -2394,7 +2393,15 @@ impl MapView {
             [Prim::Way(w)] => crate::lanes_ui::picked(painter.ctx(), &ds.osm_id(Prim::Way(*w)).to_string()).map(|(d, i)| (*w, d, i)),
             _ => None,
         };
-        let key = crate::cache::hash_of(&(ds.generation(), uid, &picked, self.show_zebras, self.lanes_look, format!("{:?}", self.look.filters)));
+        let filters = match &self.lanes_filters {
+            Some((f, n)) if std::sync::Arc::ptr_eq(f, &self.look.filters) => *n,
+            last => {
+                let n = last.as_ref().map_or(0, |(_, n)| n + 1);
+                self.lanes_filters = Some((self.look.filters.clone(), n));
+                n
+            }
+        };
+        let key = crate::cache::hash_of(&(ds.generation(), uid, &picked, self.show_zebras, self.lanes_look, filters));
         let (a, b) = (self.to_world(self.rect.left_top()), self.to_world(self.rect.right_bottom()));
         let view = [a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)];
         let far = self.lanes_cache.as_ref().is_none_or(|c| (c.origin.x - self.center.x).abs().max((c.origin.y - self.center.y).abs()) > 50_000.0);
@@ -2418,7 +2425,7 @@ impl MapView {
             cache.owners.clear();
             cache.generation = ds.generation();
         }
-        let memo_key = crate::cache::hash_of(&(ds.generation(), uid, format!("{:?}", self.look.filters)));
+        let memo_key = crate::cache::hash_of(&(ds.generation(), uid, filters));
         if cache.memo_key != memo_key {
             cache.memo_key = memo_key;
             cache.lanes.clear();
@@ -2618,10 +2625,10 @@ impl MapView {
         let mut rects = Vec::new();
         let focus = &editor.view.filters.only;
         let far = self.scale > 4.0;
-        if !self.poi.on || self.wireframe || (far && focus.is_empty()) {
+        let ds = &l.ds;
+        if !self.poi.on || self.wireframe || (far && !few_in_focus(&editor.view.filters, ds)) {
             return (Vec::new(), rects);
         }
-        let ds = &l.ds;
         let atlas = crate::poi::atlas(painter.ctx());
         let mut cache = self.poi_cache.borrow_mut();
         let key = (l.uid, ds.generation(), self.poi.version.wrapping_mul(31) ^ editor.presets.lang.len() as u64);
@@ -2650,10 +2657,13 @@ impl MapView {
         let view = self.view_bbox();
         let mut nodes: Vec<NodeIdx> = if far { focus_points(ds, focus, &view) } else { ds.points_in(&view) };
         nodes.retain(|&n| ds.node(n).meta.is_live() && !ds.tags(Prim::Node(n)).is_empty());
-        self.middle_first(&mut nodes, 4000, |&n| Some(ds.coord(n).project()));
+        if far && nodes.len() > MAX_POI_ICONS {
+            return (Vec::new(), rects);
+        }
+        self.middle_first(&mut nodes, MAX_POI_ICONS, |&n| Some(ds.coord(n).project()));
         for n in nodes {
             let p = Prim::Node(n);
-            if drawn > 4000 {
+            if drawn > MAX_POI_ICONS {
                 break;
             }
             let standalone = ds.is_standalone(n);
@@ -2852,7 +2862,7 @@ impl MapView {
                 Some((flow, c32(look.color), look.width))
             });
             let Some((flow, color, width)) = found else { continue };
-            if self.shows_way_direction(&l.selection, p) {
+            if self.shows_way_direction(p) {
                 continue;
             }
             self.oneway_arrows(&mut shapes, ds, w, flow, color, width, 0.5);
@@ -2860,8 +2870,8 @@ impl MapView {
         painter.extend(shapes);
     }
 
-    fn shows_way_direction(&self, selection: &[Prim], p: Prim) -> bool {
-        self.show_direction && selection.len() <= MAX_OUTLINED && selection.contains(&p)
+    fn shows_way_direction(&self, p: Prim) -> bool {
+        self.show_direction && self.prefer.len() <= MAX_OUTLINED && self.prefer.contains(&p)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2946,12 +2956,11 @@ impl MapView {
         painter.extend(shapes);
     }
 
-    fn sync_prefer(&mut self, selection: &[Prim]) -> bool {
-        let key = crate::props::SelKey::of(0, selection);
-        if self.prefer_key == Some(key) {
+    fn sync_prefer(&mut self, selection: &[Prim], version: u64) -> bool {
+        if self.prefer_key == Some(version) {
             return false;
         }
-        self.prefer_key = Some(key);
+        self.prefer_key = Some(version);
         self.prefer = selection.iter().copied().collect();
         true
     }
@@ -3373,9 +3382,9 @@ impl MapView {
         {
             self.right_angle_marks(&mut shapes, ds, *w);
         }
-        if self.show_oneway && self.scale <= 3.0 {
+        if self.show_oneway && self.scale <= 3.0 && self.show_direction && selection.len() <= MAX_OUTLINED {
             let zoom = self.look.zoom.or_else(|| Some(mapache_render::mapcss::zoom_of(self.scale)));
-            for &p in selection.iter().filter(|&&p| visible(p) && self.shows_way_direction(selection, p)) {
+            for &p in selection.iter().filter(|&&p| visible(p)) {
                 let Prim::Way(w) = p else { continue };
                 let flow = mapache_core::highway::oneway(ds, w);
                 if flow < 0
@@ -3409,7 +3418,7 @@ impl MapView {
             }
         }
         if let Some(h) = self.hover
-            && !selection.contains(&h.prim()) && matches!(self.gesture, Gesture::Idle)
+            && !self.prefer.contains(&h.prim()) && matches!(self.gesture, Gesture::Idle)
         {
             self.outline(&mut shapes, ds, h.prim(), c32(self.look.style.palette.hover), 2.0);
         }
@@ -3869,6 +3878,11 @@ pub fn select(ds: &DataSet, prims: &[Prim]) -> ActionCall {
     ActionCall::new("selection.set", json!({ "ids": ids }))
 }
 
+fn select_more(ds: &DataSet, prims: &[Prim]) -> ActionCall {
+    let ids: Vec<String> = ds.id_strings(prims.iter().copied());
+    ActionCall::new("selection.add", json!({ "ids": ids }))
+}
+
 fn halo_text(painter: &egui::Painter, shapes: &mut Vec<Shape>, label: &mapache_render::mapcss::Label, text: &str, font: &egui::FontId, origin: Pos2, angle: f32) {
     let Some((hc, r)) = label.halo else { return };
     let r = r.clamp(0.5, 3.0);
@@ -3881,6 +3895,10 @@ fn halo_text(painter: &egui::Painter, shapes: &mut Vec<Shape>, label: &mapache_r
 fn chevron(tip: Pos2, dir: Vec2, length: f32, half: f32, stroke: Stroke) -> Shape {
     let (back, n) = (tip - dir * length, Vec2::new(-dir.y, dir.x));
     Shape::line(vec![back + n * half, tip, back - n * half], stroke)
+}
+
+fn few_in_focus(filters: &mapache_core::filter::FilterSet, ds: &DataSet) -> bool {
+    (1..=FEW_NODES).contains(&filters.focus_size(ds))
 }
 
 fn focus_points(ds: &DataSet, only: &[mapache_core::OsmId], view: &mapache_core::BBox) -> Vec<NodeIdx> {
@@ -4024,14 +4042,25 @@ mod slide_tests {
     fn the_selection_set_is_built_only_when_the_selection_changes() {
         let mut m = MapView::default();
         let sel: Vec<Prim> = (0..1000).map(|i| Prim::Node(NodeIdx(i))).collect();
-        assert!(m.sync_prefer(&sel));
-        assert!(!m.sync_prefer(&sel));
+        assert!(m.sync_prefer(&sel, 1));
+        assert!(!m.sync_prefer(&sel, 1));
         assert_eq!(m.prefer.len(), 1000);
         let mut other = sel.clone();
         other[500] = Prim::Way(WayIdx(3));
-        assert!(m.sync_prefer(&other));
+        assert!(m.sync_prefer(&other, 2));
         assert!(m.prefer.contains(&Prim::Way(WayIdx(3))) && !m.prefer.contains(&Prim::Node(NodeIdx(500))));
-        assert!(m.sync_prefer(&[]) && m.prefer.is_empty());
+        assert!(m.sync_prefer(&[], 3) && m.prefer.is_empty());
+    }
+
+    #[test]
+    fn a_box_past_the_world_ends_at_its_edges() {
+        let mut m = MapView { rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(1000.0, 800.0)), scale: 200_000.0, ..Default::default() };
+        m.center = EastNorth::default();
+        let b = m.screen_bbox(Pos2::ZERO, Pos2::new(1000.0, 800.0));
+        let swne = b.swne();
+        assert_eq!((swne[1], swne[3]), (-180.0, 180.0));
+        assert!(swne[0] >= -90.0 && swne[2] <= 90.0, "{swne:?}");
+        assert!(mapache_tools::bbox(&json!(swne)).is_ok());
     }
 
     #[test]

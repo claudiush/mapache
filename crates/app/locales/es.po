@@ -5651,6 +5651,10 @@ msgstr "Ningún valor que lo contenga, o sin valor"
 msgid "No value matching it, or no value"
 msgstr "Ningún valor que la cumpla, o sin valor"
 
+#: crates/editor/src/actions.rs
+msgid "No view filters set"
+msgstr "No hay filtros de vista"
+
 #: crates/tools/src/cad.rs
 msgid "No way ahead within {max} m"
 msgstr "No hay ninguna vía delante a menos de {max} m"
@@ -8000,6 +8004,10 @@ msgstr "Selecciona edificios dibujados como vías"
 #: crates/editor/src/actions.rs
 msgid "Select by tags"
 msgstr "Seleccionar por etiquetas"
+
+#: crates/editor/src/actions.rs
+msgid "Select inside a box"
+msgstr "Seleccionar dentro de un recuadro"
 
 #: crates/editor/src/actions.rs
 msgid "Select inside a shape"
