@@ -13023,988 +13023,988 @@ msgstr[1] "{id} recarregado, com {n} regras"
 
 #: crates/app/src/main.rs
 msgid "{id} restored"
-msgstr ""
+msgstr "{id} restaurado"
 
 #: crates/validator/src/wikidata.rs
 msgid "{id} was deleted, or never existed"
-msgstr ""
+msgstr "{id} foi excluído ou nunca existiu"
 
 #: crates/app/src/review.rs
 msgid "{id} · moved"
-msgstr ""
+msgstr "{id} · movido"
 
 #: crates/packs/src/checks.rs
 msgid "{item} ({n}{unit}) is outside {range}"
-msgstr ""
+msgstr "{item} ({n}{unit}) está fora de {range}"
 
 #: crates/packs/src/checks.rs
 msgid "{item} is outside {range}"
-msgstr ""
+msgstr "{item} está fora de {range}"
 
 #: crates/packs/src/checks.rs
 msgid "{item} is written {v}"
-msgstr ""
+msgstr "{item} está escrito como {v}"
 
 #: crates/packs/src/checks.rs
 msgid "{item} isn't a {kind}"
-msgstr ""
+msgstr "{item} não é um(a) {kind}"
 
 #: crates/packs/src/checks.rs
 msgid "{item} isn't one of the usual ({usual})"
-msgstr ""
+msgstr "{item} não é um dos usuais ({usual})"
 
 #: crates/packs/src/checks.rs
 msgid "{item} isn't one of {values}"
-msgstr ""
+msgstr "{item} não é um de {values}"
 
 #: crates/packs/src/checks.rs
 msgid "{item} isn't written as expected"
-msgstr ""
+msgstr "{item} não está escrito como esperado"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{i} of {n}"
-msgstr ""
+msgstr "{i} de {n}"
 
 #: crates/mod-sidewalks/src/checks.rs
 msgid "{kerbs} of 2 barrier=kerb nodes"
-msgstr ""
+msgstr "{kerbs} de 2 nós barrier=kerb"
 
 #: crates/app/src/download_object_ui.rs crates/app/src/query_ui.rs
 msgid "{keys} in the field"
-msgstr ""
+msgstr "{keys} no campo"
 
 #: crates/mod-sidewalks/src/crossings.rs
 msgid "{key} can't be {v}"
-msgstr ""
+msgstr "{key} não pode ser {v}"
 
 #: crates/mod-lanes/src/checks.rs
 msgid "{key} has {k}, {count_key}={n}"
-msgstr ""
+msgstr "{key} tem {k}, {count_key}={n}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} is along or across, not {v}"
-msgstr ""
+msgstr "{key} é ao longo ou atravessa, não {v}"
 
 #: crates/mod-hours/src/tools.rs
 msgid "{key} is longer than OSM's {MAX_LEN} characters"
-msgstr ""
+msgstr "{key} é maior que os {MAX_LEN} caracteres permitidos pelo OSM"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "{key} takes a color as #rrggbb or a name (white, red, lightgrey…), not {v}"
-msgstr ""
+msgstr "{key} aceita uma cor como #rrggbb ou um nome (branco, vermelho, cinza claro…), não {v}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} takes a color name or #rrggbb, not {v}"
-msgstr ""
+msgstr "{key} aceita um nome de cor ou #rrggbb, não {v}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} takes a whole number of levels, not {v}"
-msgstr ""
+msgstr "{key} aceita um número inteiro de níveis, não {v}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} takes degrees (0 north, 90 east) or N, NE, E…, not {v}"
-msgstr ""
+msgstr "{key} aceita graus (0 norte, 90 leste) ou N, NE, L…, não {v}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} takes degrees between 0 and 90, not {v}"
-msgstr ""
+msgstr "{key} aceita graus entre 0 e 90, não {v}"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "{key} takes meters, not {v}"
-msgstr ""
+msgstr "{key} aceita metros, não {v}"
 
 #: crates/app/src/settings_ui.rs
 msgid "{key} was used by \"{other}\", which now has no shortcut"
-msgstr ""
+msgstr "{key} era usado por “{other}”, que agora não tem atalho"
 
 #: crates/packs/src/checks.rs
 msgid "{key}: {what}"
-msgstr ""
+msgstr "{key}: {what}"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "{key}={v}; height is a number of meters, without units"
-msgstr ""
+msgstr "{key}={v}; height é um número de metros, sem unidades"
 
 #: crates/app/src/props.rs
 msgid "{kind} · new, no name"
-msgstr ""
+msgstr "{kind} · novo, sem nome"
 
 #: crates/app/src/props.rs
 msgid "{kind} · no name ({id})"
-msgstr ""
+msgstr "{kind} · sem nome ({id})"
 
 #: crates/mod-transit/src/others.rs
 msgid "{km} km"
-msgstr ""
+msgstr "{km} km"
 
 #: crates/packs/src/checks.rs
 msgid "{k} of {min} at its ends"
-msgstr ""
+msgstr "{k} de {min} nas extremidades"
 
 #: crates/packs/src/checks.rs
 msgid "{k} of {min} on it"
-msgstr ""
+msgstr "{k} de {min} nela"
 
 #. TRANSLATORS: how many of the selected objects are in a relation.
 #: crates/app/src/props.rs
 msgid "{k} of {n}"
-msgstr ""
+msgstr "{k} de {n}"
 
 #: crates/app/src/props.rs
 msgid "{k} of {n} already in it"
-msgstr ""
+msgstr "{k} de {n} já estão nela"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{k}: numbers go together in {base}, separated by ;"
-msgstr ""
+msgstr "{k}: os números vêm juntos em {base}, separados por ;"
 
 #: crates/mod-lanes/src/checks.rs
 msgid "{k}: {bad}"
-msgstr ""
+msgstr "{k}: {bad}"
 
 #: crates/validator/src/lib.rs
 msgid "{k}: {bad} doesn't look like a valid {label}"
-msgstr ""
+msgstr "{k}: {bad} não parece um(a) {label} válido(a)"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{k}: {bad} isn't a valid number"
-msgstr ""
+msgstr "{k}: {bad} não é um número válido"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{k}: {bad} isn't a valid number in {country}"
-msgstr ""
+msgstr "{k}: {bad} não é um número válido em {country}"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{k}: {number} isn't a mobile number"
-msgstr ""
+msgstr "{k}: {number} não é um número de celular"
 
 #: crates/validator/src/lib.rs
 msgid "{k}={v} doesn't look like a valid {label}"
-msgstr ""
+msgstr "{k}={v} não parece um(a) {label} válido(a)"
 
 #: crates/validator/src/lib.rs
 msgid "{k}={v} goes on {list}, says the OSM wiki"
-msgstr ""
+msgstr "{k}={v} aparece em {list}, diz a wiki do OSM"
 
 #: crates/mod-hours/src/checks.rs
 msgid "{k}={v}: can't be read from “{rest}”"
-msgstr ""
+msgstr "{k}={v}: não foi possível ler de “{rest}”"
 
 #: crates/mod-hours/src/checks.rs
 msgid "{k}={v}: not in the opening hours syntax"
-msgstr ""
+msgstr "{k}={v}: não está na sintaxe de horário de funcionamento"
 
 #: crates/app/src/map.rs
 msgid "{label} · {alt} to place freely"
-msgstr ""
+msgstr "{label} · {alt} para posicionar livremente"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{level} or worse: {profile}"
-msgstr ""
+msgstr "{level} ou pior: {profile}"
 
 #: crates/app/src/main.rs
 msgid "{map} mode"
-msgstr ""
+msgstr "modo {map}"
 
 #: crates/app/src/main.rs
 msgid "{msg} · from {source} in {secs} s"
-msgstr ""
+msgstr "{msg} · de {source} em {secs} s"
 
 #: crates/app/src/lanes_ui.rs
 msgid "{m} m"
-msgstr ""
+msgstr "{m} m"
 
 #: crates/app/src/settings_ui.rs
 msgid "{name} (copy)"
-msgstr ""
+msgstr "{name} (cópia)"
 
 #: crates/app/src/settings_ui.rs
 msgid "{name} (mine)"
-msgstr ""
+msgstr "{name} (meu)"
 
 #: crates/io/src/overpass.rs
 msgid "{name} asked to wait; try again in {0} s"
-msgstr ""
+msgstr "{name} pediu para esperar; tente de novo em {0} s"
 
 #: crates/app/src/main.rs
 msgid "{name} is already shown"
-msgstr ""
+msgstr "{name} já está visível"
 
 #: crates/app/src/main.rs
 msgid "{name} isn't at {path} any more"
-msgstr ""
+msgstr "{name} não está mais em {path}"
 
 #: crates/app/src/main.rs
 msgid "{name} on top"
-msgstr ""
+msgstr "{name} por cima"
 
 #: crates/mod-sidewalks/src/checks.rs
 msgid "{name} side is tagged on the street and also drawn apart"
-msgstr ""
+msgstr "o lado {name} está etiquetado na rua e também desenhado à parte"
 
 #: crates/io/src/overpass.rs
 msgid "{name} was left for another instance"
-msgstr ""
+msgstr "{name} foi deixado para outra instância"
 
 #: crates/app/src/main.rs
 msgid "{name} will ask where to save, because its file isn't in the session's folder"
-msgstr ""
+msgstr "{name} perguntará onde salvar, porque o arquivo não está na pasta da sessão"
 
 #: crates/app/src/outliner.rs
 msgid "{name} · click to adjust the offset"
-msgstr ""
+msgstr "{name} · clique para ajustar o deslocamento"
 
 #: crates/app/src/view3d.rs
 msgid "{name} · {h} m"
-msgstr ""
+msgstr "{name} · {h} m"
 
 #: crates/app/src/main.rs crates/app/src/start_ui.rs
 msgid "{name} — {n} change, {ago}{source}"
 msgid_plural "{name} — {n} changes, {ago}{source}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{name} — {n} alteração, {ago}{source}"
+msgstr[1] "{name} — {n} alterações, {ago}{source}"
 
 #: crates/app/src/main.rs
 msgid "{name} — {n} changes, {ago}{source}"
-msgstr ""
+msgstr "{name} — {n} alterações, {ago}{source}"
 
 #: crates/app/src/main.rs
 msgid "{name}: {n} feature · click a line or polygon to download the OSM data along or inside it"
 msgid_plural "{name}: {n} features · click a line or polygon to download the OSM data along or inside it"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{name}: {n} elemento · clique em uma linha ou polígono para baixar os dados do OSM ao longo dele ou dentro dele"
+msgstr[1] "{name}: {n} elementos · clique em uma linha ou polígono para baixar os dados do OSM ao longo dele ou dentro dele"
 
 #: crates/app/src/main.rs
 msgid "{name}: {n} features · click a line or polygon to download the OSM data along or inside it"
-msgstr ""
+msgstr "{name}: {n} elementos · clique em uma linha ou polígono para baixar os dados do OSM ao longo dele ou dentro dele"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{number} is in {other} and in {k}"
-msgstr ""
+msgstr "{number} está em {other} e em {k}"
 
 #: crates/mod-phone/src/checks.rs
 msgid "{number} is twice in {k}"
-msgstr ""
+msgstr "{number} aparece duas vezes em {k}"
 
 #: crates/app/src/scripts_ui.rs
 msgid "{n} action"
 msgid_plural "{n} actions"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ação"
+msgstr[1] "{n} ações"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "{n} building parts"
-msgstr ""
+msgstr "{n} partes de edificação"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "{n} buildings"
-msgstr ""
+msgstr "{n} edificações"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} can't be passed"
 msgid_plural "{n} can't be passed"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} não pode ser passado"
+msgstr[1] "{n} não podem ser passados"
 
 #: crates/app/src/outliner.rs
 msgid "{n} change"
 msgid_plural "{n} changes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} alteração"
+msgstr[1] "{n} alterações"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} change of yours, made in Settings → Validation"
 msgid_plural "{n} changes of yours, made in Settings → Validation"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} alteração sua, feita em Configurações → Validação"
+msgstr[1] "{n} alterações suas, feitas em Configurações → Validação"
 
 #: crates/app/src/review.rs
 msgid "{n} change outside the task's boundary"
 msgid_plural "{n} changes outside the task's boundary"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} alteração fora dos limites da tarefa"
+msgstr[1] "{n} alterações fora dos limites da tarefa"
 
 #: crates/app/src/changesets_ui.rs
 msgid "{n} change · {date}"
 msgid_plural "{n} changes · {date}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} alteração · {date}"
+msgstr[1] "{n} alterações · {date}"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} changed by you"
 msgid_plural "{n} changed by you"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} alterado por você"
+msgstr[1] "{n} alterados por você"
 
 #: crates/app/src/changesets_ui.rs
 msgid "{n} changes · {date}"
-msgstr ""
+msgstr "{n} alterações · {date}"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} class"
 msgid_plural "{n} classes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} classe"
+msgstr[1] "{n} classes"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} class with nothing to check"
 msgid_plural "{n} classes with nothing to check"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} classe sem nada para verificar"
+msgstr[1] "{n} classes sem nada para verificar"
 
 #: crates/app/src/review.rs
 msgid "{n} conflict with the server"
 msgid_plural "{n} conflicts with the server"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} conflito com o servidor"
+msgstr[1] "{n} conflitos com o servidor"
 
 #: crates/app/src/review.rs
 msgid "{n} conflicts with the server"
-msgstr ""
+msgstr "{n} conflitos com o servidor"
 
 #: crates/app/src/review.rs
 msgid "{n} created"
 msgid_plural "{n} created"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} criado"
+msgstr[1] "{n} criados"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "{n} curb of unknown kind"
 msgid_plural "{n} curbs of unknown kind"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} meio-fio de tipo desconhecido"
+msgstr[1] "{n} meios-fios de tipo desconhecido"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "{n} curb: {k}"
 msgid_plural "{n} curbs: {k}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} meio-fio: {k}"
+msgstr[1] "{n} meios-fios: {k}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} day"
 msgid_plural "{n} days"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} dia"
+msgstr[1] "{n} dias"
 
 #: crates/app/src/autosave.rs
 msgid "{n} day ago"
 msgid_plural "{n} days ago"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} dia atrás"
+msgstr[1] "{n} dias atrás"
 
 #: crates/app/src/review.rs
 msgid "{n} deleted"
 msgid_plural "{n} deleted"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} excluído"
+msgstr[1] "{n} excluídos"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} doesn't fit"
 msgid_plural "{n} don't fit"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} não se encaixa"
+msgstr[1] "{n} não se encaixam"
 
 #: crates/app/src/start_ui.rs
 msgid "{n} download"
 msgid_plural "{n} downloads"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} download"
+msgstr[1] "{n} downloads"
 
 #: crates/app/src/download_object_ui.rs
 msgid "{n} downloaded and selected"
 msgid_plural "{n} downloaded and selected"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} baixado e selecionado"
+msgstr[1] "{n} baixados e selecionados"
 
 #: crates/app/src/outliner.rs
 msgid "{n} error"
 msgid_plural "{n} errors"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} erro"
+msgstr[1] "{n} erros"
 
 #: crates/app/src/review.rs
 msgid "{n} error must be fixed before uploading"
 msgid_plural "{n} errors must be fixed before uploading"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} erro precisa ser corrigido antes do envio"
+msgstr[1] "{n} erros precisam ser corrigidos antes do envio"
 
 #: crates/app/src/outliner.rs
 msgid "{n} errors"
-msgstr ""
+msgstr "{n} erros"
 
 #: crates/app/src/review.rs
 msgid "{n} errors must be fixed before uploading"
-msgstr ""
+msgstr "{n} erros precisam ser corrigidos antes do envio"
 
 #: crates/app/src/outliner.rs
 msgid "{n} feature"
 msgid_plural "{n} features"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} elemento"
+msgstr[1] "{n} elementos"
 
 #: crates/app/src/start_ui.rs
 msgid "{n} file"
 msgid_plural "{n} files"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} arquivo"
+msgstr[1] "{n} arquivos"
 
 #: crates/app/src/outliner.rs
 msgid "{n} filter on"
 msgid_plural "{n} filters on"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} filtro ativado"
+msgstr[1] "{n} filtros ativados"
 
 #: crates/app/src/brands_ui.rs
 msgid "{n} for this kind of place here"
 msgid_plural "{n} for this kind of place here"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} para este tipo de lugar aqui"
+msgstr[1] "{n} para este tipo de lugar aqui"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "{n} gap between ways"
 msgid_plural "{n} gaps between ways"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} intervalo entre vias"
+msgstr[1] "{n} intervalos entre vias"
 
 #: crates/app/src/autosave.rs
 msgid "{n} h ago"
-msgstr ""
+msgstr "{n} h atrás"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} hard going"
 msgid_plural "{n} hard going"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} difícil"
+msgstr[1] "{n} difíceis"
 
 #: crates/app/src/main.rs
 msgid "{n} has no GPS position"
 msgid_plural "{n} have no GPS position"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} sem posição GPS"
+msgstr[1] "{n} sem posição GPS"
 
 #: crates/app/src/shapes_ui.rs
 msgid "{n} hole"
 msgid_plural "{n} holes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} buraco"
+msgstr[1] "{n} buracos"
 
 #: crates/app/src/outliner.rs
 msgid "{n} ignored here"
 msgid_plural "{n} ignored here"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ignorado aqui"
+msgstr[1] "{n} ignorados aqui"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} incomplete"
 msgid_plural "{n} incomplete"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} incompleto"
+msgstr[1] "{n} incompletos"
 
 #: crates/app/src/replace_ui.rs
 msgid "{n} key not renamed because the object already has the new key with another value"
 msgid_plural "{n} keys not renamed because the objects already have the new key with another value"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} chave não renomeada porque o objeto já tem a nova chave com outro valor"
+msgstr[1] "{n} chaves não renomeadas porque os objetos já têm a nova chave com outro valor"
 
 #: crates/app/src/building_ui.rs
 msgid "{n} level"
 msgid_plural "{n} levels"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nível"
+msgstr[1] "{n} níveis"
 
 #: crates/app/src/building_ui.rs
 msgid "{n} level below ground"
 msgid_plural "{n} levels below ground"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nível abaixo do solo"
+msgstr[1] "{n} níveis abaixo do solo"
 
 #: crates/app/src/props.rs
 msgid "{n} member"
 msgid_plural "{n} members"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} membro"
+msgstr[1] "{n} membros"
 
 #: crates/app/src/outliner.rs
 msgid "{n} member not downloaded. Download it (ways with their nodes; a route master's routes whole)"
 msgid_plural "{n} members not downloaded. Download them (ways with their nodes; a route master's routes whole)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} membro não baixado. Baixe-o (vias com seus nós; todas as rotas de um route master)"
+msgstr[1] "{n} membros não baixados. Baixe-os (vias com seus nós; todas as rotas de um route master)"
 
 #: crates/app/src/outliner.rs
 msgid "{n} member relation"
 msgid_plural "{n} member relations"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} relação membro"
+msgstr[1] "{n} relações membro"
 
 #: crates/app/src/outliner.rs
 msgid "{n} member relations"
-msgstr ""
+msgstr "{n} relações membro"
 
 #: crates/app/src/autosave.rs
 msgid "{n} min ago"
-msgstr ""
+msgstr "{n} min atrás"
 
 #: crates/app/src/review.rs
 msgid "{n} modified"
 msgid_plural "{n} modified"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} modificado"
+msgstr[1] "{n} modificados"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} month"
 msgid_plural "{n} months"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} mês"
+msgstr[1] "{n} meses"
 
 #: crates/app/src/brands_ui.rs
 msgid "{n} more (type to narrow them down)"
-msgstr ""
+msgstr "{n} a mais (digite para restringir)"
 
 #: crates/app/src/imagery.rs
 msgid "{n} more for other imagery"
-msgstr ""
+msgstr "{n} a mais para outras imagens"
 
 #: crates/app/src/main.rs
 msgid "{n} node"
 msgid_plural "{n} nodes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nó"
+msgstr[1] "{n} nós"
 
 #: crates/app/src/review.rs
 msgid "{n} node added"
 msgid_plural "{n} nodes added"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nó adicionado"
+msgstr[1] "{n} nós adicionados"
 
 #: crates/app/src/review.rs
 msgid "{n} node moved"
 msgid_plural "{n} nodes moved"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nó movido"
+msgstr[1] "{n} nós movidos"
 
 #: crates/app/src/outliner.rs
 msgid "{n} note"
 msgid_plural "{n} notes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nota"
+msgstr[1] "{n} notas"
 
 #: crates/app/src/main.rs
 msgid "{n} note in this area on {server}"
 msgid_plural "{n} notes in this area on {server}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nota nesta área em {server}"
+msgstr[1] "{n} notas nesta área em {server}"
 
 #: crates/app/src/main.rs crates/app/src/settings_ui.rs
 msgid "{n} note on its conversion"
 msgid_plural "{n} notes on its conversion"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} nota sobre sua conversão"
+msgstr[1] "{n} notas sobre sua conversão"
 
 #: crates/app/src/outliner.rs
 msgid "{n} notes"
-msgstr ""
+msgstr "{n} notas"
 
 #: crates/app/src/analysis_ui.rs crates/app/src/download_object_ui.rs crates/app/src/main.rs crates/app/src/palette.rs crates/app/src/replace_ui.rs
 msgid "{n} object"
 msgid_plural "{n} objects"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto"
+msgstr[1] "{n} objetos"
 
 #: crates/app/src/history_list.rs
 msgid "{n} object added"
 msgid_plural "{n} objects added"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto adicionado"
+msgstr[1] "{n} objetos adicionados"
 
 #: crates/app/src/history_list.rs
 msgid "{n} object deleted"
 msgid_plural "{n} objects deleted"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto excluído"
+msgstr[1] "{n} objetos excluídos"
 
 #: crates/app/src/main.rs
 msgid "{n} object dimmed"
 msgid_plural "{n} objects dimmed"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto esmaecido"
+msgstr[1] "{n} objetos esmaecidos"
 
 #: crates/app/src/main.rs
 msgid "{n} object hidden"
 msgid_plural "{n} objects hidden"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto oculto"
+msgstr[1] "{n} objetos ocultos"
 
 #: crates/app/src/props.rs
 msgid "{n} object in focus"
 msgid_plural "{n} objects in focus"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto em foco"
+msgstr[1] "{n} objetos em foco"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} object of the data would be flagged"
 msgid_plural "{n} objects of the data would be flagged"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto dos dados seria sinalizado"
+msgstr[1] "{n} objetos dos dados seriam sinalizados"
 
 #: crates/app/src/props.rs crates/editor/src/actions.rs
 msgid "{n} object selected"
 msgid_plural "{n} objects selected"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto selecionado"
+msgstr[1] "{n} objetos selecionados"
 
 #: crates/app/src/view3d.rs
 msgid "{n} object within {r} m"
 msgid_plural "{n} objects within {r} m"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} objeto a até {r} m"
+msgstr[1] "{n} objetos a até {r} m"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} objects"
-msgstr ""
+msgstr "{n} objetos"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} objects of the data would be flagged"
-msgstr ""
+msgstr "{n} objetos dos dados seriam sinalizados"
 
 #: crates/app/src/props.rs
 msgid "{n} objects selected"
-msgstr ""
+msgstr "{n} objetos selecionados"
 
 #: crates/app/src/review.rs
 msgid "{n} objects were changed at once (Find and replace, a macro). The code of conduct asks to mark the changeset as mechanical and link where it's documented."
-msgstr ""
+msgstr "{n} objetos foram alterados de uma vez (Localizar e substituir, uma macro). O código de conduta pede que o conjunto de alterações seja marcado como mecânico e que se inclua um link para sua documentação."
 
 #: crates/app/src/profile_ui.rs
 msgid "{n} of them already has both sides drawn apart and is left as it is."
 msgid_plural "{n} of them already have both sides drawn apart and are left as they are."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} deles já tem os dois lados desenhados à parte e permanece assim."
+msgstr[1] "{n} deles já têm os dois lados desenhados à parte e permanecem assim."
 
 #: crates/app/src/profile_ui.rs
 msgid "{n} of them already have both sides drawn apart and are left as they are."
-msgstr ""
+msgstr "{n} deles já têm os dois lados desenhados à parte e permanecem assim."
 
 #: crates/app/src/traces_ui.rs
 msgid "{n} of {total}"
-msgstr ""
+msgstr "{n} de {total}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} person edited it last"
 msgid_plural "{n} people edited it last"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} pessoa editou por último"
+msgstr[1] "{n} pessoas editaram por último"
 
 #: crates/app/src/outliner.rs
 msgid "{n} photo from {dirs}"
 msgid_plural "{n} photos from {dirs}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} foto de {dirs}"
+msgstr[1] "{n} fotos de {dirs}"
 
 #: crates/app/src/main.rs
 msgid "{n} photo placed"
 msgid_plural "{n} photos placed"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} foto posicionada"
+msgstr[1] "{n} fotos posicionadas"
 
 #: crates/app/src/main.rs
 msgid "{n} photo placed by its GPS position"
 msgid_plural "{n} photos placed by their GPS position"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} foto posicionada pela posição GPS"
+msgstr[1] "{n} fotos posicionadas pela posição GPS"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} place"
 msgid_plural "{n} places"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} lugar"
+msgstr[1] "{n} lugares"
 
 #: crates/app/src/shapes_ui.rs
 msgid "{n} point"
 msgid_plural "{n} points"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ponto"
+msgstr[1] "{n} pontos"
 
 #: crates/app/src/history_list.rs
 msgid "{n} point moved"
 msgid_plural "{n} points moved"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ponto movido"
+msgstr[1] "{n} pontos movidos"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} preset"
 msgid_plural "{n} presets"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} predefinição"
+msgstr[1] "{n} predefinições"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} presets"
-msgstr ""
+msgstr "{n} predefinições"
 
 #: crates/app/src/main.rs
 msgid "{n} relation"
 msgid_plural "{n} relations"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} relação"
+msgstr[1] "{n} relações"
 
 #: crates/mod-transit/src/others.rs
 msgid "{n} route"
 msgid_plural "{n} routes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} rota"
+msgstr[1] "{n} rotas"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} rule"
 msgid_plural "{n} rules"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} regra"
+msgstr[1] "{n} regras"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} rule ({m} not supported)"
 msgid_plural "{n} rules ({m} not supported)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} regra ({m} não compatível)"
+msgstr[1] "{n} regras ({m} não compatíveis)"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} rules"
-msgstr ""
+msgstr "{n} regras"
 
 #: crates/app/src/settings_ui.rs
 msgid "{n} rules ({m} not supported)"
-msgstr ""
+msgstr "{n} regras ({m} não compatíveis)"
 
 #: crates/app/src/main.rs crates/app/src/props.rs
 msgid "{n} selected"
 msgid_plural "{n} selected"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} selecionado"
+msgstr[1] "{n} selecionados"
 
 #: crates/tools/src/geometry.rs
 msgid "{n} skipped as not orthogonal"
 msgid_plural "{n} skipped as not orthogonal"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ignorado por não ser ortogonal"
+msgstr[1] "{n} ignorados por não serem ortogonais"
 
 #: crates/app/src/imagery.rs
 msgid "{n} source covers this place · from the editor-layer-index"
 msgid_plural "{n} sources cover this place · from the editor-layer-index"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} fonte cobre este lugar · do editor-layer-index"
+msgstr[1] "{n} fontes cobrem este lugar · do editor-layer-index"
 
 #: crates/mod-transit/src/others.rs
 msgid "{n} stop area"
 msgid_plural "{n} stop areas"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} área de parada"
+msgstr[1] "{n} áreas de parada"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "{n} stop position off the route"
 msgid_plural "{n} stop positions off the route"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} posição de parada fora da rota"
+msgstr[1] "{n} posições de parada fora da rota"
 
 #: crates/mod-transit/src/others.rs
 msgid "{n} stops"
-msgstr ""
+msgstr "{n} paradas"
 
 #: crates/mod-sidewalks/src/lib.rs
 msgid "{n} streets selected, {drawn} with their sidewalks drawn apart"
-msgstr ""
+msgstr "{n} ruas selecionadas, {drawn} com suas calçadas desenhadas à parte"
 
 #: crates/app/src/styles_ui.rs
 msgid "{n} style"
 msgid_plural "{n} styles"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} estilo"
+msgstr[1] "{n} estilos"
 
 #: crates/app/src/styles_ui.rs
 msgid "{n} styles"
-msgstr ""
+msgstr "{n} estilos"
 
 #: crates/app/src/main.rs
 msgid "{n} tag copied"
 msgid_plural "{n} tags copied"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} etiqueta copiada"
+msgstr[1] "{n} etiquetas copiadas"
 
 #: crates/app/src/replace_ui.rs
 msgid "{n} tag in {objects}"
 msgid_plural "{n} tags in {objects}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} etiqueta em {objects}"
+msgstr[1] "{n} etiquetas em {objects}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} to check"
 msgid_plural "{n} to check"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} para verificar"
+msgstr[1] "{n} para verificar"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} untagged"
 msgid_plural "{n} untagged"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} sem etiquetas"
+msgstr[1] "{n} sem etiquetas"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} untagged way or relation"
 msgid_plural "{n} untagged ways and relations"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via ou relação sem etiquetas"
+msgstr[1] "{n} vias ou relações sem etiquetas"
 
 #: crates/app/src/shapes_ui.rs
 msgid "{n} vertex selected. Level, Plumb or Spread it above"
 msgid_plural "{n} vertices selected. Level, Plumb or Spread them above"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} vértice selecionado. Nivele, aprume ou distribua-o acima"
+msgstr[1] "{n} vértices selecionados. Nivele, aprume ou distribua-os acima"
 
 #: crates/app/src/shapes_ui.rs
 msgid "{n} vertices selected. Level, Plumb or Spread them above"
-msgstr ""
+msgstr "{n} vértices selecionados. Nivele, aprume ou distribua-os acima"
 
 #: crates/app/src/outliner.rs
 msgid "{n} warning"
 msgid_plural "{n} warnings"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} aviso"
+msgstr[1] "{n} avisos"
 
 #: crates/app/src/review.rs
 msgid "{n} warning worth a look"
 msgid_plural "{n} warnings worth a look"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} aviso que merece atenção"
+msgstr[1] "{n} avisos que merecem atenção"
 
 #: crates/app/src/outliner.rs
 msgid "{n} warnings"
-msgstr ""
+msgstr "{n} avisos"
 
 #: crates/app/src/review.rs
 msgid "{n} warnings worth a look"
-msgstr ""
+msgstr "{n} avisos que merecem atenção"
 
 #: crates/app/src/main.rs
 msgid "{n} way"
 msgid_plural "{n} ways"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via"
+msgstr[1] "{n} vias"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "{n} way against one-way"
 msgid_plural "{n} ways against one-way"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via contra mão única"
+msgstr[1] "{n} vias contra mão única"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "{n} way buses can't use"
 msgid_plural "{n} ways buses can't use"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via que os ônibus não podem usar"
+msgstr[1] "{n} vias que os ônibus não podem usar"
 
 #: crates/app/src/history_list.rs
 msgid "{n} way reshaped"
 msgid_plural "{n} ways reshaped"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via remodelada"
+msgstr[1] "{n} vias remodeladas"
 
 #: crates/mod-transit/src/panel.rs
 msgid "{n} way, {len}"
 msgid_plural "{n} ways, {len}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} via, {len}"
+msgstr[1] "{n} vias, {len}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} with problems"
 msgid_plural "{n} with problems"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} com problemas"
+msgstr[1] "{n} com problemas"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs crates/mod-transit/src/others.rs
 msgid "{n} wrong role"
 msgid_plural "{n} wrong roles"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} função incorreta"
+msgstr[1] "{n} funções incorretas"
 
 #: crates/app/src/analysis_ui.rs
 msgid "{n} year"
 msgid_plural "{n} years"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ano"
+msgstr[1] "{n} anos"
 
 #: crates/app/src/props.rs
 msgid "{n}: doesn't look like a valid one"
-msgstr ""
+msgstr "{n}: não parece válido"
 
 #: crates/app/src/settings_ui.rs
 msgid "{on} of {n} on"
 msgid_plural "{on} of {n} on"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{on} de {n} ativado"
+msgstr[1] "{on} de {n} ativados"
 
 #: crates/packs/src/manage.rs
 msgid "{other} is still being installed"
-msgstr ""
+msgstr "{other} ainda está sendo instalado"
 
 #: crates/app/src/props.rs
 msgid "{outer} outer, {inner} inner rings"
-msgstr ""
+msgstr "{outer} anéis externos, {inner} anéis internos"
 
 #: crates/app/src/profile_ui.rs
 msgid "{pack} expects: {what}"
-msgstr ""
+msgstr "{pack} espera: {what}"
 
 #: crates/app/src/settings_ui.rs
 msgid "{pack} extends it, and won't be checked without it."
-msgstr ""
+msgstr "{pack} o estende e não será verificado sem ele."
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: both {na} and {nb}"
-msgstr ""
+msgstr "{pack}: tanto {na} quanto {nb}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: not edited in {years} years"
-msgstr ""
+msgstr "{pack}: não editado há {years} anos"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {key} doesn't belong"
-msgstr ""
+msgstr "{pack}: {key} não pertence"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {key} doesn't fit"
-msgstr ""
+msgstr "{pack}: {key} não se encaixa"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {key} missing"
-msgstr ""
+msgstr "{pack}: {key} ausente"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {key} to check"
-msgstr ""
+msgstr "{pack}: verificar {key}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {key}={value} to replace"
-msgstr ""
+msgstr "{pack}: {key}={value} para substituir"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {k} isn't in its class"
-msgstr ""
+msgstr "{pack}: {k} não está na classe"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {k}={v} already implied"
-msgstr ""
+msgstr "{pack}: {k}={v} já está implícito"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {name} as a {here}"
-msgstr ""
+msgstr "{pack}: {name} como {here}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {name} lacks {node}"
-msgstr ""
+msgstr "{pack}: falta {node} em {name}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {name} not joined to {others}"
-msgstr ""
+msgstr "{pack}: {name} não está ligado a {others}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {name} not on a {way}"
-msgstr ""
+msgstr "{pack}: {name} não está em uma {way}"
 
 #: crates/packs/src/checks.rs
 msgid "{pack}: {name} not within {m} m of a {other}"
