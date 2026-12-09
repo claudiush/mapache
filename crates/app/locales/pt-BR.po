@@ -7350,816 +7350,816 @@ msgstr "Áreas residenciais sem edificações"
 
 #: crates/app/src/settings_ui.rs
 msgid "Residential street"
-msgstr ""
+msgstr "Rua residencial"
 
 #: crates/app/src/notes_ui.rs
 msgid "Resolve"
-msgstr ""
+msgstr "Resolver"
 
 #: crates/app/src/review.rs
 msgid "Resolve the conflicts first"
-msgstr ""
+msgstr "Resolva os conflitos primeiro"
 
 #. TRANSLATORS: notes resolved (a group in the layer list).
 #: crates/app/src/outliner.rs
 msgctxt "notes"
 msgid "Resolved"
-msgstr ""
+msgstr "Resolvidas"
 
 #: crates/app/src/hours_ui.rs
 msgid "Rest of the year"
-msgstr ""
+msgstr "Resto do ano"
 
 #: crates/app/src/settings_ui.rs crates/app/src/ui/chrome.rs
 msgid "Restore"
-msgstr ""
+msgstr "Restaurar"
 
 #: crates/editor/src/actions.rs
 msgid "Restore a pack"
-msgstr ""
+msgstr "Restaurar um pacote"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Restriction"
-msgstr ""
+msgstr "Restrição"
 
 #: crates/mod-turns/src/checks.rs crates/mod-turns/src/lib.rs
 msgid "Restriction on a turn one-way streets rule out"
-msgstr ""
+msgstr "Restrição numa conversão que as ruas de mão única excluem"
 
 #: crates/mod-turns/src/lib.rs
 msgid "Restrictions"
-msgstr ""
+msgstr "Restrições"
 
 #: crates/app/src/props.rs crates/mod-transit/src/lib.rs
 msgid "Reverse"
-msgstr ""
+msgstr "Inverter"
 
 #: crates/app/src/props.rs
 msgid "Reverse order"
-msgstr ""
+msgstr "Inverter ordem"
 
 #: crates/editor/src/actions.rs
 msgid "Reverse relation members"
-msgstr ""
+msgstr "Inverter membros da relação"
 
 #: crates/mod-transit/src/edit.rs crates/mod-transit/src/tools.rs
 msgid "Reverse route"
-msgstr ""
+msgstr "Inverter rota"
 
 #: crates/tools/src/geometry.rs
 msgid "Reverse the direction of ways and fix left/right and forward/backward tags"
-msgstr ""
+msgstr "Inverter o sentido das vias e corrigir as etiquetas de esquerda/direita e para frente/para trás"
 
 #: crates/app/src/settings_ui.rs
 msgid "Reverse the direction on the map"
-msgstr ""
+msgstr "Inverter o sentido no mapa"
 
 #: crates/editor/src/actions.rs
 msgid "Reverse the order of {n} member"
 msgid_plural "Reverse the order of {n} members"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Inverter a ordem de {n} membro"
+msgstr[1] "Inverter a ordem de {n} membros"
 
 #: crates/app/src/props.rs
 msgid "Reverse their order"
-msgstr ""
+msgstr "Inverter a ordem deles"
 
 #: crates/tools/src/geometry.rs
 msgid "Reverse way"
-msgstr ""
+msgstr "Inverter via"
 
 #: crates/tools/src/geometry.rs
 msgid "Reverse {n} way"
 msgid_plural "Reverse {n} ways"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Inverter {n} via"
+msgstr[1] "Inverter {n} vias"
 
 #: crates/app/src/props.rs crates/editor/src/actions.rs
 msgid "Reversing leaves them as they are"
-msgstr ""
+msgstr "Inverter as deixa como estão"
 
 #: crates/app/src/tips.rs
 msgid "Review & Upload Changes ({review}) shows each change before it goes, and what the validator found."
-msgstr ""
+msgstr "Revisar e enviar alterações ({review}) mostra cada alteração antes de ir, e o que o validador encontrou."
 
 #: crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Review & Upload Changes…"
-msgstr ""
+msgstr "Revisar e enviar alterações…"
 
 #: crates/app/src/palette.rs
 msgid "Review & upload changes…"
-msgstr ""
+msgstr "Revisar e enviar alterações…"
 
 #: crates/app/src/outliner.rs
 msgid "Review & upload…"
-msgstr ""
+msgstr "Revisar e enviar…"
 
 #: crates/app/src/main.rs
 msgid "Review changes"
-msgstr ""
+msgstr "Revisar alterações"
 
 #: crates/app/src/building_ui.rs
 msgid "Ridge"
-msgstr ""
+msgstr "Cumeeira"
 
 #: crates/app/src/settings_ui.rs
 msgid "Right"
-msgstr ""
+msgstr "Direita"
 
 #: crates/app/src/menus.rs
 msgid "Right Angles of the Selected Way"
-msgstr ""
+msgstr "Ângulos retos da via selecionada"
 
 #: crates/app/src/main.rs crates/app/src/menus.rs
 msgid "Right Panel"
-msgstr ""
+msgstr "Painel direito"
 
 #: crates/app/src/palette.rs
 msgid "Right angles of the selected way: show/hide"
-msgstr ""
+msgstr "Ângulos retos da via selecionada: mostrar/ocultar"
 
 #: crates/app/src/props.rs
 msgid "Right click"
-msgstr ""
+msgstr "Clique direito"
 
 #: crates/app/src/lanes_ui.rs
 msgctxt "placement"
 msgid "Right edge"
-msgstr ""
+msgstr "Borda direita"
 
 #: crates/app/src/profile_ui.rs
 msgid "Right side"
-msgstr ""
+msgstr "Lado direito"
 
 #: crates/app/src/tips.rs
 msgid "Right-click anything on the map for the radial menu, with the tools that fit it around the pointer."
-msgstr ""
+msgstr "Clique com o botão direito em qualquer coisa no mapa para abrir o menu radial, com as ferramentas que servem para ela em volta do ponteiro."
 
 #: crates/validator/src/lib.rs
 msgid "Road crosses building"
-msgstr ""
+msgstr "Via cruza edificação"
 
 #: crates/validator/src/lib.rs
 msgid "Road crosses railway"
-msgstr ""
+msgstr "Via cruza ferrovia"
 
 #: crates/validator/src/lib.rs
 msgid "Road crosses water"
-msgstr ""
+msgstr "Via cruza água"
 
 #: crates/validator/src/lib.rs
 msgid "Road ends near another"
-msgstr ""
+msgstr "Via termina perto de outra"
 
 #: crates/validator/src/lib.rs
 msgid "Road not connected"
-msgstr ""
+msgstr "Via não conectada"
 
 #: crates/mod-view3d/src/lib.rs
 msgid "Roads"
-msgstr ""
+msgstr "Vias"
 
 #: crates/validator/src/lib.rs
 msgid "Roads cross"
-msgstr ""
+msgstr "Vias se cruzam"
 
 #: crates/app/src/outliner.rs
 msgid "Roads with their lanes"
-msgstr ""
+msgstr "Vias com suas faixas"
 
 #: crates/app/src/palette.rs
 msgid "Roads with their lanes: show/hide"
-msgstr ""
+msgstr "Vias com suas faixas: mostrar/ocultar"
 
 #: crates/mod-transit/src/lib.rs crates/mod-transit/src/others.rs
 msgid "Roles are right"
-msgstr ""
+msgstr "As funções estão certas"
 
 #: crates/app/src/crossings_ui.rs
 msgid "Rolled"
-msgstr ""
+msgstr "Arredondada"
 
 #: crates/app/src/building_ui.rs crates/mod-buildings/src/lib.rs
 msgid "Roof"
-msgstr ""
+msgstr "Telhado"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Roof alone without where it starts"
-msgstr ""
+msgstr "Telhado sozinho sem onde começa"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof color"
-msgstr ""
+msgstr "Cor do telhado"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof faces"
-msgstr ""
+msgstr "Águas do telhado"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof levels"
-msgstr ""
+msgstr "Níveis do telhado"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof material"
-msgstr ""
+msgstr "Material do telhado"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Roof shape not known"
-msgstr ""
+msgstr "Forma do telhado desconhecida"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Roof shape that doesn't suit the outline"
-msgstr ""
+msgstr "Forma de telhado que não combina com o contorno"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof size"
-msgstr ""
+msgstr "Tamanho do telhado"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Roof size without a roof shape"
-msgstr ""
+msgstr "Tamanho do telhado sem uma forma de telhado"
 
 #: crates/mod-buildings/src/checks.rs
 msgid "Roof taller than the building"
-msgstr ""
+msgstr "Telhado mais alto que a edificação"
 
 #: crates/app/src/building_ui.rs
 msgid "Roof tiles"
-msgstr ""
+msgstr "Telhas"
 
 #: crates/tools/src/more.rs
 msgid "Rotate"
-msgstr ""
+msgstr "Girar"
 
 #: crates/tools/src/more.rs
 msgid "Rotate {n} node"
 msgid_plural "Rotate {n} nodes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Girar {n} nó"
+msgstr[1] "Girar {n} nós"
 
 #: crates/app/src/building_ui.rs
 msgid "Round"
-msgstr ""
+msgstr "Redondo"
 
 #: crates/mod-transit/src/lib.rs
 msgid "Route"
-msgstr ""
+msgstr "Rota"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route goes against a one-way street"
-msgstr ""
+msgstr "A rota vai contra uma rua de mão única"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route has gaps"
-msgstr ""
+msgstr "A rota tem lacunas"
 
 #: crates/mod-transit/src/checks.rs
 msgid "Route master has members that aren't routes"
-msgstr ""
+msgstr "O route master tem membros que não são rotas"
 
 #: crates/mod-transit/src/lib.rs
 msgid "Route master member is not a route"
-msgstr ""
+msgstr "Membro do route master não é uma rota"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route missing tags"
-msgstr ""
+msgstr "Rota sem etiquetas"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route not in a route master"
-msgstr ""
+msgstr "Rota não está num route master"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route ref differs from its route master"
-msgstr ""
+msgstr "O ref da rota difere do seu route master"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route type differs from its route master"
-msgstr ""
+msgstr "O tipo da rota difere do seu route master"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route uses ways buses can't"
-msgstr ""
+msgstr "A rota usa vias que ônibus não podem"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route without public_transport:version=2"
-msgstr ""
+msgstr "Rota sem public_transport:version=2"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route without stops"
-msgstr ""
+msgstr "Rota sem paradas"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route without ways"
-msgstr ""
+msgstr "Rota sem vias"
 
 #: crates/mod-transit/src/lib.rs
 msgid "Route {rf}"
-msgstr ""
+msgstr "Rota {rf}"
 
 #: crates/mod-transit/src/others.rs
 msgid "Routes"
-msgstr ""
+msgstr "Rotas"
 
 #: crates/mod-transit/src/others.rs
 msgid "Routes calling here"
-msgstr ""
+msgstr "Rotas que passam aqui"
 
 #: crates/mod-transit/src/others.rs
 msgid "Routes that could join"
-msgstr ""
+msgstr "Rotas que poderiam se juntar"
 
 #: crates/app/src/settings_ui.rs
 msgid "Rules of your own: which objects (a search, as in the search box), and what to say of them. They are a pack, My rules, in Settings → Packs."
-msgstr ""
+msgstr "Regras suas: quais objetos (uma busca, como na caixa de busca), e o que dizer deles. Elas são um pacote, Minhas regras, em Configurações → Pacotes."
 
 #: crates/app/src/settings_ui.rs
 msgid "Rules written by hand, in JOSM's tag checker MapCSS (throwWarning, fixAdd…)."
-msgstr ""
+msgstr "Regras escritas à mão, no MapCSS do verificador de etiquetas do JOSM (throwWarning, fixAdd…)."
 
 #: crates/app/src/scripts_ui.rs
 msgid "Run"
-msgstr ""
+msgstr "Executar"
 
 #: crates/app/src/menus.rs
 msgid "Run Macro…"
-msgstr ""
+msgstr "Executar macro…"
 
 #: crates/editor/src/actions.rs
 msgid "Run as one step"
-msgstr ""
+msgstr "Executar como um passo"
 
 #: crates/app/src/loader.rs
 msgid "Running the query “{label}”"
-msgstr ""
+msgstr "Executando a consulta “{label}”"
 
 #: crates/app/src/building_ui.rs
 msgid "Saltbox"
-msgstr ""
+msgstr "Saltbox"
 
 #: crates/mod-buildings/src/lib.rs crates/mod-buildings/src/parts.rs
 msgid "Same 3D tags as the first"
-msgstr ""
+msgstr "As mesmas etiquetas 3D que a primeira"
 
 #: crates/mod-phone/src/checks.rs
 msgid "Same phone number twice"
-msgstr ""
+msgstr "Mesmo número de telefone duas vezes"
 
 #: crates/app/src/building_ui.rs
 msgid "Sandstone"
-msgstr ""
+msgstr "Arenito"
 
 #: crates/app/src/hours_ui.rs
 msgid "Sat"
-msgstr ""
+msgstr "sáb"
 
 #: crates/app/src/imagery.rs crates/app/src/leave_ui.rs crates/app/src/main.rs crates/app/src/menus.rs crates/app/src/query_ui.rs crates/app/src/settings_ui.rs
 msgid "Save"
-msgstr ""
+msgstr "Salvar"
 
 #: crates/app/src/menus.rs
 msgid "Save As…"
-msgstr ""
+msgstr "Salvar como…"
 
 #: crates/app/src/leave_ui.rs crates/app/src/menus.rs
 msgid "Save Session…"
-msgstr ""
+msgstr "Salvar sessão…"
 
 #: crates/app/src/scripts_ui.rs
 msgid "Save Steps as Macro"
-msgstr ""
+msgstr "Salvar passos como macro"
 
 #: crates/app/src/menus.rs
 msgid "Save Steps as Macro…"
-msgstr ""
+msgstr "Salvar passos como macro…"
 
 #: crates/app/src/query_ui.rs
 msgid "Save as"
-msgstr ""
+msgstr "Salvar como"
 
 #: crates/app/src/palette.rs
 msgid "Save as…"
-msgstr ""
+msgstr "Salvar como…"
 
 #: crates/app/src/palette.rs
 msgid "Save session…"
-msgstr ""
+msgstr "Salvar sessão…"
 
 #: crates/app/src/palette.rs
 msgid "Save steps as macro (JSON)…"
-msgstr ""
+msgstr "Salvar passos como macro (JSON)…"
 
 #: crates/app/src/query_ui.rs
 msgid "Save this query…"
-msgstr ""
+msgstr "Salvar esta consulta…"
 
 #: crates/app/src/main.rs
 msgid "Save {name}"
-msgstr ""
+msgstr "Salvar {name}"
 
 #: crates/app/src/scripts_ui.rs
 msgid "Save {n} action…"
 msgid_plural "Save {n} actions…"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Salvar {n} ação…"
+msgstr[1] "Salvar {n} ações…"
 
 #: crates/app/src/query_ui.rs
 msgid "Saved"
-msgstr ""
+msgstr "Salvo"
 
 #: crates/editor/src/actions.rs
 msgid "Saved to {0}"
-msgstr ""
+msgstr "Salvo em {0}"
 
 #: crates/app/src/leave_ui.rs
 msgid "Save…"
-msgstr ""
+msgstr "Salvar…"
 
 #: crates/app/src/building_ui.rs
 msgid "Sawtooth"
-msgstr ""
+msgstr "Dente de serra"
 
 #: crates/mod-sidewalks/src/checks.rs
 msgid "Say it's drawn apart"
-msgstr ""
+msgstr "Dizer que está desenhada à parte"
 
 #: crates/app/src/review.rs
 msgid "Say so in the comment"
-msgstr ""
+msgstr "Diga isso no comentário"
 
 #: crates/mod-sidewalks/src/tools.rs
 msgid "Say whether a side of the street has a sidewalk and how it is (params: way, side: left, right or both, key: presence, surface, width or smoothness, value; null clears)"
-msgstr ""
+msgstr "Dizer se um lado da rua tem calçada e como ele é (parâmetros: way, side: left, right ou both, key: presence, surface, width ou smoothness, value; null limpa)"
 
 #: crates/tools/src/transform.rs
 msgid "Scale"
-msgstr ""
+msgstr "Escalar"
 
 #: crates/tools/src/transform.rs
 msgid "Scale {n} node"
 msgid_plural "Scale {n} nodes"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Escalar {n} nó"
+msgstr[1] "Escalar {n} nós"
 
 #: crates/app/src/hours_ui.rs
 msgid "School holidays"
-msgstr ""
+msgstr "Férias escolares"
 
 #: crates/app/src/settings_ui.rs
 msgid "Scrolling"
-msgstr ""
+msgstr "Rolagem"
 
 #: crates/app/src/imagery.rs
 msgid "Search"
-msgstr ""
+msgstr "Buscar"
 
 #: crates/app/src/props.rs
 msgid "Search Wikidata ({name})"
-msgstr ""
+msgstr "Buscar no Wikidata ({name})"
 
 #: crates/app/src/props.rs
 msgid "Search Wikidata, or type its id"
-msgstr ""
+msgstr "Busque no Wikidata, ou digite o id"
 
 #: crates/app/src/props.rs
 msgid "Search a location"
-msgstr ""
+msgstr "Buscar um local"
 
 #: crates/app/src/main.rs
 msgid "Search actions, presets, tags…   {keys}"
-msgstr ""
+msgstr "Buscar ações, predefinições, etiquetas…   {keys}"
 
 #: crates/app/src/brands_ui.rs
 msgid "Search by name"
-msgstr ""
+msgstr "Buscar por nome"
 
 #: crates/app/src/palette.rs
 msgid "Search by tags"
-msgstr ""
+msgstr "Buscar por etiquetas"
 
 #: crates/app/src/settings_ui.rs
 msgid "Search commands or keys"
-msgstr ""
+msgstr "Buscar comandos ou teclas"
 
 #: crates/app/src/palette.rs
 msgid "Search places for “{q}”"
-msgstr ""
+msgstr "Buscar lugares por “{q}”"
 
 #: crates/app/src/props.rs
 msgid "Search presets: building, bus stop, street…"
-msgstr ""
+msgstr "Buscar predefinições: edificação, parada de ônibus, rua…"
 
 #: crates/app/src/query_ui.rs
 msgid "Search syntax (key, key=value, -key, key~text, type:way, a | b) or Overpass QL, where {{bbox}} is the area and overpass-turbo's {{center}} and {{geocodeArea:…}} work too."
-msgstr ""
+msgstr "Sintaxe de busca (chave, chave=valor, -chave, chave~texto, type:way, a | b) ou Overpass QL, onde {{bbox}} é a área e {{center}} e {{geocodeArea:…}} do overpass-turbo também funcionam."
 
 #: crates/app/src/settings_ui.rs
 msgid "Search syntax: key, key=value, -key, key!=a|b, key~text, key!~/pattern/, type:way, a | b"
-msgstr ""
+msgstr "Sintaxe de busca: chave, chave=valor, -chave, chave!=a|b, chave~texto, chave!~/padrão/, type:way, a | b"
 
 #: crates/app/src/settings_ui.rs
 msgid "Search syntax: key, key=value, -key, key~text, a | b"
-msgstr ""
+msgstr "Sintaxe de busca: chave, chave=valor, -chave, chave~texto, a | b"
 
 #: crates/app/src/palette.rs
 msgid "Searching places for “{q}”…"
-msgstr ""
+msgstr "Buscando lugares por “{q}”…"
 
 #: crates/app/src/props.rs
 msgid "Searching…"
-msgstr ""
+msgstr "Buscando…"
 
 #: crates/app/src/hours_ui.rs
 msgid "Season"
-msgstr ""
+msgstr "Temporada"
 
 #: crates/app/src/settings_ui.rs
 msgid "Secondary road"
-msgstr ""
+msgstr "Via secundária"
 
 #: crates/app/src/query_ui.rs
 msgid "See the query on a map, to work on it"
-msgstr ""
+msgstr "Ver a consulta num mapa, para trabalhar nela"
 
 #: crates/app/src/ui/chrome.rs
 msgid "See {user}'s edits and notes on {site}, or send a message"
-msgstr ""
+msgstr "Ver as edições e notas de {user} em {site}, ou enviar uma mensagem"
 
 #: crates/app/src/review.rs crates/app/src/settings_ui.rs crates/app/src/view3d.rs
 msgid "Select"
-msgstr ""
+msgstr "Selecionar"
 
 #: crates/mod-buildings/src/tools.rs
 msgid "Select a building"
-msgstr ""
+msgstr "Selecione uma edificação"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select a building drawn as a way"
-msgstr ""
+msgstr "Selecione uma edificação desenhada como via"
 
 #: crates/mod-lanes/src/connectivity.rs
 msgid "Select a junction"
-msgstr ""
+msgstr "Selecione um cruzamento"
 
 #: crates/mod-sidewalks/src/crossings.rs crates/mod-turns/src/tools.rs
 msgid "Select a junction node"
-msgstr ""
+msgstr "Selecione um nó de cruzamento"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select a line drawn across the building (and the building or part)"
-msgstr ""
+msgstr "Selecione uma linha desenhada atravessando a edificação (e a edificação ou parte)"
 
 #: crates/mod-brands/src/tools.rs
 msgid "Select a place"
-msgstr ""
+msgstr "Selecione um lugar"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select a point (its middle), or a building and click where"
-msgstr ""
+msgstr "Selecione um ponto (o meio dele), ou uma edificação e clique onde"
 
 #: crates/tools/src/aim.rs
 msgid "Select a point first"
-msgstr ""
+msgstr "Selecione um ponto primeiro"
 
 #: crates/editor/src/actions.rs
 msgid "Select a polygon of a reference layer first"
-msgstr ""
+msgstr "Selecione um polígono de uma camada de referência primeiro"
 
 #: crates/mod-transit/src/tools.rs
 msgid "Select a public transport route"
-msgstr ""
+msgstr "Selecione uma rota de transporte público"
 
 #: crates/mod-transit/src/tools.rs
 msgid "Select a public transport route or stop area"
-msgstr ""
+msgstr "Selecione uma rota de transporte público ou área de parada"
 
 #: crates/editor/src/actions.rs
 msgid "Select a relation first"
-msgstr ""
+msgstr "Selecione uma relação primeiro"
 
 #: crates/mod-lanes/src/tools.rs
 msgid "Select a road"
-msgstr ""
+msgstr "Selecione uma via"
 
 #: crates/mod-hours/src/tools.rs
 msgid "Select a shop, a restaurant or another place that opens"
-msgstr ""
+msgstr "Selecione uma loja, um restaurante ou outro lugar que abre"
 
 #: crates/mod-sidewalks/src/facades.rs crates/mod-sidewalks/src/shift.rs
 msgid "Select a sidewalk"
-msgstr ""
+msgstr "Selecione uma calçada"
 
 #: crates/mod-sidewalks/src/facades.rs
 msgid "Select a sidewalk drawn as its own way"
-msgstr ""
+msgstr "Selecione uma calçada desenhada como via própria"
 
 #: crates/mod-sidewalks/src/draw.rs crates/mod-sidewalks/src/tools.rs
 msgid "Select a street"
-msgstr ""
+msgstr "Selecione uma rua"
 
 #: crates/tools/src/more.rs crates/tools/src/transform.rs
 msgid "Select a way or several points"
-msgstr ""
+msgstr "Selecione uma via ou vários pontos"
 
 #: crates/tools/src/cad.rs
 msgid "Select a way with a loose end (or its end node)"
-msgstr ""
+msgstr "Selecione uma via com uma ponta solta (ou o nó da ponta)"
 
 #: crates/app/src/analysis_ui.rs crates/app/src/props.rs
 msgid "Select all"
-msgstr ""
+msgstr "Selecionar tudo"
 
 #: crates/app/src/props.rs
 msgid "Select an area (on empty space)"
-msgstr ""
+msgstr "Selecione uma área (no espaço vazio)"
 
 #: crates/tools/src/transform.rs
 msgid "Select an open way (not a closed one) or some points"
-msgstr ""
+msgstr "Selecione uma via aberta (não fechada) ou alguns pontos"
 
 #: crates/app/src/review.rs
 msgid "Select and frame"
-msgstr ""
+msgstr "Selecionar e enquadrar"
 
 #: crates/tools/src/geometry.rs
 msgid "Select at least one way"
-msgstr ""
+msgstr "Selecione pelo menos uma via"
 
 #: crates/tools/src/topology.rs
 msgid "Select at least two nodes"
-msgstr ""
+msgstr "Selecione pelo menos dois nós"
 
 #: crates/tools/src/topology.rs
 msgid "Select at least two ways"
-msgstr ""
+msgstr "Selecione pelo menos duas vias"
 
 #: crates/mod-buildings/src/draw.rs
 msgid "Select buildings drawn as ways"
-msgstr ""
+msgstr "Selecione edificações desenhadas como vias"
 
 #: crates/editor/src/actions.rs
 msgid "Select by tags"
-msgstr ""
+msgstr "Selecionar por etiquetas"
 
 #: crates/editor/src/actions.rs
 msgid "Select inside a shape"
-msgstr ""
+msgstr "Selecionar dentro de uma forma"
 
 #: crates/app/src/profile_ui.rs
 msgid "Select it"
-msgstr ""
+msgstr "Selecioná-la"
 
 #: crates/tools/src/geometry.rs
 msgid "Select nodes or ways"
-msgstr ""
+msgstr "Selecione nós ou vias"
 
 #: crates/tools/src/more.rs
 msgid "Select nodes shared by several ways"
-msgstr ""
+msgstr "Selecione nós compartilhados por várias vias"
 
 #: crates/mod-transit/src/tools.rs
 msgid "Select nothing, or the stop the route starts at"
-msgstr ""
+msgstr "Não selecione nada, ou a parada onde a rota começa"
 
 #: crates/tools/src/more.rs
 msgid "Select one area"
-msgstr ""
+msgstr "Selecione uma área"
 
 #: crates/tools/src/areas.rs
 msgid "Select one area and two of its nodes, or a way across it"
-msgstr ""
+msgstr "Selecione uma área e dois dos seus nós, ou uma via que a atravesse"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select one building and its parts"
-msgstr ""
+msgstr "Selecione uma edificação e suas partes"
 
 #: crates/mod-buildings/src/draw.rs
 msgid "Select one building drawn as a way"
-msgstr ""
+msgstr "Selecione uma edificação desenhada como via"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select one building or building part"
-msgstr ""
+msgstr "Selecione uma edificação ou parte de edificação"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select one building with parts"
-msgstr ""
+msgstr "Selecione uma edificação com partes"
 
 #: crates/tools/src/relations.rs
 msgid "Select one multipolygon, and the ways to add to it"
-msgstr ""
+msgstr "Selecione um multipolígono e as vias a adicionar a ele"
 
 #: crates/tools/src/merge.rs
 msgid "Select one object to merge into another"
-msgstr ""
+msgstr "Selecione um objeto para mesclar em outro"
 
 #: crates/tools/src/cad.rs
 msgid "Select one or more ways"
-msgstr ""
+msgstr "Selecione uma ou mais vias"
 
 #: crates/tools/src/relations.rs
 msgid "Select one relation"
-msgstr ""
+msgstr "Selecione uma relação"
 
 #: crates/tools/src/more.rs
 msgid "Select one way"
-msgstr ""
+msgstr "Selecione uma via"
 
 #: crates/tools/src/transform.rs
 msgid "Select one way, or the points to space"
-msgstr ""
+msgstr "Selecione uma via, ou os pontos a espaçar"
 
 #: crates/tools/src/more.rs
 msgid "Select points or ways"
-msgstr ""
+msgstr "Selecione pontos ou vias"
 
 #: crates/editor/src/actions.rs
 msgid "Select reference feature"
-msgstr ""
+msgstr "Selecionar elemento de referência"
 
 #: crates/app/src/palette.rs crates/editor/src/actions.rs
 msgid "Select something first"
-msgstr ""
+msgstr "Selecione algo primeiro"
 
 #: crates/tools/src/delete.rs
 msgid "Select something to delete"
-msgstr ""
+msgstr "Selecione algo para excluir"
 
 #: crates/tools/src/delete.rs
 msgid "Select something to purge"
-msgstr ""
+msgstr "Selecione algo para expurgar"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select the building or part to copy from"
-msgstr ""
+msgstr "Selecione a edificação ou parte de onde copiar"
 
 #: crates/tools/src/relations.rs
 msgid "Select the members first"
-msgstr ""
+msgstr "Selecione os membros primeiro"
 
 #: crates/tools/src/topology.rs
 msgid "Select the node to split at"
-msgstr ""
+msgstr "Selecione o nó onde dividir"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Select the objects at fault on {key}"
-msgstr ""
+msgstr "Selecione os objetos com problema em {key}"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Select the objects of every place"
-msgstr ""
+msgstr "Selecione os objetos de cada lugar"
 
 #: crates/mod-transit/src/master.rs crates/mod-transit/src/tools.rs
 msgid "Select the routes of the line"
-msgstr ""
+msgstr "Selecione as rotas da linha"
 
 #: crates/mod-sidewalks/src/generate.rs
 msgid "Select the streets to give sidewalks"
-msgstr ""
+msgstr "Selecione as ruas para dar calçadas"
 
 #: crates/tools/src/relations.rs
 msgid "Select the ways that outline the area (outer and inner rings)"
-msgstr ""
+msgstr "Selecione as vias que contornam a área (anéis externos e internos)"
 
 #: crates/app/src/analysis_ui.rs crates/app/src/props.rs crates/app/src/settings_ui.rs
 msgid "Select them"
-msgstr ""
+msgstr "Selecioná-los"
 
 #: crates/app/src/outliner.rs
 msgid "Select them all"
-msgstr ""
+msgstr "Selecionar todos"
 
 #: crates/app/src/props.rs
 msgid "Select them on the map"
-msgstr ""
+msgstr "Selecioná-los no mapa"
 
 #: crates/app/src/props.rs
 msgid "Select this member"
-msgstr ""
+msgstr "Selecionar este membro"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Select those with a warning or an error about the class"
-msgstr ""
+msgstr "Selecione os que têm um aviso ou um erro sobre a classe"
 
 #: crates/app/src/analysis_ui.rs
 msgid "Select those without every key they should carry"
-msgstr ""
+msgstr "Selecione os que não têm todas as chaves que deveriam ter"
 
 #: crates/tools/src/transform.rs
 msgid "Select three points or more, or an open way"
-msgstr ""
+msgstr "Selecione três pontos ou mais, ou uma via aberta"
 
 #: crates/tools/src/areas.rs
 msgid "Select two areas or more (closed ways)"
-msgstr ""
+msgstr "Selecione duas áreas ou mais (vias fechadas)"
 
 #: crates/tools/src/transform.rs
 msgid "Select two nodes in a row of a way (a wall to pull out)"
-msgstr ""
+msgstr "Selecione dois nós seguidos de uma via (uma parede a puxar para fora)"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select two or more building parts"
-msgstr ""
+msgstr "Selecione duas ou mais partes de edificação"
 
 #: crates/mod-buildings/src/parts.rs
 msgid "Select two or more buildings or parts"
