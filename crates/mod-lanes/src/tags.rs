@@ -215,7 +215,10 @@ pub struct Lanes {
     pub left_hand: bool,
     pub placement: Option<Placement>,
     pub divider: Option<String>,
+    pub markings: Option<bool>,
 }
+
+pub const PAINTED_DIVIDERS: &[&str] = &["dashed_line", "solid_line", "double_solid_line"];
 
 pub const DIVIDERS: &[&str] = &["no", "dashed_line", "solid_line", "double_solid_line"];
 
@@ -279,6 +282,10 @@ impl Lanes {
     }
     pub fn total(&self) -> usize {
         self.forward.len() + self.backward.len() + self.both_ways as usize
+    }
+
+    pub fn shared(&self) -> bool {
+        self.oneway == 0 && self.tagged && self.forward.is_empty() && self.backward.is_empty() && self.both_ways == 1 && self.centre_turns.is_none()
     }
 
     pub fn centre_x(&self) -> Option<f32> {
@@ -425,7 +432,12 @@ pub fn read(ds: &DataSet, w: WayIdx) -> Lanes {
     let total = count(ds, p, "lanes");
     let bk = bus_key(ds, p);
     let lh = crate::side::left_hand(ds, w);
-    let mut l = Lanes { oneway, bus_key: bk, cycle: read_cycle(ds, p, oneway, lh), cycle_oneway: read_cycle_oneway(ds, p, oneway, lh), parking: read_parking(ds, p), left_hand: lh, ..Default::default() };
+    let markings = match ds.tag(p, "lane_markings") {
+        Some("yes") => Some(true),
+        Some("no") => Some(false),
+        _ => None,
+    };
+    let mut l = Lanes { oneway, bus_key: bk, cycle: read_cycle(ds, p, oneway, lh), cycle_oneway: read_cycle_oneway(ds, p, oneway, lh), parking: read_parking(ds, p), left_hand: lh, markings, divider: ds.tag(p, "divider").map(str::to_string), ..Default::default() };
     if oneway != 0 && !contraflow(ds, w) {
         let dir = if oneway > 0 { "forward" } else { "backward" };
         let turns = ds.tag(p, "turn:lanes").or(ds.tag(p, &format!("turn:lanes:{dir}")));
@@ -437,11 +449,15 @@ pub fn read(ds: &DataSet, w: WayIdx) -> Lanes {
         l.placement = read_placement(ds, p, oneway, (l.forward.len(), l.backward.len()));
         return l;
     }
-    let both = count(ds, p, "lanes:both_ways").unwrap_or(0);
+    let mut both = count(ds, p, "lanes:both_ways").unwrap_or(0);
     let (tf, tb) = (ds.tag(p, "turn:lanes:forward"), ds.tag(p, "turn:lanes:backward"));
     let mut f = count(ds, p, "lanes:forward").or(tf.map(|t| t.split('|').count()));
     let mut b = count(ds, p, "lanes:backward").or(tb.map(|t| t.split('|').count()));
     match (f, b, total) {
+        (None, None, Some(1)) if both == 0 => {
+            (f, b) = (Some(0), Some(0));
+            both = 1;
+        }
         (Some(x), None, Some(t)) => b = Some(t.saturating_sub(x + both)),
         (None, Some(x), Some(t)) => f = Some(t.saturating_sub(x + both)),
         (None, None, Some(t)) => {
@@ -463,7 +479,6 @@ pub fn read(ds: &DataSet, w: WayIdx) -> Lanes {
     l.both_ways = both as u32;
     l.centre_turns = ds.tag(p, "turn:lanes:both_ways").map(str::to_string);
     l.placement = read_placement(ds, p, oneway, (l.forward.len(), l.backward.len()));
-    l.divider = ds.tag(p, "divider").map(str::to_string);
     l
 }
 
@@ -503,9 +518,6 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
         Some(e) => e.1 = v,
         None => want.push((k.to_string(), v)),
     };
-    if l.total() == 0 && l.tagged {
-        put("lanes", Some("0".to_string()));
-    }
     let buses = |lanes: &[Lane]| lanes.iter().filter(|l| l.is_bus()).count();
     let mut count_of = |k: String, n: usize| {
         if ds.tag(p, &k).is_some() {
@@ -532,14 +544,16 @@ pub fn write(ds: &DataSet, w: WayIdx, l: &Lanes) -> Vec<(String, Option<String>)
             count_of(format!("lanes:{bk}:forward"), buses(&l.forward));
             count_of(format!("lanes:{bk}:backward"), buses(&l.backward));
             let (nf, nb) = (l.forward.len(), l.backward.len());
-            put("lanes", (nf > 0 && nb > 0 || ds.tag(p, "lanes").is_some()).then(|| l.total().to_string()));
+            let shared = l.shared();
+            put("lanes", (nf > 0 && nb > 0 || shared || ds.tag(p, "lanes").is_some()).then(|| l.total().to_string()));
             let said = ["lanes:forward", "lanes:backward"].iter().any(|k| ds.tag(p, k).is_some());
-            let implied = l.oneway == 0 && !said && (nf == nb || (l.split_guessed && nf == nb + 1));
+            let implied = shared || (l.oneway == 0 && !said && (nf == nb || (l.split_guessed && nf == nb + 1)));
             for (k, n) in [("lanes:forward", nf), ("lanes:backward", nb)] {
                 let keep_zero = ds.tag(p, k).is_some();
                 put(k, (!implied && (n > 0 || keep_zero)).then(|| n.to_string()));
             }
-            put("lanes:both_ways", (l.both_ways > 0).then(|| l.both_ways.to_string()));
+            let both_said = !shared || ds.tag(p, "lanes:both_ways").is_some();
+            put("lanes:both_ways", (l.both_ways > 0 && both_said).then(|| l.both_ways.to_string()));
             put("turn:lanes:both_ways", l.centre_turns.clone());
             put("turn:lanes:forward", join(&turns_of(&l.forward)));
             put("turn:lanes:backward", join(&turns_of(&l.backward)));
@@ -586,7 +600,7 @@ pub fn write_cycle(ds: &DataSet, w: WayIdx, cycle: &[Option<String>; 2], oneway:
     changed(ds, p, want)
 }
 
-fn changed<K: AsRef<str> + Into<String>>(ds: &DataSet, p: Prim, want: Vec<(K, Option<String>)>) -> Vec<(String, Option<String>)> {
+pub fn changed<K: AsRef<str> + Into<String>>(ds: &DataSet, p: Prim, want: Vec<(K, Option<String>)>) -> Vec<(String, Option<String>)> {
     want.into_iter().filter(|(k, v)| ds.tag(p, k.as_ref()) != v.as_deref()).map(|(k, v)| (k.into(), v)).collect()
 }
 
@@ -647,12 +661,10 @@ mod tests {
     #[test]
     fn total_alone_written_without_a_split() {
         let (ds, w) = road(&[("highway", "residential"), ("lanes", "1")]);
-        let mut l = read(&ds, w);
-        assert!(l.split_guessed);
+        let l = read(&ds, w);
+        assert!(l.shared());
+        assert_eq!((l.forward.len(), l.backward.len(), l.both_ways), (0, 0, 1));
         assert!(write(&ds, w, &l).is_empty());
-        l.forward[0].turns = vec!["through".into()];
-        let ch = write(&ds, w, &l);
-        assert!(!ch.iter().any(|(k, _)| k == "lanes:forward" || k == "lanes:backward"), "{ch:?}");
         let (ds, w) = road(&[("highway", "residential"), ("lanes", "3")]);
         let mut l = read(&ds, w);
         l.forward[0].width = "3".into();

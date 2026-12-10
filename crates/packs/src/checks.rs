@@ -700,6 +700,47 @@ mod tests {
     }
 
     #[test]
+    fn lane_values() {
+        let pack = crate::catalog::bundled_file("mapache/pack.json").unwrap();
+        let c = crate::Compiled::new(crate::Pack::parse(pack).unwrap());
+        let mut b = B::new();
+        let mut said = |tags: &[(&str, &str)]| {
+            let w = b.way(tags);
+            let mut found = evaluate(&c, &b.0.ds, w, "en").1.into_iter().map(|f| (f.rule, f.fix.map(|f| f.params))).collect::<Vec<_>>();
+            found.sort_by(|a, b| a.0.cmp(&b.0));
+            found
+        };
+        let road = |more: &[(&'static str, &'static str)]| [&[("highway", "residential")][..], more].concat();
+        for fine in [
+            &[("lanes", "2"), ("divider", "dashed_line")][..],
+            &[("lane_markings", "no"), ("lanes", "2")],
+            &[("lane_markings", "no"), ("divider", "no")],
+            &[("oneway", "yes"), ("lanes", "3")],
+            &[("oneway", "no"), ("junction", "roundabout"), ("divider", "solid_line")],
+            &[("lanes:forward", "2"), ("lanes:backward", "1"), ("lanes:both_ways", "1")],
+        ] {
+            assert!(said(&road(fine)).is_empty(), "{fine:?}");
+        }
+        assert_eq!(said(&road(&[("lanes", "0")])), [("lanes-zero".to_string(), Some(json!({ "tags": { "lanes": null, "lane_markings": "no" } })))]);
+        for wrong in ["1.5", "none", "2;3", "-1"] {
+            assert_eq!(said(&road(&[("lanes", wrong)])), [("lanes-not-a-count".to_string(), None)], "{wrong}");
+        }
+        assert_eq!(said(&road(&[("lanes:backward", "one")])), [("lanes-not-a-count".to_string(), None)]);
+        assert_eq!(said(&road(&[("lane_markings", "no"), ("divider", "double_solid_line")])), [("lane-markings-painted-line".to_string(), None)]);
+        let no_divider = || vec![("divider-one-way".to_string(), Some(json!({ "tags": { "divider": null } })))];
+        assert_eq!(said(&road(&[("oneway", "yes"), ("divider", "solid_line")])), no_divider());
+        assert_eq!(said(&road(&[("junction", "roundabout"), ("divider", "no")])), no_divider());
+        assert_eq!(said(&[("highway", "motorway"), ("divider", "dashed_line")]), no_divider());
+        assert_eq!(said(&road(&[("lanes", "1"), ("divider", "dashed_line")])), vec![("divider-one-lane".to_string(), Some(json!({ "tags": { "divider": null } })))]);
+        assert!(said(&road(&[("lanes", "1"), ("oneway", "yes")])).is_empty());
+        assert_eq!(said(&road(&[("oneway", "-1")])), [("oneway-reverse".to_string(), Some(json!({})))]);
+        let w = b.way(&road(&[("lanes:backward", "one"), ("oneway", "yes"), ("divider", "no")]));
+        let mut messages: Vec<_> = evaluate(&c, &b.0.ds, w, "en").1.into_iter().map(|f| f.message).collect();
+        messages.sort();
+        assert_eq!(messages, ["Mapache: divider=no on a one-way road", "Mapache: lanes:backward=one isn't a number of lanes"]);
+    }
+
+    #[test]
     fn plain_rules() {
         let pack = r#"{"format":"mapache-ontology/1","id":"p","name":"P","rules":[
           {"id":"mph","when":"highway maxspeed~/mph$/","say":{"en":"{1.tag} in miles","es":"{1.tag} en millas"},"severity":"info","reason":"km/h here"},

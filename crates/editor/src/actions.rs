@@ -105,6 +105,7 @@ fn tool_param_schema(kind: &mapache_tools::ParamKind) -> Value {
     use mapache_tools::ParamKind as K;
     match kind {
         K::Number { default, min, max, unit } => json!({ "type": "number", "default": default, "minimum": min, "maximum": max, "description": unit }),
+        K::Count { min, max, step } => json!({ "type": ["integer", "null"], "minimum": min, "maximum": max, "description": format!("in steps of {step} from {min}; left out or null: automatic") }),
         K::Bool { default } => json!({ "type": "boolean", "default": default }),
         K::Text { default } => json!({ "type": "string", "default": default }),
         K::Choice { default, options } => json!({ "type": "string", "default": default, "enum": options.iter().map(|o| o.0).collect::<Vec<_>>() }),
@@ -1574,7 +1575,7 @@ impl Editor {
                     return Err(format!("{} (\"force\": true merges all the same)", why.join("; ")));
                 }
                 let l = self.layer_mut().ok_or("no layer")?;
-                let cmd = mapache_tools::merge::merge_into(&mut l.ds, source, target)?;
+                let cmd = mapache_tools::edit::merge::merge_into(&mut l.ds, source, target)?;
                 let changed = self.commit(cmd, Some(vec![target]));
                 Ok(json!({ "changed": changed, "report": report }))
             }

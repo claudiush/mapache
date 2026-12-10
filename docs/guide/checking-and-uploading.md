@@ -114,8 +114,9 @@ toggle each one on or off:
 - **Default packs**: four packs are installed and kept up to date
   automatically by Mapache:
   - **Mapache**: built-in tag checks (color values; phone numbers not
-    separated by `;`, or an email or a website in a phone key) and links
-    for `url` and `contact:email`.
+    separated by `;`, or an email or a website in a phone key; lane
+    tags the OSM wiki calls mistakes, such as `lanes=0`) and links for
+    `url` and `contact:email`.
   - **iD's presets**: object presets, form fields, and deprecated tags.
   - **Mapache for iD's presets**: multi-value and numbered-key
     extensions on top of iD's presets (runs iD's presets inside it; if

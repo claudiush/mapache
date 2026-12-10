@@ -133,10 +133,6 @@ msgstr ""
 msgid "A building's height, levels, roof and parts, with checks for their 3D tags"
 msgstr ""
 
-#: crates/app/src/main.rs
-msgid "A change does it again with the new values; it stays as it is once you edit anything else or close this"
-msgstr ""
-
 #: crates/editor/src/actions.rs
 msgid "A changeset and its discussion"
 msgstr ""
@@ -221,7 +217,7 @@ msgstr ""
 msgid "A node of a way"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "A node of a way can't be merged into another object"
 msgstr ""
 
@@ -235,6 +231,10 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "A pack, a file of JOSM's validator rules (.mapcss) or a JOSM presets file (.xml); rule and preset files become packs, turned on"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "A painted center line on a road without lane markings"
 msgstr ""
 
 #: crates/app/src/wiki_ui.rs
@@ -261,7 +261,7 @@ msgstr ""
 msgid "A regular expression can have spaces. It ends at a / before a space or the end"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "A relation can't be merged into another object"
 msgstr ""
 
@@ -281,7 +281,11 @@ msgstr ""
 msgid "A road seen from above, with its lanes each way and each lane's turn arrows"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/mod-lanes/src/tools.rs
+msgid "A road with one lane has no line between two ways"
+msgstr ""
+
+#: crates/tools/src/geometry/shape.rs
 msgid "A round area through the selected points (two across it, or three on it); they stay where they are"
 msgstr ""
 
@@ -310,7 +314,7 @@ msgstr ""
 msgid "A session keeps every layer with its edits, and the imagery and the view, in one file."
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "A side deviates {off_axis}° from straight; this does not look like an orthogonal shape"
 msgstr ""
 
@@ -358,7 +362,7 @@ msgstr ""
 msgid "A wall tagged as a building"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "A way can't be merged into one of its own nodes"
 msgstr ""
 
@@ -485,7 +489,7 @@ msgstr "Referenzebene hinzufügen"
 msgid "Add a round part"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Add a shared node wherever the selected ways cross (with one way, wherever it crosses any other)"
 msgstr ""
 
@@ -709,19 +713,19 @@ msgstr "Entgegen der Richtung"
 msgid "Age"
 msgstr "Alter"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Align in circle"
 msgstr "Kreisförmig anordnen"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Align in line"
 msgstr "Begradigen"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Align {0} nodes in circle"
 msgstr "{0} Knoten kreisförmig anordnen"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Align {0} nodes in line"
 msgstr "{0} Knoten in einer Linie anordnen"
 
@@ -1057,15 +1061,15 @@ msgstr ""
 msgid "Asks the server for the objects the upload would touch. If all are there at the same versions, the layer can be uploaded there."
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "At least 3 nodes are needed"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "At least 3 nodes or a closed way are needed"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "At most"
 msgstr ""
 
@@ -1086,6 +1090,10 @@ msgstr ""
 msgctxt "month"
 msgid "Aug"
 msgstr "Aug"
+
+#: crates/app/src/main.rs
+msgid "Auto"
+msgstr ""
 
 #: crates/app/src/review.rs
 msgid "Automated Edits code of conduct"
@@ -1207,15 +1215,7 @@ msgstr ""
 msgid "Bike lane on the right"
 msgstr ""
 
-#: crates/app/src/lanes_ui.rs
-msgid "Bike lane, left"
-msgstr "Fahrradspur, links"
-
-#: crates/app/src/lanes_ui.rs
-msgid "Bike lane, right"
-msgstr "Fahrradspur, rechts"
-
-#: crates/app/src/settings_ui.rs
+#: crates/app/src/lanes_ui.rs crates/app/src/settings_ui.rs
 msgid "Bike lanes"
 msgstr "Fahrradspuren"
 
@@ -1235,7 +1235,7 @@ msgstr "Bing Maps-Schlüssel"
 msgid "Black"
 msgstr "Schwarz"
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Both nodes must be on the area's outline"
 msgstr ""
 
@@ -1445,7 +1445,7 @@ msgstr ""
 
 #: crates/app/src/lanes_ui.rs
 msgid "Center line"
-msgstr "Mittellinie"
+msgstr ""
 
 #: crates/app/src/lanes_ui.rs
 msgid "Center turn lane"
@@ -1650,10 +1650,6 @@ msgstr ""
 #: crates/mod-buildings/src/parts.rs
 msgid "Click a building or a part"
 msgstr ""
-
-#: crates/app/src/lanes_ui.rs
-msgid "Click a lane to give it its arrows."
-msgstr "Klicke auf eine Spur, um ihr Pfeile zuzuweisen."
 
 #: crates/app/src/crossings_ui.rs
 msgid "Click a road's crossing (or its +) to say what crosses it."
@@ -1872,11 +1868,11 @@ msgstr "Gehsteige nach Oberfläche einfärben"
 msgid "Color the 3D view doesn't take"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Combine ways"
 msgstr "Wege zusammenführen"
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Combine {0} ways"
 msgstr "{0} Wege zusammenführen"
 
@@ -1976,7 +1972,7 @@ msgstr "Beton"
 msgid "Cone"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Conflicting tags: {0}"
 msgstr "Konfliktbehaftete Tags: {0}"
 
@@ -1992,7 +1988,7 @@ msgstr "MCP-Client verbinden"
 msgid "Connect lanes"
 msgstr "Spuren verbinden"
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Connect loose ends"
 msgstr ""
 
@@ -2008,7 +2004,7 @@ msgstr "Verbunden"
 msgid "Connectivity relations: {0}"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Continue loose ends of the selected ways (or selected end nodes) in their direction until they meet a way, and join it there"
 msgstr ""
 
@@ -2060,7 +2056,7 @@ msgstr ""
 msgid "Copy a property of its points to the ways nearby (most common value)"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Copy a way at a distance to its side (a negative one for the other side)"
 msgstr ""
 
@@ -2080,7 +2076,7 @@ msgstr "Tags kopieren"
 msgid "Copy the selected objects (ways with their nodes, relations with their members) to paste them in any layer"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Copy the selected points and ways, with their tags, next to the originals"
 msgstr ""
 
@@ -2126,7 +2122,7 @@ msgstr ""
 msgid "Coverage gaps"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Create circle"
 msgstr "Kreis erstellen"
 
@@ -2238,7 +2234,7 @@ msgstr ""
 msgid "Cut a building into equal houses along its long side, sharing their walls (params: parts, 2 or more)"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Cut loose ends of the selected ways back to the last way they cross, and join it there"
 msgstr ""
 
@@ -2309,7 +2305,7 @@ msgstr "Tag löschen"
 msgid "Delete the selected autosaves for good"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Delete the selection and clean up anything left orphaned"
 msgstr ""
 
@@ -2317,7 +2313,7 @@ msgstr ""
 msgid "Delete vertices"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Delete {n} object"
 msgid_plural "Delete {n} objects"
 msgstr[0] "{n} Objekt löschen"
@@ -2407,7 +2403,7 @@ msgstr "Meine Änderungen verwerfen"
 msgid "Discard my changes to a pack"
 msgstr ""
 
-#: crates/app/src/agents_ui.rs crates/app/src/main.rs crates/tools/src/more.rs
+#: crates/app/src/agents_ui.rs crates/app/src/main.rs crates/tools/src/topology/ways.rs
 msgid "Disconnect"
 msgstr "Trennen"
 
@@ -2415,7 +2411,7 @@ msgstr "Trennen"
 msgid "Discussion"
 msgstr "Diskussion"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Distance"
 msgstr "Entfernung"
 
@@ -2431,11 +2427,11 @@ msgstr "Abstand von Bordstein"
 msgid "Distance from street"
 msgstr "Abstand zur Straße"
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Distribute nodes"
 msgstr "Knoten gleichmäßig verteilen"
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Distribute {0} nodes"
 msgstr ""
 
@@ -2834,7 +2830,7 @@ msgstr ""
 msgid "Drawn apart"
 msgstr "Separat eingezeichnet"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Duplicate"
 msgstr "Verdoppeln"
 
@@ -2866,7 +2862,7 @@ msgstr ""
 msgid "Each theme's own blue"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Each way needs two nodes or more"
 msgstr ""
 
@@ -2878,7 +2874,7 @@ msgstr ""
 msgid "Early development"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/edit/copy.rs
 msgid "East"
 msgstr "Osten"
 
@@ -3092,7 +3088,7 @@ msgstr ""
 msgid "Extend route"
 msgstr "Router verlängern"
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Extend to next way"
 msgstr ""
 
@@ -3104,11 +3100,11 @@ msgstr ""
 msgid "Extend: a new pack of your own changes to this one, which its updates still reach"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Extract point"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Extrude"
 msgstr "Extrahieren"
 
@@ -3780,7 +3776,7 @@ msgid "How good the loaded data is, from the issues counted, how complete object
 msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
-msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, turns, bus, access, width, change, placement, divider, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
+msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
 msgstr ""
 
 #: crates/app/src/download_object_ui.rs
@@ -4225,15 +4221,15 @@ msgstr "Jan"
 msgid "Join"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Join areas"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Join areas that overlap or touch into one outline, with nodes where their edges cross (holes left between them make a multipolygon); a multipolygon's outer rings join within it"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Join at crossings"
 msgstr ""
 
@@ -4241,23 +4237,23 @@ msgstr ""
 msgid "Join it"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Join loose ends to the nearest node or way within the distance, moving each end onto it as a junction"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Join the outer rings of one multipolygon, or areas outside any"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Join ways that share end nodes into one"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Join {0} areas"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Join {0} crossings"
 msgstr ""
 
@@ -4372,6 +4368,10 @@ msgstr ""
 
 #: crates/mod-lanes/src/connectivity.rs
 msgid "Lane connectivity without one from, via and to"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "Lane markings"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
@@ -4727,7 +4727,7 @@ msgstr ""
 msgid "Make parts of what is left"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Make perpendicular"
 msgstr ""
 
@@ -4960,7 +4960,7 @@ msgstr ""
 msgid "Merge building parts"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "Merge into"
 msgstr ""
 
@@ -4968,7 +4968,7 @@ msgstr ""
 msgid "Merge into the active layer"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "Merge into…"
 msgstr ""
 
@@ -4980,7 +4980,7 @@ msgstr ""
 msgid "Merge left"
 msgstr "Links einfädeln"
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Merge nodes"
 msgstr ""
 
@@ -4996,11 +4996,11 @@ msgstr "Rechts einfädeln"
 msgid "Merge server changes"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Merge the nodes into one, at the position of the last selected"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Merge {0} nodes"
 msgstr ""
 
@@ -5139,11 +5139,11 @@ msgstr "Autobahn"
 msgid "Mouse and trackpad"
 msgstr "Maus und Trackpad"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/transform.rs
 msgid "Move"
 msgstr "Verschieben"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Move a shop, amenity or other use from an area to a point at its center (the outline keeps building tags)"
 msgstr ""
 
@@ -5203,7 +5203,7 @@ msgstr ""
 msgid "Move the map"
 msgstr "Karte verschieben"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/transform.rs
 msgid "Move the selection by a distance in meters"
 msgstr ""
 
@@ -5257,7 +5257,7 @@ msgid_plural "Move {n} members up"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/editor/src/actions.rs crates/tools/src/geometry.rs
+#: crates/editor/src/actions.rs crates/tools/src/transform.rs
 msgid "Move {n} node"
 msgid_plural "Move {n} nodes"
 msgstr[0] "{n} Knoten verschieben"
@@ -5383,7 +5383,7 @@ msgstr "Nächster"
 msgid "Next tip"
 msgstr "Nächster Tipp"
 
-#: crates/app/src/crossings_ui.rs crates/app/src/props.rs
+#: crates/app/src/crossings_ui.rs crates/app/src/lanes_ui.rs crates/app/src/props.rs
 msgid "No"
 msgstr "Nein"
 
@@ -5415,7 +5415,7 @@ msgstr ""
 msgid "No changesets yet."
 msgstr "Noch keine Änderungssätze."
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "No circle goes through the points, as they are in a line (or one spot)"
 msgstr ""
 
@@ -5431,11 +5431,11 @@ msgstr ""
 msgid "No comments."
 msgstr "Keine Kommentare."
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "No crossing within {max} m of a loose end"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "No crossings without a shared node"
 msgstr ""
 
@@ -5509,10 +5509,6 @@ msgstr ""
 
 #: crates/app/src/lanes_ui.rs
 msgid "No lanes come into this junction."
-msgstr ""
-
-#: crates/app/src/lanes_ui.rs
-msgid "No lanes marked (lanes=0)."
 msgstr ""
 
 #: crates/mod-turns/src/lib.rs
@@ -5691,7 +5687,7 @@ msgstr ""
 msgid "No view filters set"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "No way ahead within {max} m"
 msgstr ""
 
@@ -5707,12 +5703,7 @@ msgstr "Niemand"
 msgid "Nodes"
 msgstr "Knoten"
 
-#: crates/app/src/crossings_ui.rs crates/app/src/profile_ui.rs crates/app/src/scripts_ui.rs crates/app/src/shapes_ui.rs
-msgid "None"
-msgstr "Keine"
-
-#: crates/app/src/lanes_ui.rs
-msgctxt "centre line"
+#: crates/app/src/crossings_ui.rs crates/app/src/lanes_ui.rs crates/app/src/profile_ui.rs crates/app/src/scripts_ui.rs crates/app/src/shapes_ui.rs
 msgid "None"
 msgstr "Keine"
 
@@ -5742,7 +5733,7 @@ msgstr "Noch keine"
 msgid "Normal mode: {map}"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/edit/copy.rs
 msgid "North"
 msgstr "Norden"
 
@@ -5882,7 +5873,7 @@ msgstr ""
 msgid "Nothing to check, as no existing object was edited"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Nothing to connect within {max} m"
 msgstr ""
 
@@ -5896,6 +5887,10 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "Nothing to redo"
+msgstr ""
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Nothing to round, the way runs straight there or its sides are too short"
 msgstr ""
 
 #: crates/editor/src/actions.rs
@@ -5978,7 +5973,7 @@ msgctxt "month"
 msgid "Oct"
 msgstr "Okt"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Of two ways selected, the first stays and the second turns to stand square to it (around the node they share, else its end nearest the first)"
 msgstr ""
 
@@ -6043,6 +6038,14 @@ msgstr "Auf der Webseite"
 msgid "One building part of the selected ones (they share walls). The first keeps its tags and history, the others go"
 msgstr ""
 
+#: crates/mod-lanes/src/lib.rs
+msgid "One lane, one way"
+msgstr ""
+
+#: crates/mod-lanes/src/lib.rs
+msgid "One lane, shared by both ways"
+msgstr ""
+
 #: crates/app/src/query_help.rs
 msgid "One of these values"
 msgstr ""
@@ -6053,6 +6056,10 @@ msgstr ""
 
 #: crates/app/src/shapes_ui.rs
 msgid "One step on the map, undone with {undo} there. It moves, adds or takes out nodes and keeps tags"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "One way"
 msgstr ""
 
 #: crates/app/src/menus.rs
@@ -6067,7 +6074,7 @@ msgstr "Zwiebelkuppel"
 msgid "Only U-turn"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Only a multipolygon's outer rings join (its inner ones are holes)"
 msgstr ""
 
@@ -6411,17 +6418,17 @@ msgstr ""
 msgid "Order the selected relation's members with points first, then the ways chained end to end (a multipolygon's outer rings before its inner ones), then relations"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Orthogonalize"
 msgstr "Rechteckig anordnen"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Orthogonalize {n} way"
 msgid_plural "Orthogonalize {n} ways"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Orthogonalize {n} way ({skipped})"
 msgid_plural "Orthogonalize {n} ways ({skipped})"
 msgstr[0] ""
@@ -6515,7 +6522,7 @@ msgstr ""
 msgid "Overpass timed out; try a smaller area"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Overshoot at most"
 msgstr ""
 
@@ -6591,13 +6598,17 @@ msgstr "Parallel"
 msgid "Parallel to the street"
 msgstr "Parallel zur Straße"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Parallel way"
 msgstr "Paralleler Weg"
 
 #: crates/app/src/reference_doc.rs
 msgid "Params"
 msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "Parking"
+msgstr "Parken"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Parking on the left"
@@ -6614,14 +6625,6 @@ msgstr ""
 #: crates/mod-lanes/src/checks.rs
 msgid "Parking tagged the old way (parking:lane)"
 msgstr ""
-
-#: crates/app/src/lanes_ui.rs
-msgid "Parking, left"
-msgstr "Parken, links"
-
-#: crates/app/src/lanes_ui.rs
-msgid "Parking, right"
-msgstr "Parken, rechts"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "Part"
@@ -6759,7 +6762,7 @@ msgstr "Wähle einen Tag, um die Öffnungszeiten einzugeben"
 msgid "Pick an account"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "Pick another object to merge into"
 msgstr ""
 
@@ -6799,7 +6802,7 @@ msgstr ""
 msgid "Place over the imagery"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Place the nodes on their best-fit straight line"
 msgstr ""
 
@@ -6948,15 +6951,15 @@ msgstr "Öffentlich"
 msgid "Public transport"
 msgstr "Öffentlicher Verkehr"
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Pull out the segment between two selected nodes of a way, square to it. An area grows outward (a negative distance pulls it in)"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Purge"
 msgstr "Aufräumen"
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Purge {n} object"
 msgid_plural "Purge {n} objects"
 msgstr[0] "{n} Objekt aufräumen"
@@ -6974,7 +6977,7 @@ msgstr ""
 msgid "Put precise shapes back"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "Put the selected object's tags onto another one, which takes its place in its relations; the selected object goes (a point on the server becomes one of a new outline's corners, keeping its history)"
 msgstr ""
 
@@ -7017,6 +7020,10 @@ msgstr "Kreismenü (Werkzeuge)"
 #: crates/mod-buildings/src/parts.rs
 msgid "Radius"
 msgstr "Radius"
+
+#: crates/app/src/map.rs
+msgid "Radius {r} m"
+msgstr ""
 
 #: crates/validator/src/lib.rs
 msgid "Railway crosses building"
@@ -7200,6 +7207,10 @@ msgstr ""
 msgid "Remove anyway"
 msgstr ""
 
+#: crates/app/src/lanes_ui.rs
+msgid "Remove divider"
+msgstr ""
+
 #: crates/app/src/props.rs
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
@@ -7240,7 +7251,7 @@ msgstr ""
 msgid "Remove photo"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Remove redundant nodes while keeping the shape within a tolerance"
 msgstr ""
 
@@ -7251,6 +7262,10 @@ msgstr "Relationsmitglied entfernen"
 #: crates/editor/src/actions.rs
 msgid "Remove relation members"
 msgstr "Relationsmitglieder entfernen"
+
+#: crates/app/src/lanes_ui.rs
+msgid "Remove the center line"
+msgstr ""
 
 #: crates/app/src/building_ui.rs
 msgid "Remove the direction (the ridge goes along the long side)"
@@ -7450,7 +7465,7 @@ msgstr ""
 msgid "Reverse route"
 msgstr "Route umkehren"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Reverse the direction of ways and fix left/right and forward/backward tags"
 msgstr ""
 
@@ -7468,11 +7483,11 @@ msgstr[1] "Reihenfolge von {n} Mitgliedern umkehren"
 msgid "Reverse their order"
 msgstr "Reihenfolge umkehren"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Reverse way"
 msgstr "Richtung umkehren"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Reverse {n} way"
 msgid_plural "Reverse {n} ways"
 msgstr[0] "{n} Weg umkehren"
@@ -7631,11 +7646,11 @@ msgstr ""
 msgid "Roof tiles"
 msgstr "Dachschindeln"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/transform.rs
 msgid "Rotate"
 msgstr "Rotieren"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/transform.rs
 msgid "Rotate {n} node"
 msgid_plural "Rotate {n} nodes"
 msgstr[0] "{n} Knoten rotieren"
@@ -7644,6 +7659,26 @@ msgstr[1] "{n} Knoten rotieren"
 #: crates/app/src/building_ui.rs
 msgid "Round"
 msgstr "Rund"
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Round corners"
+msgstr ""
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Round the selected corners, or every corner of the selected ways, into arcs of a radius. Corners with tags, in relations or shared with another way stay sharp"
+msgstr ""
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Round {n} corner"
+msgid_plural "Round {n} corners"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Round {n} corner ({smaller})"
+msgid_plural "Round {n} corners ({smaller})"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/mod-transit/src/lib.rs
 msgid "Route"
@@ -8001,11 +8036,11 @@ msgstr ""
 msgid "Select a street"
 msgstr "Eine Straße auswählen"
 
-#: crates/tools/src/more.rs crates/tools/src/transform.rs
+#: crates/tools/src/transform.rs
 msgid "Select a way or several points"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Select a way with a loose end (or its end node)"
 msgstr ""
 
@@ -8017,7 +8052,7 @@ msgstr "Alle auswählen"
 msgid "Select an area (on empty space)"
 msgstr "Bereich auswählen (auf einer freien Stelle)"
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Select an open way (not a closed one) or some points"
 msgstr ""
 
@@ -8025,15 +8060,15 @@ msgstr ""
 msgid "Select and frame"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/lines.rs crates/tools/src/geometry/shape.rs
 msgid "Select at least one way"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Select at least two nodes"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Select at least two ways"
 msgstr ""
 
@@ -8043,6 +8078,10 @@ msgstr ""
 
 #: crates/editor/src/actions.rs
 msgid "Select by tags"
+msgstr ""
+
+#: crates/tools/src/geometry/shape.rs
+msgid "Select corners of a way, or ways. A corner with tags, in a relation or shared with another way stays sharp"
 msgstr ""
 
 #: crates/editor/src/actions.rs
@@ -8057,11 +8096,11 @@ msgstr ""
 msgid "Select it"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/transform.rs
 msgid "Select nodes or ways"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Select nodes shared by several ways"
 msgstr ""
 
@@ -8069,11 +8108,11 @@ msgstr ""
 msgid "Select nothing, or the stop the route starts at"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Select one area"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Select one area and two of its nodes, or a way across it"
 msgstr ""
 
@@ -8097,11 +8136,11 @@ msgstr ""
 msgid "Select one multipolygon, and the ways to add to it"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "Select one object to merge into another"
 msgstr ""
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Select one or more ways"
 msgstr ""
 
@@ -8109,15 +8148,15 @@ msgstr ""
 msgid "Select one relation"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/geometry/lines.rs
 msgid "Select one way"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Select one way, or the points to space"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "Select points or ways"
 msgstr ""
 
@@ -8129,11 +8168,11 @@ msgstr ""
 msgid "Select something first"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Select something to delete"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Select something to purge"
 msgstr ""
 
@@ -8145,7 +8184,7 @@ msgstr ""
 msgid "Select the members first"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Select the node to split at"
 msgstr ""
 
@@ -8193,15 +8232,15 @@ msgstr ""
 msgid "Select those without every key they should carry"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Select three points or more, or an open way"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Select two areas or more (closed ways)"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Select two nodes in a row of a way (a wall to pull out)"
 msgstr ""
 
@@ -8213,15 +8252,15 @@ msgstr ""
 msgid "Select two or more buildings or parts"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Select two points (across the circle) or three (on it)"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Select two ways. The first stays, the second turns"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Select ways with at least 3 nodes"
 msgstr ""
 
@@ -8265,7 +8304,7 @@ msgctxt "month"
 msgid "Sep"
 msgstr "Sep"
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Separate ways at the selected shared nodes (each way gets its own node)"
 msgstr ""
 
@@ -8818,11 +8857,11 @@ msgstr ""
 msgid "Signing in to {server}"
 msgstr "Anmelden bei {server}"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Simplify way"
 msgstr "Weg vereinfachen"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Simplify way: {n} node removed"
 msgid_plural "Simplify way: {n} nodes removed"
 msgstr[0] ""
@@ -8945,7 +8984,7 @@ msgstr "Quelle"
 msgid "Space"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Space nodes evenly on the line between the two at its ends (an open way's, or three points or more)"
 msgstr ""
 
@@ -8965,11 +9004,11 @@ msgstr ""
 msgid "Split a sidewalk drawn as its own way where the building it faces changes, one piece per facade and one per stretch with no building in front (params: way, else the selected sidewalk)"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Split an area in two, along the line between two of its nodes or along a way drawn across it (dropped if it has no tags)"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "Split area"
 msgstr "Bereich aufteilen"
 
@@ -9005,11 +9044,11 @@ msgstr ""
 msgid "Split the roads here"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Split way"
 msgstr "Weg auftrennen"
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "Split ways at the selected nodes"
 msgstr ""
 
@@ -9021,7 +9060,7 @@ msgstr ""
 msgid "Spread"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "Spread the nodes evenly on a circle"
 msgstr ""
 
@@ -9033,7 +9072,7 @@ msgstr ""
 msgid "Spread the selected vertices evenly left to right"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Square corners to 90°, ideal for buildings"
 msgstr ""
 
@@ -9334,7 +9373,7 @@ msgstr ""
 msgid "Take out of this way (the other ways keep the node)"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "Take the selection out of this layer without deleting it on OSM. Nothing about it is uploaded and your edits to it are dropped"
 msgstr ""
 
@@ -9403,7 +9442,7 @@ msgstr ""
 msgid "That is the road's end, so its lanes can change there already"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "That object isn't there"
 msgstr ""
 
@@ -9455,15 +9494,15 @@ msgstr ""
 msgid "The address starts with https://"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/edit/copy.rs
 msgid "The area has nothing to extract (only outline tags)"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The area is part of a relation (a multipolygon…), so it isn't split"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The areas don't overlap or touch"
 msgstr ""
 
@@ -9543,6 +9582,10 @@ msgstr ""
 msgid "The imagery layer shown on the map, where the design lies (a new one goes in the middle of the map, as it is now)"
 msgstr ""
 
+#: crates/app/src/lanes_ui.rs
+msgid "The lanes are marked"
+msgstr ""
+
 #: crates/mod-buildings/src/parts.rs
 msgid "The line doesn't go through a building or part (in on one side, out on another)"
 msgstr ""
@@ -9575,7 +9618,7 @@ msgstr "Der neueste Katalog aus Mapaches Repository"
 msgid "The next upload adds to this changeset (Review & Upload)"
 msgstr ""
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "The node is not in the middle of any way (closed ways need two)"
 msgstr ""
 
@@ -9583,11 +9626,11 @@ msgstr ""
 msgid "The notes of the area: read, comment, resolve"
 msgstr ""
 
-#: crates/tools/src/merge.rs
+#: crates/tools/src/edit/merge.rs
 msgid "The object to merge into isn't there"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The outline doesn't close; check the areas for overlapping edges"
 msgstr ""
 
@@ -9667,7 +9710,7 @@ msgstr ""
 msgid "The same queries work in the command bar (after ?), view filters, Find and replace, Download with a query, My rules, point icons and packs."
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "The second way has no length"
 msgstr ""
 
@@ -9715,7 +9758,7 @@ msgstr ""
 msgid "The server took too long to answer"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "The shape has no corners to square"
 msgstr ""
 
@@ -9739,15 +9782,15 @@ msgstr ""
 msgid "The start window"
 msgstr "Startdialog anzeigen"
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The two nodes are next to each other, so there's nothing to cut"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "The two nodes are on the same spot"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "The two nodes aren't next to each other on a way"
 msgstr ""
 
@@ -9763,11 +9806,11 @@ msgstr "Ausschnitt"
 msgid "The view and the 2D map move together: each goes where the other goes"
 msgstr ""
 
-#: crates/tools/src/transform.rs
+#: crates/tools/src/geometry/align.rs
 msgid "The way has no middle nodes to space"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The way must start and end on the area's outline"
 msgstr ""
 
@@ -9779,7 +9822,7 @@ msgstr ""
 msgid "The way runs along lanes forward or backward"
 msgstr ""
 
-#: crates/tools/src/areas.rs
+#: crates/tools/src/topology/areas.rs
 msgid "The way touches the outline in between. Split along a way that only meets it at its ends"
 msgstr ""
 
@@ -9787,11 +9830,11 @@ msgstr ""
 msgid "The ways connect"
 msgstr "Wege sind verbunden"
 
-#: crates/tools/src/topology.rs
+#: crates/tools/src/topology/ways.rs
 msgid "The ways do not form a continuous chain"
 msgstr ""
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/align.rs
 msgid "The ways share more than one node, so the second can't turn"
 msgstr ""
 
@@ -10021,11 +10064,11 @@ msgstr "Heute"
 msgid "Toggle selection"
 msgstr "Auswahl umschalten"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Tolerance"
 msgstr "Toleranz"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "Too few nodes"
 msgstr "Zu wenige Knoten"
 
@@ -10091,7 +10134,7 @@ msgstr "Verkehr"
 msgid "Trees"
 msgstr "Bäume"
 
-#: crates/tools/src/cad.rs
+#: crates/tools/src/topology/cad.rs
 msgid "Trim overshoot"
 msgstr ""
 
@@ -10199,7 +10242,7 @@ msgstr ""
 msgid "Turn the selected buildings (together, about their middle) so their sides run along the nearest street"
 msgstr ""
 
-#: crates/tools/src/more.rs
+#: crates/tools/src/transform.rs
 msgid "Turn the selection around its center (clockwise degrees)"
 msgstr ""
 
@@ -10528,6 +10571,10 @@ msgstr ""
 
 #: crates/app/src/props.rs crates/app/src/wiki_ui.rs
 msgid "Use instead:"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "Use lane_markings=no"
 msgstr ""
 
 #: crates/mod-lanes/src/checks.rs
@@ -11008,7 +11055,7 @@ msgstr ""
 msgid "Yellow"
 msgstr "Gelb"
 
-#: crates/app/src/crossings_ui.rs crates/app/src/props.rs
+#: crates/app/src/crossings_ui.rs crates/app/src/lanes_ui.rs crates/app/src/props.rs
 msgid "Yes"
 msgstr "Ja"
 
@@ -11514,6 +11561,14 @@ msgstr "veraltet"
 msgid "direction must be forward, backward or both_ways, not {d}"
 msgstr ""
 
+#: crates/app/src/lanes_ui.rs
+msgid "divider on a one-way road: it is the line between two ways"
+msgstr ""
+
+#: crates/app/src/lanes_ui.rs
+msgid "divider on a road with one lane: it is the line between two ways"
+msgstr ""
+
 #: crates/app/src/analysis_ui.rs
 msgid "don't fit"
 msgstr ""
@@ -11801,6 +11856,10 @@ msgstr ""
 msgid "lane {t} doesn't go out"
 msgstr ""
 
+#: crates/app/src/lanes_ui.rs
+msgid "lanes=0 isn't a count: a road without lane markings says lane_markings=no"
+msgstr ""
+
 #: crates/editor/src/actions.rs
 msgid "layer.close: that layer has unsaved edits, and only the user closes it"
 msgstr ""
@@ -11839,6 +11898,10 @@ msgstr ""
 
 #: crates/mod-sidewalks/src/crossings.rs
 msgid "markings can't be {v}"
+msgstr ""
+
+#: crates/mod-lanes/src/tools.rs
+msgid "markings must be yes or no"
 msgstr ""
 
 #: crates/mod-transit/src/others.rs
@@ -12177,6 +12240,10 @@ msgstr ""
 
 #: crates/mod-buildings/src/checks.rs
 msgid "one of them says it: roof:height is used"
+msgstr ""
+
+#: crates/mod-lanes/src/tools.rs
+msgid "oneway must be yes or no"
 msgstr ""
 
 #: crates/io/src/changesets.rs
@@ -12907,7 +12974,7 @@ msgstr ""
 msgid "{0} of {1} members; stations and stops go in stop areas"
 msgstr ""
 
-#: crates/tools/src/delete.rs
+#: crates/tools/src/edit/delete.rs
 msgid "{0} uses {1}. Select it too, or delete instead"
 msgstr ""
 
@@ -13349,6 +13416,12 @@ msgid "{n} action"
 msgid_plural "{n} actions"
 msgstr[0] "{n} Aktion"
 msgstr[1] "{n} Aktionen"
+
+#: crates/tools/src/geometry/shape.rs
+msgid "{n} at the largest radius that fits"
+msgid_plural "{n} at the largest radius that fits"
+msgstr[0] ""
+msgstr[1] ""
 
 #: crates/mod-buildings/src/lib.rs
 msgid "{n} building parts"
@@ -13836,7 +13909,7 @@ msgid_plural "{n} selected"
 msgstr[0] "{n} ausgewählt"
 msgstr[1] "{n} ausgewählt"
 
-#: crates/tools/src/geometry.rs
+#: crates/tools/src/geometry/shape.rs
 msgid "{n} skipped as not orthogonal"
 msgid_plural "{n} skipped as not orthogonal"
 msgstr[0] ""
@@ -14087,6 +14160,10 @@ msgstr ""
 #: crates/mod-ontology/src/lib.rs
 msgid "{profile}: {level}"
 msgstr "{profile}: {level}"
+
+#: crates/app/src/map.rs
+msgid "{radius} (the largest that fits)"
+msgstr ""
 
 #: crates/app/src/analysis_ui.rs
 msgid "{rate} % have an error or warning"

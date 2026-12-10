@@ -38,7 +38,7 @@ impl Module for Turns {
         }
         let n = match sel[0] {
             Prim::Node(n) if ds.is_live(sel[0]) && junction::is_junction(ds, n) => n,
-            Prim::Relation(r) if ds.is_live(sel[0]) && mapache_tools::split::is_restriction(ds, r) => ds.relation(r).members.iter().find_map(|m| match m.prim {
+            Prim::Relation(r) if ds.is_live(sel[0]) && mapache_tools::topology::split::is_restriction(ds, r) => ds.relation(r).members.iter().find_map(|m| match m.prim {
                 Prim::Node(n) if ds.str(m.role) == "via" => Some(n),
                 _ => None,
             })?,

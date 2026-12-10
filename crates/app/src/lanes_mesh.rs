@@ -1526,6 +1526,7 @@ fn draw_road(meshes: &mut Meshes, icons: &mut Vec<Icon>, input: &Input, road: &R
             }
             let qs = p.without(&gaps);
             let shifts: Vec<(f64, bool)> = match kind {
+                Mark::Dashed | Mark::Yellow if l.markings == Some(false) => vec![],
                 Mark::Dashed => lanes_ui::change_lines(Some(a), Some(b), |d, i| l.dir(d).get(i).map(|x| x.change.as_str())).into_iter().map(|(x, d)| (x as f64 * lw * 1.3, d)).collect(),
                 Mark::Yellow => lanes_ui::divider_lines(l.divider.as_deref(), l.both_ways > 0).into_iter().map(|(x, d)| (x as f64 * lw * 1.3, d)).collect(),
                 Mark::White => vec![(0.0, false)],

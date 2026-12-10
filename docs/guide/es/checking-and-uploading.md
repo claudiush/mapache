@@ -118,7 +118,8 @@ Packs** activando o desactivando cada uno:
   packs automáticamente:
   - **Mapache**: comprobaciones propias de etiquetas (valores de color;
     teléfonos no separados por `;`, o un correo o una web en una clave
-    de teléfono) y enlaces para `url` y `contact:email`.
+    de teléfono; etiquetas de carriles que la wiki de OSM considera
+    errores, como `lanes=0`) y enlaces para `url` y `contact:email`.
   - **Preajustes de iD**: tipos de objeto, formularios y etiquetas
     obsoletas.
   - **Mapache para los preajustes de iD**: ampliaciones de claves

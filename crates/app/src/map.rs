@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 const FEW_NODES: usize = 20_000;
 const FEW_POINTS: usize = 2_000;
 const MAX_POI_ICONS: usize = 4000;
+const POI_ZOOM: u8 = 17;
 const VERTEX_SCALE: f64 = 1.2;
 const PICK_PX: f32 = 7.0;
 const LANES_SCALE: f64 = 1.0;
@@ -130,6 +131,17 @@ struct Drawing {
 
 const MIDPOINT_REACH: f32 = 7.0;
 
+const CORNER_HANDLE: f32 = 24.0;
+
+const CORNER_NEAR: f32 = 40.0;
+
+struct CornerHandle {
+    way: WayIdx,
+    node: NodeIdx,
+    at: Pos2,
+    arc: Vec<Pos2>,
+}
+
 struct Corner {
     rect: Rect,
     credits: Option<(Pos2, std::sync::Arc<egui::Galley>)>,
@@ -151,6 +163,7 @@ enum Gesture {
     Insert { way: WayIdx, index: usize, at: EastNorth },
     Move { nodes: Vec<NodeIdx>, moving: FxHashSet<NodeIdx>, from: EastNorth, delta: EastNorth, snap: Option<Hit>, slide: Option<(EastNorth, EastNorth)>, partners: Vec<(NodeIdx, EastNorth)> },
     AreaEdit { handle: AreaHandle, orig: (EastNorth, EastNorth), from: EastNorth },
+    Round { way: WayIdx, node: NodeIdx, radius: Option<f64>, largest: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -206,6 +219,7 @@ impl AreaHandle {
 pub struct MapView {
     pub wireframe: bool,
     pub covered: Vec<Rect>,
+    pub round_nodes: Option<u32>,
     corner_rect: Rect,
     pub bottom_bars: f32,
     pub scale_rect: Rect,
@@ -254,6 +268,7 @@ pub struct MapView {
     drawing: Option<Drawing>,
     pub rect_mode: Option<Vec<EastNorth>>,
     pub keys_elsewhere: bool,
+    pub arrows_taken: [bool; 2],
     rect_nodes: Vec<Option<RectSnap>>,
     pub hover: Option<Hit>,
     quick: Option<QuickEdit>,
@@ -287,7 +302,7 @@ pub struct MapView {
     poi_style_cache: StyleCache<NodeIdx, Option<mapache_render::mapcss::IconLook>>,
     label_cache: StyleCache<Prim, Option<mapache_render::mapcss::Label>>,
     repeat_cache: StyleCache<WayIdx, Option<mapache_render::mapcss::RepeatLook>>,
-    oneway_cache: StyleCache<WayIdx, Option<(i8, Color32, f32)>>,
+    oneway_cache: StyleCache<WayIdx, Option<(i8, f32)>>,
     view_ways: std::cell::RefCell<Option<((u64, u64, BBox), std::sync::Arc<[WayIdx]>)>>,
     data_extent: std::cell::RefCell<Option<((u64, u64), BBox)>>,
     style_textures: std::cell::RefCell<(Option<StyleImages>, [FxHashMap<String, Option<egui::TextureHandle>>; 2])>,
@@ -304,6 +319,7 @@ impl Default for MapView {
         MapView {
             wireframe: false,
             covered: Vec::new(),
+            round_nodes: None,
             corner_rect: Rect::NOTHING,
             bottom_bars: 0.0,
             scale_rect: Rect::NOTHING,
@@ -352,6 +368,7 @@ impl Default for MapView {
             drawing: None,
             rect_mode: None,
             keys_elsewhere: false,
+            arrows_taken: [false; 2],
             rect_nodes: Vec::new(),
             hover: None,
             quick: None,
@@ -565,6 +582,36 @@ impl MapView {
             }
         }
         out
+    }
+
+    fn corner_handle(&self, ds: &DataSet, selection: &[Prim], near: Option<Pos2>) -> Option<CornerHandle> {
+        let near = near?;
+        let mut best: Option<(f32, CornerHandle)> = None;
+        if !self.shows_vertices() || selection.len() > 4 {
+            return None;
+        }
+        for &p in selection {
+            let Prim::Way(w) = p else { continue };
+            if !ds.is_live(p) {
+                continue;
+            }
+            let ring = ds.way(w).ring();
+            let k = ring.len();
+            for i in 0..k {
+                let b = self.screen(ds, ring[i]);
+                let d = b.distance(near);
+                if d > CORNER_NEAR || best.as_ref().is_some_and(|(e, _)| *e <= d) {
+                    continue;
+                }
+                let (a, c) = (self.screen(ds, ring[(i + k - 1) % k]), self.screen(ds, ring[(i + 1) % k]));
+                if let Some((at, arc)) = handle_in_corner(a, b, c)
+                    && mapache_tools::RoundCorners::corner_at(ds, w, i)
+                {
+                    best = Some((d, CornerHandle { way: w, node: ring[i], at, arc }));
+                }
+            }
+        }
+        best.map(|(_, h)| h)
     }
 
     fn quick_edit(&self, ds: &DataSet, p: Pos2, keys: egui::Modifiers) -> Option<QuickEdit> {
@@ -1104,9 +1151,9 @@ impl MapView {
         };
         self.hover_ll = pointer.map(|p| LatLon::from_en(self.to_world(p)));
 
-        let on_midpoint = pointer.is_some_and(|p| self.midpoints(ds, l.selection()).iter().any(|m| m.2.distance(p) <= MIDPOINT_REACH));
+        let on_midpoint = pointer.is_some_and(|p| self.midpoints(ds, l.selection()).iter().any(|m| m.2.distance(p) <= MIDPOINT_REACH) || self.corner_handle(ds, l.selection(), Some(p)).is_some_and(|h| h.at.distance(p) <= MIDPOINT_REACH));
         let cursor = match (&self.gesture, &self.drawing, self.hover) {
-            (Gesture::Move { .. } | Gesture::Insert { .. }, ..) => CursorIcon::Default,
+            (Gesture::Move { .. } | Gesture::Insert { .. } | Gesture::Round { .. }, ..) => CursorIcon::Default,
             (_, None, _) if on_midpoint => CursorIcon::Default,
             (_, Some(_), _) => CursorIcon::Crosshair,
             _ if self.rect_mode.is_some() => CursorIcon::Crosshair,
@@ -1185,8 +1232,13 @@ impl MapView {
                 return;
             }
             let midpoint = self.midpoints(ds, l.selection()).into_iter().find(|m| m.2.distance(press) <= MIDPOINT_REACH);
-            self.gesture = match (drag_start(self.drag_pans, hit.is_some(), midpoint.is_some(), shift, alt), hit, midpoint) {
-                (DragStart::Insert, _, Some((way, index, _))) => Gesture::Insert { way, index, at: self.to_world(press) },
+            let corner = if midpoint.is_none() { self.corner_handle(ds, l.selection(), Some(press)).filter(|h| h.at.distance(press) <= MIDPOINT_REACH) } else { None };
+            self.gesture = match (drag_start(self.drag_pans, hit.is_some(), midpoint.is_some() || corner.is_some(), shift, alt), hit, midpoint) {
+                (DragStart::Handle, _, Some((way, index, _))) => Gesture::Insert { way, index, at: self.to_world(press) },
+                (DragStart::Handle, _, None) => match corner {
+                    Some(h) => Gesture::Round { way: h.way, node: h.node, radius: None, largest: false },
+                    None => Gesture::Idle,
+                },
                 (DragStart::Lasso, ..) => Gesture::Lasso(vec![press]),
                 (DragStart::Box, ..) => Gesture::Box(press),
                 (DragStart::Move, Some(h), _) => {
@@ -1205,6 +1257,15 @@ impl MapView {
                 }
                 _ => Gesture::Idle,
             };
+        }
+        if response.dragged()
+            && let Gesture::Round { way, node, .. } = self.gesture
+            && let Some(p) = response.interact_pointer_pos()
+        {
+            let (r, at_most) = round_radius(ds, way, node, self.place_at(p), shift);
+            if let Gesture::Round { radius, largest, .. } = &mut self.gesture {
+                (*radius, *largest) = (r, at_most);
+            }
         }
         if response.dragged() {
             let world = response.interact_pointer_pos().map(|p| self.to_world(p));
@@ -1302,6 +1363,9 @@ impl MapView {
                         coords.insert(ds.osm_id(Prim::Node(o)).to_string(), json!([ll.lat(), ll.lon()]));
                     }
                     out.push(ActionCall::new("edit.set_coords", json!({ "coords": coords })));
+                }
+                Gesture::Round { node, radius: Some(r), .. } => {
+                    out.push(ActionCall::new("tool.round_corners", json!({ "radius": r, "corner": ds.osm_id(Prim::Node(node)).to_string(), "nodes": self.round_nodes })));
                 }
                 Gesture::Insert { way, index, at } => {
                     let ll = LatLon::from_en(at);
@@ -1498,6 +1562,18 @@ impl MapView {
             }
         }
         if !ui.ctx().egui_wants_keyboard_input() && !self.keys_elsewhere {
+            let mut vertical = self.arrows_taken[0];
+            if let Gesture::Round { .. } = &self.gesture {
+                vertical = true;
+                let (down, up) = ui.input_mut(|i| (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp)));
+                if down != up {
+                    let info = mapache_tools::Tool::info(&mapache_tools::RoundCorners);
+                    if let Some(spec) = info.params.iter().find(|p| p.name == "nodes") {
+                        self.round_nodes = mapache_tools::step_count(&spec.kind, self.round_nodes, up);
+                        ui.ctx().request_repaint();
+                    }
+                }
+            }
             let (l, r, u, d, dt) = ui.input(|i| {
                 (
                     i.key_down(Key::ArrowLeft),
@@ -1508,6 +1584,8 @@ impl MapView {
                 )
             });
             let step = 700.0 * dt * self.scale;
+            let (l, r) = (l && !self.arrows_taken[1], r && !self.arrows_taken[1]);
+            let (u, d) = (u && !vertical, d && !vertical);
             let (dx, dy) = ((r as i32 - l as i32) as f64, (u as i32 - d as i32) as f64);
             if dx != 0.0 || dy != 0.0 {
                 self.center.x += dx * step;
@@ -2626,7 +2704,7 @@ impl MapView {
             let mut per_road: Vec<(mapache_core::WayIdx, usize)> = Vec::new();
             for &r in ds.relations_of(Prim::Node(n)) {
                 let rp = Prim::Relation(r);
-                if !ds.is_live(rp) || !mapache_tools::split::is_restriction(ds, r) {
+                if !ds.is_live(rp) || !mapache_tools::topology::split::is_restriction(ds, r) {
                     continue;
                 }
                 let Some(fade) = self.filter_fade(ds, rp) else { continue };
@@ -2679,7 +2757,7 @@ impl MapView {
         let avoid: Vec<Rect> = avoid.iter().map(|r| r.expand(9.0)).collect();
         let mut rects = Vec::new();
         let focus = &editor.view.filters.only;
-        let far = self.scale > 4.0;
+        let far = mapache_render::mapcss::zoom_of(self.scale) < POI_ZOOM;
         let ds = &l.ds;
         if !self.poi.on || self.wireframe || (far && !few_in_focus(&editor.view.filters, ds)) {
             return (Vec::new(), rects);
@@ -2914,13 +2992,13 @@ impl MapView {
                     return None;
                 }
                 let look = style.way_at(ds, p, zoom)?;
-                Some((flow, c32(look.color), look.width))
+                Some((flow, look.width))
             });
-            let Some((flow, color, width)) = found else { continue };
+            let Some((flow, width)) = found else { continue };
             if self.shows_way_direction(p) {
                 continue;
             }
-            self.oneway_arrows(&mut shapes, ds, w, flow, color, width, 0.5);
+            self.oneway_arrows(&mut shapes, ds, w, flow, width, 0.5);
         }
         painter.extend(shapes);
     }
@@ -2929,17 +3007,15 @@ impl MapView {
         self.show_direction && self.prefer.len() <= MAX_OUTLINED && self.prefer.contains(&p)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn oneway_arrows(&self, shapes: &mut Vec<Shape>, ds: &DataSet, w: mapache_core::WayIdx, flow: i8, color: Color32, width: f32, phase: f64) {
+    fn oneway_arrows(&self, shapes: &mut Vec<Shape>, ds: &DataSet, w: mapache_core::WayIdx, flow: i8, width: f32, phase: f64) {
         let Some(fade) = self.filter_fade(ds, Prim::Way(w)) else { return };
         let (len, half) = ((width * 1.0).clamp(6.0, 11.0) + 3.0, (width * 0.7).clamp(3.5, 6.5) + 1.5);
-        let edge = Color32::from_rgb((color.r() as f32 * 0.55) as u8, (color.g() as f32 * 0.55) as u8, (color.b() as f32 * 0.55) as u8);
         for (c, dir) in self.marks_along(ds, w, 110.0, phase) {
             let dir = if flow < 0 { -dir } else { dir };
             let n = Vec2::new(-dir.y, dir.x);
             let tip = c + dir * (len / 2.0);
             let tri = vec![tip, c - dir * (len / 2.0) + n * half, c - dir * (len / 2.0) - n * half];
-            shapes.push(Shape::convex_polygon(tri, color.gamma_multiply(fade), Stroke::new(1.0, edge.gamma_multiply(fade))));
+            shapes.push(Shape::convex_polygon(tri, Color32::WHITE.gamma_multiply(fade), Stroke::new(1.0, Color32::BLACK.gamma_multiply(fade))));
         }
     }
 
@@ -3446,7 +3522,7 @@ impl MapView {
                     && ds.tag(p, "highway").is_some()
                     && let Some(look) = self.look.style.way_at(ds, p, zoom)
                 {
-                    self.oneway_arrows(&mut shapes, ds, w, flow, c32(look.color), look.width, 1.0);
+                    self.oneway_arrows(&mut shapes, ds, w, flow, look.width, 1.0);
                 }
             }
         }
@@ -3459,8 +3535,26 @@ impl MapView {
                 shapes.push(Shape::line(vec![a, p, b], Stroke::new(2.0, sel_color)));
                 shapes.push(Shape::circle_filled(p, 4.0, sel_color));
             }
+            Gesture::Round { way, node, radius, largest } => {
+                let pointer = painter.ctx().pointer_hover_pos().unwrap_or_else(|| self.screen(ds, *node));
+                if let Some(r) = radius {
+                    let line: Vec<Pos2> = round_preview(ds, *way, *node, *r, self.round_nodes).into_iter().map(|ll| self.to_screen(ll.project())).collect();
+                    shapes.push(Shape::line(line, Stroke::new(2.0, Color32::from_rgb(90, 220, 255))));
+                    let mut text = crate::i18n::trf("Radius {r} m", &[("r", &format!("{r:.1}"))]);
+                    if *largest {
+                        text = crate::i18n::trf("{radius} (the largest that fits)", &[("radius", &text)]);
+                    }
+                    shapes.extend(map_tag(painter, text, None, |_| pointer + Vec2::new(14.0, 10.0)));
+                }
+            }
             _ => {
                 let pointer = painter.ctx().pointer_hover_pos().filter(|p| self.rect.contains(*p));
+                if let Some(h) = self.corner_handle(ds, selection, pointer) {
+                    let lit = pointer.is_some_and(|p| p.distance(h.at) <= MIDPOINT_REACH);
+                    shapes.push(Shape::line(h.arc, Stroke::new(1.5, sel_color.gamma_multiply(if lit { 1.0 } else { 0.6 }))));
+                    shapes.push(Shape::circle_filled(h.at, 3.5, if lit { Color32::WHITE } else { Color32::from_black_alpha(160) }));
+                    shapes.push(Shape::circle_stroke(h.at, 3.5, Stroke::new(1.5, sel_color)));
+                }
                 for (_, _, m) in self.midpoints(ds, selection) {
                     if pointer.is_some_and(|p| p.distance(m) <= MIDPOINT_REACH) {
                         shapes.push(Shape::circle_filled(m, 3.5, Color32::WHITE));
@@ -3766,21 +3860,67 @@ fn slide_line(ds: &DataSet, n: NodeIdx, toward: EastNorth) -> Option<(EastNorth,
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DragStart {
-    Insert,
+    Handle,
     Lasso,
     Box,
     Move,
     Pan,
 }
 
-fn drag_start(drag_pans: bool, on_object: bool, on_midpoint: bool, shift: bool, alt: bool) -> DragStart {
-    match (on_midpoint, on_object) {
-        (true, _) => DragStart::Insert,
+fn drag_start(drag_pans: bool, on_object: bool, on_handle: bool, shift: bool, alt: bool) -> DragStart {
+    match (on_handle, on_object) {
+        (true, _) => DragStart::Handle,
         (false, true) => DragStart::Move,
         (false, false) if alt => DragStart::Lasso,
         (false, false) if shift || !drag_pans => DragStart::Box,
         (false, false) => DragStart::Pan,
     }
+}
+
+fn handle_in_corner(a: Pos2, b: Pos2, c: Pos2) -> Option<(Pos2, Vec<Pos2>)> {
+    use mapache_core::plane;
+    let p = |q: Pos2| [q.x as f64, q.y as f64];
+    let r = plane::fillet_radius(p(a), p(b), p(c), CORNER_HANDLE as f64)?;
+    if plane::fillet_reach(p(a), p(b), p(c), r)? > a.distance(b).min(c.distance(b)) as f64 {
+        return None;
+    }
+    let arc: Vec<Pos2> = plane::fillet(p(a), p(b), p(c), r, 0.3)?.into_iter().map(|[x, y]| Pos2::new(x as f32, y as f32)).collect();
+    Some((arc[arc.len() / 2], arc))
+}
+
+fn corner_frame(ds: &DataSet, w: WayIdx, n: NodeIdx) -> Option<(mapache_core::geodesy::Plane, [f64; 2], [f64; 2])> {
+    let ring = ds.way(w).ring();
+    let k = ring.len();
+    let i = ring.iter().position(|&x| x == n)?;
+    let plane = mapache_core::geodesy::Plane::new(ds.coord(n));
+    let m = |x: NodeIdx| plane.en(ds.coord(x)).xy();
+    Some((plane, m(ring[(i + k - 1) % k]), m(ring[(i + 1) % k])))
+}
+
+fn round_radius(ds: &DataSet, w: WayIdx, n: NodeIdx, at: LatLon, snap: bool) -> (Option<f64>, bool) {
+    use mapache_core::plane;
+    let Some((ground, a, c)) = corner_frame(ds, w, n) else { return (None, false) };
+    let (Some(u), Some(v)) = (plane::unit(a), plane::unit(c)) else { return (None, false) };
+    let Some(bisector) = plane::unit(plane::add(u, v)) else { return (None, false) };
+    let d = plane::dot(ground.en(at).xy(), bisector);
+    let (Some(mut r), Some(reach)) = (plane::fillet_radius(a, [0.0, 0.0], c, d.max(0.0)), plane::fillet_reach(a, [0.0, 0.0], c, 1.0)) else { return (None, false) };
+    let per = if snap { 2.0 } else { 10.0 };
+    r = (r * per).round() / per;
+    let most = ((plane::len(a).min(plane::len(c)) / reach * 0.999).min(500.0) * 10.0).floor() / 10.0;
+    let largest = r >= most;
+    let r = r.min(most);
+    ((r >= 0.5).then_some(r), largest)
+}
+
+fn round_preview(ds: &DataSet, w: WayIdx, n: NodeIdx, r: f64, nodes: Option<u32>) -> Vec<LatLon> {
+    use mapache_core::plane;
+    let Some((ground, a, c)) = corner_frame(ds, w, n) else { return Vec::new() };
+    let arc = match nodes {
+        Some(k) => plane::fillet_steps(a, [0.0, 0.0], c, r, k as usize + 1),
+        None => plane::fillet(a, [0.0, 0.0], c, r, 0.1),
+    };
+    let Some(arc) = arc else { return Vec::new() };
+    std::iter::once(a).chain(arc).chain(std::iter::once(c)).map(|[x, y]| ground.ll(EastNorth::new(x, y))).collect()
 }
 
 fn press_pos(ui: &egui::Ui, response: &egui::Response) -> Option<Pos2> {
@@ -4155,11 +4295,41 @@ mod slide_tests {
             for (shift, alt) in [(false, false), (true, false), (false, true)] {
                 assert_eq!(drag_start(pans, true, false, shift, alt), Move, "object, pans {pans}");
             }
-            assert_eq!(drag_start(pans, true, true, false, false), Insert);
-            assert_eq!(drag_start(pans, false, true, false, true), Insert);
+            assert_eq!(drag_start(pans, true, true, false, false), Handle);
+            assert_eq!(drag_start(pans, false, true, false, true), Handle);
         }
         assert_eq!(drag_start(false, false, false, false, false), Box);
         assert_eq!(drag_start(true, false, false, false, false), Pan);
+    }
+
+    #[test]
+    fn a_corner_handle_sits_inside_it_with_room_for_its_arc() {
+        let (a, b, c) = (Pos2::new(0.0, -100.0), Pos2::new(0.0, 0.0), Pos2::new(100.0, 0.0));
+        let (at, arc) = handle_in_corner(a, b, c).unwrap();
+        assert!((at.distance(b) - CORNER_HANDLE).abs() < 1e-3 && (at.x - -at.y).abs() < 1e-3, "{at:?}");
+        assert!(arc[0].x.abs() < 1e-3 && arc[arc.len() - 1].y.abs() < 1e-3);
+        assert!(handle_in_corner(Pos2::new(0.0, -40.0), b, Pos2::new(40.0, 0.0)).is_none());
+        assert!(handle_in_corner(Pos2::new(-100.0, 1.0), b, c).is_none());
+    }
+
+    #[test]
+    fn a_dragged_corner_handle_asks_for_the_radius_of_its_arc() {
+        let mut b = mapache_core::testkit::Builder::new();
+        let (dlat, dlon) = (20.0 / 110_574.0, 20.0 / 111_319.5);
+        let (a, k, c) = (b.point(dlat, 0.0), b.point(0.0, 0.0), b.point(0.0, dlon));
+        let w = b.way(&[a, k, c], &[]);
+        let ds = b.done();
+        let ground = mapache_core::geodesy::Plane::new(ds.coord(k));
+        let at = |d: f64| ground.ll(EastNorth::new(d / 2f64.sqrt(), d / 2f64.sqrt()));
+        let (r, largest) = round_radius(&ds, w, k, at(2.0), false);
+        assert!(r == Some(4.8) && !largest, "{r:?}");
+        assert_eq!(round_radius(&ds, w, k, at(2.0), true).0, Some(5.0));
+        let (r, largest) = round_radius(&ds, w, k, at(50.0), false);
+        assert!(largest && r == Some(19.9), "{r:?}");
+        assert_eq!(round_radius(&ds, w, k, at(-3.0), false), (None, false));
+        let line = round_preview(&ds, w, k, 5.0, None);
+        assert!(line.len() > 4 && line[0] == ds.coord(a));
+        assert_eq!(round_preview(&ds, w, k, 5.0, Some(3)).len(), 7);
     }
 
     #[test]

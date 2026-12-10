@@ -2,7 +2,7 @@ use mapache_core::{Command, DataSet, Edit, Member, NodeIdx, Prim, RelIdx, WayIdx
 use rustc_hash::FxHashSet;
 use serde_json::Value;
 
-use crate::util::{nodes, remove_nodes_from_way, ways};
+use crate::util::{new_node, nodes, remove_nodes_from_way, ways};
 use crate::{Category, Output, Tool, ToolInfo};
 
 pub(crate) fn merge_tags(ds: &DataSet, prims: &[Prim]) -> Result<Vec<(String, String)>, String> {
@@ -118,7 +118,7 @@ impl Tool for Split {
 
         let mut cmd = Command::new("Split way");
         let mut result = Vec::new();
-        let mut splitter = crate::split::Splitter::new();
+        let mut splitter = super::split::Splitter::new();
         for w in targets {
             let Some((seq, cuts)) = split_plan(ds, w, &at) else { continue };
             if !ds.way(w).is_closed() {
@@ -191,13 +191,11 @@ fn chain(ds: &DataSet, ws: &[WayIdx]) -> Result<(Vec<NodeIdx>, Vec<WayIdx>), Str
 }
 
 fn reversed_tags(ds: &DataSet, w: WayIdx) -> Vec<(String, String)> {
-    use crate::geometry::{reverse_key, reverse_value};
+    use crate::geometry::{oneway_key, reverse_key, reverse_value};
     ds.tag_pairs(Prim::Way(w))
         .map(|(k, v)| {
-            let oneway = k == "oneway" || k.starts_with("oneway:");
             let v = match v {
-                "yes" | "true" | "1" if oneway => "-1".to_string(),
-                "-1" if oneway => "yes".to_string(),
+                "yes" | "true" | "1" if oneway_key(k) => "-1".to_string(),
                 _ => reverse_value(k, v),
             };
             (reverse_key(k), v)
@@ -308,6 +306,47 @@ impl Tool for Merge {
             cmd.push(ds.delete_edit(p));
         }
         Ok(Output { command: cmd, select: Some(vec![keep]) })
+    }
+}
+
+pub struct Unglue;
+
+impl Tool for Unglue {
+    fn info(&self) -> ToolInfo {
+        ToolInfo {
+            id: "unglue",
+            icon: "unlink",
+            name: "Disconnect",
+            description: "Separate ways at the selected shared nodes (each way gets its own node)",
+            category: Category::Topology,
+            shortcut: Some("G"),
+            params: vec![],
+        }
+    }
+    fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String> {
+        let ns = nodes(sel);
+        if !ns.is_empty() && ns.len() == sel.len() && ns.iter().any(|&n| ds.parent_ways(n).len() > 1) {
+            Ok(())
+        } else {
+            Err("Select nodes shared by several ways".into())
+        }
+    }
+    fn run(&self, ds: &mut DataSet, sel: &[Prim], _: &Value) -> Result<Output, String> {
+        self.check(ds, sel)?;
+        let mut cmd = Command::new("Disconnect");
+        let mut new_nodes = Vec::new();
+        for n in nodes(sel) {
+            let parents = ds.parent_ways(n);
+            for &w in parents.iter().skip(1) {
+                let copy = new_node(ds, &mut cmd, ds.coord(n), None);
+                let nodes: Vec<NodeIdx> = ds.way(w).nodes.iter().map(|&x| if x == n { copy } else { x }).collect();
+                cmd.push(Edit::WayNodes { way: w, nodes });
+                new_nodes.push(Prim::Node(copy));
+            }
+        }
+        let mut select: Vec<Prim> = sel.to_vec();
+        select.extend(new_nodes);
+        Ok(Output { command: cmd, select: Some(select) })
     }
 }
 
@@ -453,5 +492,17 @@ mod tests {
         let mut pw = ds.parent_ways(c);
         pw.sort();
         assert_eq!(pw, vec![w1, w2]);
+    }
+    #[test]
+    fn unglue_gives_the_second_way_its_own_node() {
+        let mut b = B::new();
+        let (a, c, d) = (b.point(0.0, 0.0), b.point(0.0, 0.001), b.point(0.001, 0.0));
+        let w1 = b.way(&[a, c], &[("highway", "residential")]);
+        let w2 = b.way(&[a, d], &[("highway", "service")]);
+        let mut ds = b.done();
+        let out = Unglue.run(&mut ds, &[n(a)], &Value::Null).unwrap();
+        ds.apply_all(out.command.edits);
+        assert_eq!(out.select.unwrap().len(), 2);
+        assert_ne!(ds.way(w1).nodes[0], ds.way(w2).nodes[0]);
     }
 }

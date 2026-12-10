@@ -140,7 +140,10 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
   them, or onto a way to create a junction. Hold **Alt / ⌥** to move
   freely without snapping, or **⇧** to slide the node along its way.
   Drag the midpoint dot of a selected way's segment to insert a new
-  node.
+  node. Near a corner of a selected way, a dot on a small arc inside it
+  rounds the corner when dragged (**Round corners**): the arc follows
+  the pointer and shows its radius, **⇧** keeps it to half meters, and it
+  stops at the largest radius that fits.
 - **Improve a way's shape** (like JOSM's Improve Way Accuracy, without
   leaving your selection): with a way selected, **Alt / ⌥ + click** a
   node to remove it, or **Ctrl / ⌘ + click** a segment to add a node.
@@ -223,15 +226,30 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
 - **Connecting**: Join at crossings (`⇧J`), Extend to next way (`X`),
   Trim overshoot (`⇧T`), Connect loose ends, Merge nodes (`M`),
   Disconnect (`G`).
-- **Shapes**: Orthogonalize (`Q`), Align in line (`L`), Align in circle
-  (`O`), Parallel way, Simplify way (`⇧Y`), Rotate, Scale, Mirror
-  horizontally and vertically, Create circle, Extrude, Distribute nodes,
-  Make perpendicular, Duplicate (`⇧D`).
+- **Shapes**: Orthogonalize (`Q`), Round corners, Align in line (`L`),
+  Align in circle (`O`), Parallel way, Simplify way (`⇧Y`), Rotate,
+  Scale, Mirror horizontally and vertically, Create circle, Extrude,
+  Distribute nodes, Make perpendicular, Duplicate (`⇧D`).
+- **Round corners** (or a corner's handle on the map, see above) turns
+  sharp corners into arcs of the radius you give in meters (kerbs at junctions, sidewalks, pitches, landuse): the
+  selected corner nodes, or every corner of the selected ways. The
+  corner's node moves to the middle of its arc, so it keeps its history.
+  Corners with tags, in relations or shared with another way stay sharp.
+  A corner too tight for the radius gets the largest that fits. Its
+  **Nodes** setting is how many nodes go between the ends of each arc
+  (odd, so the corner's node stays in the middle); on **Auto** the arc
+  gets as many as keep it within 10 cm of the true circle. Dragging a
+  corner's handle uses the last setting. While its panel is open, the
+  **Up** and **Down** arrow keys add or remove nodes and **Left** and
+  **Right** change the radius (the map doesn't pan with them then);
+  while dragging a corner's handle, **Up** and **Down** change the
+  nodes.
 - **Areas**: Join areas, Split area, Create multipolygon (`⇧M`), Update
   multipolygon.
 - **Ways and points**: Split way (`P`), Combine ways (`C`), Reverse way
-  (`R`), Extract point (`E`), Purge (removes objects from the layer
-  without deleting them from OSM).
+  (`R`; left and right, forward and backward swap, and `oneway=-1`
+  becomes `oneway=yes`, its traffic as it was), Extract point (`E`),
+  Purge (removes objects from the layer without deleting them from OSM).
 - **Merge into…**: transfers the selected object's tags and relation
   memberships onto another object you click on the map (`Esc` cancels),
   then removes the original — ideal when replacing a mapped point (such

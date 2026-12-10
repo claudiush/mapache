@@ -314,6 +314,7 @@ acciones especializadas que aportan los módulos activados.
 | Alinear en círculo | `tool.align_circle` |  |  |
 | Crear círculo | `tool.create_circle` | [`nodes`] |  |
 | Ortogonalizar | `tool.orthogonalize` |  |  |
+| Redondear esquinas | `tool.round_corners` | [`radius`] [`nodes`] |  |
 | Hacer perpendicular | `tool.perpendicular` |  |  |
 | Simplificar vía | `tool.simplify_way` | [`tolerance`] |  |
 | Invertir vía | `tool.reverse_way` |  |  |

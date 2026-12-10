@@ -309,30 +309,169 @@ fn lane_of<'a>(p: &'a LanesPanel, dir: &str, i: usize) -> Option<&'a PanelLane> 
     }
 }
 
-pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>) {
+fn sides(ui: &mut egui::Ui, m: f32, label: impl Into<egui::WidgetText>, mut cell: impl FnMut(&mut egui::Ui, usize, f32)) {
+    ui.horizontal(|ui| {
+        let w = ((ui.available_width() - m - 2.0 * ui.spacing().item_spacing.x) / 2.0).max(ui.spacing().combo_width * 0.75);
+        ui.push_id(0, |ui| cell(ui, 0, w));
+        let h = ui.spacing().interact_size.y;
+        ui.allocate_ui_with_layout(Vec2::new(m, h), egui::Layout::centered_and_justified(egui::Direction::TopDown), |ui| ui.label(label));
+        ui.push_id(1, |ui| cell(ui, 1, w));
+    });
+}
+
+fn middle_width(ui: &egui::Ui, labels: &[&str]) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    labels.iter().map(|t| ui.fonts_mut(|f| f.layout_no_wrap(t.to_string(), font.clone(), egui::Color32::WHITE).size().x)).fold(0.0, f32::max) + 2.0 * crate::theme::space::S
+}
+
+fn pick_combo(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, w: f32, blank: bool, now: Option<&str>, options: &[(&str, &str)]) -> Option<Option<String>> {
+    let shown = match now {
+        None => "—".to_string(),
+        Some(v) => options.iter().find(|c| c.0 == v).map_or(v.to_string(), |c| tr(c.1).to_string()),
+    };
+    let mut pick = now.map(str::to_string);
+    egui::ComboBox::from_id_salt(id).width(w).truncate().selected_text(shown).show_ui(ui, |ui| {
+        if blank {
+            ui.selectable_value(&mut pick, None, "—");
+        }
+        for (v, n) in options {
+            ui.selectable_value(&mut pick, Some(v.to_string()), tr(n));
+        }
+    });
+    (pick.as_deref() != now).then_some(pick)
+}
+
+pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summary: &str, out: &mut Vec<ActionCall>) {
     let key = pick_key(&p.way);
     let mut pick: Option<(String, usize)> = ui.data(|d| d.get_temp(key)).flatten();
     let call = |dir: &str, k: &str, lane: Option<usize>, v: Option<String>| ActionCall::new(&p.action, json!({ "way": p.way, "direction": dir, "key": k, "lane": lane, "value": v }));
 
     let (nf, nb, nc) = if p.tagged { (p.forward.len(), p.backward.len(), p.both_ways) } else { (0, 0, 0) };
+    let shared = p.tagged && p.oneway == 0 && nf + nb == 0 && nc == 1;
     let park = [0, 1].map(|i| park_code(p.parking[i].kind.as_deref(), p.parking[i].orientation.as_deref()));
     let strips = strips(p.oneway, nf, nb, nc, &p.cycle, park, p.left_hand);
-    if p.tagged && nf + nb + nc as usize == 0 {
-        ui.label(crate::theme::hint(tr("No lanes marked (lanes=0).")));
-    } else if p.tagged {
-        ui.label(crate::theme::hint(tr("Click a lane to give it its arrows.")));
-    } else {
+    if !p.tagged {
         ui.label(crate::theme::hint(tr("Not mapped yet: set how many lanes it has below.")));
     }
     if p.left_hand {
         ui.label(crate::theme::hint(tr("Traffic drives on the left here.")));
     }
+    let ats = [(-1i8, "left_of", trc("placement", "Left edge")), (0, "middle_of", trc("placement", "Middle")), (1, "right_of", trc("placement", "Right edge"))];
+    let now = p.placement.as_ref().map(|(d, i, at)| (d.clone(), *i, *at));
+    let name = |x: &Option<(String, usize, i8)>| match x {
+        None => tr("Middle of the road").to_string(),
+        Some((d, i, at)) => format!("{}{} · {}", icons::icon(if d == "backward" { "arrow-down" } else { "arrow-up" }), i + 1, ats.iter().find(|a| a.0 == *at).map_or("", |a| a.2)),
+    };
+    let put_place = |v: &Option<(String, usize, i8)>| {
+        let value = v.as_ref().map(|(_, _, at)| ats.iter().find(|a| a.0 == *at).map_or("middle_of", |a| a.1).to_string());
+        let (d, i) = v.as_ref().map_or(("forward".to_string(), None), |(d, i, _)| (d.clone(), Some(*i)));
+        call(&d, "placement", i, value)
+    };
+    let any_lane = p.tagged && nf + nb + nc as usize > 0;
+    if any_lane {
+        ui.horizontal(|ui| {
+            ui.label(tr("The way runs along")).on_hover_text("placement");
+            let mut pick = now.clone();
+            egui::ComboBox::from_id_salt(("lanes_placement", p.way.as_str())).selected_text(name(&now)).show_ui(ui, |ui| {
+                ui.selectable_value(&mut pick, None, name(&None));
+                let dirs: &[&str] = match p.oneway {
+                    0 => &["forward", "backward"],
+                    1 => &["forward"],
+                    _ => &["backward"],
+                };
+                for &d in dirs {
+                    for i in 0..if d == "backward" { p.backward.len() } else { p.forward.len() } {
+                        for at in [-1i8, 0, 1] {
+                            let v = Some((d.to_string(), i, at));
+                            let label = name(&v);
+                            ui.selectable_value(&mut pick, v, label);
+                        }
+                    }
+                }
+            });
+            if pick != now {
+                out.push(put_place(&pick));
+            }
+        });
+        if let Some((d, i, at)) = straight_centre(ds, &p.way) {
+            let value = ats.iter().find(|a| a.0 == at).map_or("middle_of", |a| a.1).to_string();
+            let tip = trf("Sets where its way runs ({place}) so its center line meets the next road's", &[("place", &name(&Some((d.to_string(), i, at))))]);
+            if ui.button(icons::with("align-center-vertical", tr("Keep the center line straight"))).on_hover_text(tip).clicked() {
+                out.push(call(d, "placement", Some(i), Some(value)));
+            }
+        }
+    }
     let w = ui.available_width();
+    let metres_of = |d: &str, i: usize| lane_of(p, d, i).and_then(|l| l.width);
+    if any_lane {
+        let unit = w / strips.iter().map(|s| s.width(&metres_of, p.lane_width)).sum::<f32>().max(1.0);
+        let mut x = ui.available_rect_before_wrap().left();
+        let mut lanes: Vec<(&str, usize, f32, f32)> = Vec::new();
+        for s in &strips {
+            let sw = unit * s.width(&metres_of, p.lane_width);
+            if let Strip::Lane(d, i) = *s {
+                lanes.push((d, i, x, x + sw));
+            }
+            x += sw;
+        }
+        let dirs: &[&str] = match p.oneway {
+            0 => &["forward", "backward"],
+            1 => &["forward"],
+            _ => &["backward"],
+        };
+        let at_x = |v: &Option<(String, usize, i8)>| -> Option<f32> {
+            match v {
+                None => Some((lanes.iter().map(|l| l.2).fold(f32::MAX, f32::min) + lanes.iter().map(|l| l.3).fold(f32::MIN, f32::max)) / 2.0),
+                Some((d, i, at)) => lanes.iter().find(|l| l.0 == d && l.1 == *i).map(|&(_, _, l, r)| match (at, d == "backward") {
+                    (0, _) => (l + r) / 2.0,
+                    (-1, false) | (1, true) => l,
+                    _ => r,
+                }),
+            }
+        };
+        let mut places: Vec<(Option<(String, usize, i8)>, f32)> = Vec::new();
+        let mut add = |v: Option<(String, usize, i8)>| {
+            if let Some(x) = at_x(&v)
+                && !places.iter().any(|q| (q.1 - x).abs() < 1.0)
+            {
+                places.push((v, x));
+            }
+        };
+        add(None);
+        for &(d, i, _, _) in &lanes {
+            if dirs.contains(&d) {
+                for at in [-1i8, 0, 1] {
+                    add(Some((d.to_string(), i, at)));
+                }
+            }
+        }
+        if places.len() > 1 {
+            let (row, resp) = ui.allocate_exact_size(Vec2::new(w, 12.0), Sense::click());
+            let now_x = at_x(&now);
+            let pointed = resp.hover_pos().and_then(|q| places.iter().filter(|pl| (pl.1 - q.x).abs() <= 8.0).min_by(|a, b| (a.1 - q.x).abs().total_cmp(&(b.1 - q.x).abs())));
+            let painter = ui.painter_at(row.expand(1.0));
+            let v = ui.visuals();
+            for (_, x) in &places {
+                let on = now_x.is_some_and(|n| (n - x).abs() < 1.0);
+                let hot = pointed.is_some_and(|q| q.1 == *x);
+                let x = x.clamp(row.left() + 5.0, row.right() - 5.0);
+                let tri = vec![egui::pos2(x - 5.0, row.top() + 1.0), egui::pos2(x + 5.0, row.top() + 1.0), egui::pos2(x, row.bottom() - 1.0)];
+                let fill = if on { v.strong_text_color() } else if hot { v.weak_text_color() } else { egui::Color32::TRANSPARENT };
+                let edge = if on { v.strong_text_color() } else { v.weak_text_color() };
+                painter.add(egui::Shape::convex_polygon(tri, fill, egui::Stroke::new(1.0, edge)));
+            }
+            if let Some((value, _)) = pointed {
+                let resp = resp.on_hover_text(name(value));
+                if resp.clicked() && value != &now {
+                    out.push(put_place(value));
+                }
+            }
+        }
+    }
     let h = 96.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, crate::ui::diagram::asphalt(ui));
-    let metres_of = |d: &str, i: usize| lane_of(p, d, i).and_then(|l| l.width);
     let unit = rect.width() / strips.iter().map(|s| s.width(&metres_of, p.lane_width)).sum::<f32>().max(1.0);
     let white = crate::ui::diagram::marking_white();
     let yellow = crate::ui::diagram::marking_yellow();
@@ -343,6 +482,7 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: 
         let line = [egui::pos2(r.left(), r.top() + 4.0), egui::pos2(r.left(), r.bottom() - 4.0)];
         match mark(k.checked_sub(1).map(|j| strips[j]), Some(*strip)) {
             _ if k == 0 => {}
+            Mark::Dashed | Mark::Yellow if p.markings == Some(false) => {}
             Mark::Dashed => {
                 for (dx, dashed) in change_lines(k.checked_sub(1).map(|j| strips[j]), Some(*strip), |d, i| lane_of(p, d, i).map(|l| l.change.as_str())) {
                     let line = line.map(|q| q + Vec2::new(dx * 2.0, 0.0));
@@ -442,8 +582,7 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: 
     }
 
     let unset = !p.tagged;
-    let stepper = |ui: &mut egui::Ui, label: &str, dir: &str, n: usize, out: &mut Vec<ActionCall>| {
-        ui.label(label);
+    let count = |ui: &mut egui::Ui, dir: &str, n: usize, out: &mut Vec<ActionCall>| -> egui::Response {
         let id = egui::Id::unique(("lanes_count", p.way.as_str(), dir));
         let mut v: i64 = ui.data(|d| d.get_temp(id)).unwrap_or(n as i64);
         let not_set = tr("not set");
@@ -456,209 +595,185 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, out: 
                 out.push(call(dir, "count", None, Some(v.to_string())));
             }
         }
-        ui.end_row();
+        r
     };
-    let bike = |ui: &mut egui::Ui, label: &str, side: usize, out: &mut Vec<ActionCall>| {
-        ui.label(label);
-        let now = p.cycle[side].as_deref();
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = crate::theme::space::XS;
-            for (v, name) in CYCLE {
-                let on = now == Some(*v);
-                if ui.add(egui::Button::selectable(on, tr(name))).clicked() {
-                    let value = (!on).then(|| v.to_string());
-                    let side = if side == 0 { "left" } else { "right" };
-                    out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "cycle", "side": side, "value": value })));
-                }
-            }
-            if let Some(other) = now.filter(|v| !CYCLE.iter().any(|c| c.0 == *v)) {
-                ui.label(RichText::new(other).monospace());
+    let bike_way = |side: usize| matches!(p.cycle[side].as_deref(), Some("lane" | "track"));
+    let bikes = |ui: &mut egui::Ui, m: f32, out: &mut Vec<ActionCall>| {
+        let name = |side: usize| if side == 0 { "left" } else { "right" };
+        sides(ui, m, tr("Bike lanes"), |ui, side, w| {
+            let now = p.cycle[side].as_deref();
+            if let Some(pick) = pick_combo(ui, ("lanes_bike", side), w, true, now, CYCLE) {
+                out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "cycle", "side": name(side), "value": pick })));
             }
         });
-        ui.end_row();
-        if matches!(now, Some("lane" | "track")) {
-            let usual = usual_cycle_dir(p.oneway, p.left_hand, side);
-            let shown = match p.cycle_oneway[side] {
-                None => 1,
-                Some(0) => 0,
-                Some(v) if v == usual => 1,
-                Some(_) => -1,
-            };
-            ui.label("");
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = crate::theme::space::XS;
-                for (v, name, value) in [(1, "With traffic", None), (-1, "Against traffic", Some(-usual)), (0, "Both ways", Some(0))] {
-                    if ui.add(egui::Button::selectable(shown == v, tr(name))).clicked() && shown != v {
-                        let side = if side == 0 { "left" } else { "right" };
-                        out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "cycle_oneway", "side": side, "value": value.map(|x: i8| x.to_string()) })));
-                    }
+        if bike_way(0) || bike_way(1) {
+            sides(ui, m, "", |ui, side, w| {
+                if !bike_way(side) {
+                    ui.add_space(w);
+                    return;
+                }
+                let usual = usual_cycle_dir(p.oneway, p.left_hand, side);
+                let now = match p.cycle_oneway[side] {
+                    None => "1",
+                    Some(0) => "0",
+                    Some(v) if v == usual => "1",
+                    Some(_) => "-1",
+                };
+                let ways = [("1", "With traffic"), ("-1", "Against traffic"), ("0", "Both ways")];
+                if let Some(Some(pick)) = pick_combo(ui, ("lanes_bike_way", side), w, false, Some(now), &ways) {
+                    let value = match pick.as_str() {
+                        "-1" => Some((-usual).to_string()),
+                        "0" => Some("0".to_string()),
+                        _ => None,
+                    };
+                    out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "cycle_oneway", "side": name(side), "value": value })));
                 }
             });
-            ui.end_row();
         }
     };
     let lane_picked = p.tagged && pick.as_ref().is_some_and(|(d, i)| lane_of(p, d, *i).is_some());
     if !lane_picked {
         ui.add_space(crate::theme::space::S);
-        egui::Grid::new(("lanes_counts", p.way.as_str())).num_columns(2).show(ui, |ui| {
-            match p.oneway {
-                1 => stepper(ui, tr("Lanes"), "forward", nf, out),
-                -1 => stepper(ui, tr("Lanes"), "backward", nb, out),
-                _ => {
-                    stepper(ui, tr("Along the way"), "forward", nf, out);
-                    stepper(ui, tr("Against the way"), "backward", nb, out);
-                }
+        ui.horizontal(|ui| {
+            ui.label(tr("One way"));
+            if let Some(on) = crate::ui::segmented_pick(ui, p.oneway != 0, &[(true, tr("Yes")), (false, tr("No"))]) {
+                out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "oneway", "value": if on { "yes" } else { "no" } })));
             }
-            bike(ui, tr("Bike lane, left"), 0, out);
-            bike(ui, tr("Bike lane, right"), 1, out);
-            for (side, label) in [(0, tr("Parking, left")), (1, tr("Parking, right"))] {
-                let (kind, how) = (p.parking[side].kind.as_deref(), p.parking[side].orientation.as_deref());
-                let name = if side == 0 { "left" } else { "right" };
-                let set = |key: &str, value: Option<&str>| ActionCall::new(&p.action, json!({ "way": p.way, "key": key, "side": name, "value": value }));
-                ui.label(label);
-                let shown = match kind {
-                    None => "—".to_string(),
-                    Some(k) => PARKING.iter().find(|c| c.0 == k).map_or(k.to_string(), |c| tr(c.1).to_string()),
-                };
-                let mut pick = kind.map(str::to_string);
-                egui::ComboBox::from_id_salt(("lanes_parking", side)).selected_text(shown).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut pick, None, "—");
-                    for (v, n) in PARKING {
-                        ui.selectable_value(&mut pick, Some(v.to_string()), tr(n));
-                    }
-                });
-                if pick.as_deref() != kind {
-                    out.push(set("parking", pick.as_deref()));
-                }
-                ui.end_row();
-                if park_code(kind, how).is_some() {
-                    ui.label("");
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = crate::theme::space::XS;
-                        for (v, n) in STANDING {
-                            let on = how.unwrap_or("parallel") == *v;
-                            if ui.add(egui::Button::selectable(on, tr(n))).clicked() && !on {
-                                out.push(set("parking_orientation", Some(v)));
-                            }
-                        }
-                    });
-                    ui.end_row();
-                }
-                if kind.is_some() {
-                    let pk = &p.parking[side];
-                    let combo = |ui: &mut egui::Ui, id: &str, now: Option<&str>, options: &[(&str, &str)]| -> Option<Option<String>> {
-                        let shown = match now {
-                            None => "—".to_string(),
-                            Some(v) => options.iter().find(|c| c.0 == v).map_or(v.to_string(), |c| tr(c.1).to_string()),
-                        };
-                        let mut pick = now.map(str::to_string);
-                        egui::ComboBox::from_id_salt((id, side)).selected_text(shown).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut pick, None, "—");
-                            for (v, n) in options {
-                                ui.selectable_value(&mut pick, Some(v.to_string()), tr(n));
-                            }
-                        });
-                        (pick.as_deref() != now).then_some(pick)
-                    };
-                    ui.label(crate::theme::hint(tr("Restriction")));
-                    if let Some(v) = combo(ui, "lanes_park_restriction", pk.restriction.as_deref(), RESTRICTION) {
-                        out.push(set("parking_restriction", v.as_deref()));
-                    }
-                    ui.end_row();
-                    if park_code(kind, how).is_some() {
-                        ui.label(crate::theme::hint(tr("Fee")));
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = crate::theme::space::XS;
-                            for (v, n) in [("no", "Free"), ("yes", "Paid")] {
-                                let on = pk.fee.as_deref() == Some(v);
-                                if ui.add(egui::Button::selectable(on, tr(n))).clicked() {
-                                    out.push(set("parking_fee", (!on).then_some(v)));
-                                }
-                            }
-                        });
-                        ui.end_row();
-                        ui.label(crate::theme::hint(tr("Max stay")));
-                        let key = egui::Id::unique(("lanes_maxstay", p.way.as_str(), side));
-                        let now = pk.maxstay.clone().unwrap_or_default();
-                        let width = crate::theme::ROW * 6.0;
-                        if let Some(v) = crate::theme::commit_field(ui, key, &now, |ui, buf| ui.add(egui::TextEdit::singleline(buf).hint_text(tr("e.g. 2 hours")).desired_width(width))) {
-                            out.push(set("parking_maxstay", (!v.is_empty()).then_some(v.as_str())));
-                        }
-                        ui.end_row();
-                        ui.label(crate::theme::hint(tr("Who")));
-                        if let Some(v) = combo(ui, "lanes_park_access", pk.access.as_deref(), PARK_ACCESS) {
-                            out.push(set("parking_access", v.as_deref()));
-                        }
-                        ui.end_row();
-                    }
-                }
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(crate::theme::hint(crate::i18n::tr_msg(summary))));
         });
-        if p.oneway == 0 && p.tagged {
-            let mut centre = p.both_ways > 0;
-            if ui.checkbox(&mut centre, tr("Center turn lane")).changed() {
-                out.push(call("both_ways", "count", None, Some(if centre { "1" } else { "0" }.into())));
-            }
-            if !centre {
+        let m = middle_width(ui, &[tr("Lanes"), tr("Bike lanes"), tr("Parking"), tr("Restriction"), tr("Fee"), tr("Max stay"), tr("Who")]);
+        ui.separator();
+        match p.oneway {
+            1 | -1 => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("Center line")).on_hover_text("divider");
-                    let names = [("no", trc("centre line", "None")), ("dashed_line", trc("centre line", "Dashed")), ("solid_line", trc("centre line", "Solid")), ("double_solid_line", trc("centre line", "Double solid"))];
-                    let now = p.divider.as_deref();
-                    let shown = now.map_or("—".to_string(), |v| names.iter().find(|n| n.0 == v).map_or(v.to_string(), |n| n.1.to_string()));
-                    let mut pick = now.map(str::to_string);
-                    egui::ComboBox::from_id_salt(("lanes_divider", p.way.as_str())).selected_text(shown).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut pick, None, "—");
-                        for (v, n) in &names {
-                            ui.selectable_value(&mut pick, Some(v.to_string()), *n);
-                        }
+                    ui.label(tr("Lanes"));
+                    let (dir, n) = if p.oneway == 1 { ("forward", nf) } else { ("backward", nb) };
+                    count(ui, dir, n, out);
+                });
+            }
+            _ => {
+                let along = ("forward", "arrow-up", nf, tr("Along the way"));
+                let against = ("backward", "arrow-down", nb, tr("Against the way"));
+                let order = if p.left_hand { [along, against] } else { [against, along] };
+                sides(ui, m, tr("Lanes"), |ui, side, w| {
+                    let (dir, icon, n, name) = order[side];
+                    let layout = if side == 0 { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) };
+                    let (cell, _) = ui.allocate_exact_size(Vec2::new(w, ui.spacing().interact_size.y), Sense::hover());
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(cell).layout(layout), |ui| {
+                        ui.label(icons::icon(icon)).on_hover_text(name);
+                        count(ui, dir, n, out).on_hover_text(name);
                     });
-                    if pick.as_deref() != now {
-                        out.push(call("forward", "divider", None, pick));
-                    }
                 });
             }
         }
-        if p.tagged {
-            let ats = [(-1i8, "left_of", trc("placement", "Left edge")), (0, "middle_of", trc("placement", "Middle")), (1, "right_of", trc("placement", "Right edge"))];
-            let lane_name = |dir: &str, i: usize| if dir == "backward" { trf("Lane {n} against the way", &[("n", &(i + 1))]) } else { trf("Lane {n} along the way", &[("n", &(i + 1))]) };
-            let now = p.placement.as_ref().map(|(d, i, at)| (d.clone(), *i, *at));
-            let name = |x: &Option<(String, usize, i8)>| match x {
-                None => tr("Middle of the road").to_string(),
-                Some((d, i, at)) => format!("{} · {}", ats.iter().find(|a| a.0 == *at).map_or("", |a| a.2), lane_name(d, *i)),
-            };
-            ui.horizontal(|ui| {
-                ui.label(tr("The way runs along")).on_hover_text("placement");
-                let mut pick = now.clone();
-                egui::ComboBox::from_id_salt(("lanes_placement", p.way.as_str())).selected_text(name(&now)).show_ui(ui, |ui| {
-                    ui.selectable_value(&mut pick, None, name(&None));
-                    let dirs: &[&str] = match p.oneway {
-                        0 => &["forward", "backward"],
-                        1 => &["forward"],
-                        _ => &["backward"],
-                    };
-                    for &d in dirs {
-                        for i in 0..if d == "backward" { p.backward.len() } else { p.forward.len() } {
-                            for at in [-1i8, 0, 1] {
-                                let v = Some((d.to_string(), i, at));
-                                let label = name(&v);
-                                ui.selectable_value(&mut pick, v, label);
-                            }
-                        }
-                    }
-                });
-                if pick != now {
-                    let value = pick.as_ref().map(|(_, _, at)| ats.iter().find(|a| a.0 == *at).map_or("middle_of", |a| a.1).to_string());
-                    let (d, i) = pick.as_ref().map_or(("forward".to_string(), None), |(d, i, _)| (d.clone(), Some(*i)));
-                    out.push(call(&d, "placement", i, value));
+        ui.separator();
+        bikes(ui, m, out);
+        ui.separator();
+        {
+            let pk = &p.parking;
+            let set = |side: usize, key: &str, value: Option<&str>| ActionCall::new(&p.action, json!({ "way": p.way, "key": key, "side": if side == 0 { "left" } else { "right" }, "value": value }));
+            let parked = |side: usize| park_code(pk[side].kind.as_deref(), pk[side].orientation.as_deref()).is_some();
+            let some = |side: usize| pk[side].kind.is_some();
+            sides(ui, m, tr("Parking"), |ui, side, w| {
+                if let Some(pick) = pick_combo(ui, ("lanes_park", side), w, true, pk[side].kind.as_deref(), PARKING) {
+                    out.push(set(side, "parking", pick.as_deref()));
                 }
             });
-            if let Some((d, i, at)) = straight_centre(ds, &p.way) {
-                let value = ats.iter().find(|a| a.0 == at).map_or("middle_of", |a| a.1).to_string();
-                let tip = trf("Sets where its way runs ({place}) so its center line meets the next road's", &[("place", &name(&Some((d.to_string(), i, at))))]);
-                if ui.button(icons::with("align-center-vertical", tr("Keep the center line straight"))).on_hover_text(tip).clicked() {
-                    out.push(call(d, "placement", Some(i), Some(value)));
+            let mut row = |ui: &mut egui::Ui, label: &str, has: &dyn Fn(usize) -> bool, cell: &mut dyn FnMut(&mut egui::Ui, usize, f32, &mut Vec<ActionCall>)| {
+                if !(has(0) || has(1)) {
+                    return;
                 }
+                sides(ui, m, crate::theme::hint(label), |ui, side, w| if has(side) { cell(ui, side, w, out) } else { ui.add_space(w) });
+            };
+            row(ui, "", &parked, &mut |ui, side, w, out| {
+                let how = Some(pk[side].orientation.as_deref().unwrap_or("parallel"));
+                if let Some(Some(pick)) = pick_combo(ui, ("lanes_park_standing", side), w, false, how, STANDING) {
+                    out.push(set(side, "parking_orientation", Some(&pick)));
+                }
+            });
+            row(ui, tr("Restriction"), &some, &mut |ui, side, w, out| {
+                if let Some(pick) = pick_combo(ui, ("lanes_park_restriction", side), w, true, pk[side].restriction.as_deref(), RESTRICTION) {
+                    out.push(set(side, "parking_restriction", pick.as_deref()));
+                }
+            });
+            row(ui, tr("Fee"), &parked, &mut |ui, side, w, out| {
+                if let Some(pick) = pick_combo(ui, ("lanes_park_fee", side), w, true, pk[side].fee.as_deref(), &[("no", "Free"), ("yes", "Paid")]) {
+                    out.push(set(side, "parking_fee", pick.as_deref()));
+                }
+            });
+            row(ui, tr("Max stay"), &parked, &mut |ui, side, w, out| {
+                let key = egui::Id::unique(("lanes_maxstay", p.way.as_str(), side));
+                let now = pk[side].maxstay.clone().unwrap_or_default();
+                if let Some(v) = crate::theme::commit_field(ui, key, &now, |ui, buf| ui.add(egui::TextEdit::singleline(buf).hint_text(tr("e.g. 2 hours")).desired_width(w))) {
+                    out.push(set(side, "parking_maxstay", (!v.is_empty()).then_some(v.as_str())));
+                }
+            });
+            row(ui, tr("Who"), &parked, &mut |ui, side, w, out| {
+                if let Some(pick) = pick_combo(ui, ("lanes_park_access", side), w, true, pk[side].access.as_deref(), PARK_ACCESS) {
+                    out.push(set(side, "parking_access", pick.as_deref()));
+                }
+            });
+        }
+        ui.separator();
+        let mut centre = p.both_ways > 0;
+        if p.oneway == 0 && p.tagged && !shared && ui.checkbox(&mut centre, tr("Center turn lane")).changed() {
+            out.push(call("both_ways", "count", None, Some(if centre { "1" } else { "0" }.into())));
+        }
+        let unpainted = p.markings == Some(false) || p.lanes_zero;
+        let one_lane = p.tagged && p.oneway == 0 && nf + nb + nc as usize == 1;
+        let undividable = p.oneway != 0 || one_lane;
+        let painted_line = p.divider.as_deref().is_some_and(|d| mapache_mod_lanes::tags::PAINTED_DIVIDERS.contains(&d));
+        egui::Grid::new(("lanes_paint", p.way.as_str())).num_columns(2).show(ui, |ui| {
+            ui.label(tr("Lane markings")).on_hover_text("lane_markings");
+            if let Some(v) = crate::ui::segmented_pick(ui, !unpainted, &[(true, tr("Yes")), (false, tr("No"))]) {
+                out.push(call("forward", "markings", None, Some(if v { "yes" } else { "no" }.into())));
             }
+            ui.end_row();
+            if !undividable && (!centre || p.divider.is_some()) {
+                ui.label(tr("Center line")).on_hover_text("divider");
+                let names = [("no", tr("None")), ("dashed_line", trc("centre line", "Dashed")), ("solid_line", trc("centre line", "Solid")), ("double_solid_line", trc("centre line", "Double solid"))];
+                let now = p.divider.as_deref();
+                let shown = now.map_or("—".to_string(), |v| names.iter().find(|n| n.0 == v).map_or(v.to_string(), |n| n.1.to_string()));
+                let mut pick = now.map(str::to_string);
+                egui::ComboBox::from_id_salt(("lanes_divider", p.way.as_str())).selected_text(shown).show_ui(ui, |ui| {
+                    ui.selectable_value(&mut pick, None, "—");
+                    for (v, n) in &names {
+                        ui.selectable_value(&mut pick, Some(v.to_string()), *n);
+                    }
+                });
+                if pick.as_deref() != now {
+                    out.push(call("forward", "divider", None, pick));
+                }
+                ui.end_row();
+            }
+        });
+        if unpainted && painted_line && !undividable {
+            ui.horizontal_wrapped(|ui| {
+                crate::theme::problem(ui, tr("A painted center line on a road without lane markings"));
+                if ui.button(tr("Remove the center line")).clicked() {
+                    out.push(call("forward", "divider", None, None));
+                }
+                if ui.button(tr("The lanes are marked")).clicked() {
+                    out.push(call("forward", "markings", None, Some("yes".into())));
+                }
+            });
+        }
+        if undividable && p.divider.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                let says = if p.oneway != 0 { tr("divider on a one-way road: it is the line between two ways") } else { tr("divider on a road with one lane: it is the line between two ways") };
+                crate::theme::problem(ui, says);
+                if ui.button(tr("Remove divider")).clicked() {
+                    out.push(call("forward", "divider", None, None));
+                }
+            });
+        }
+        if p.lanes_zero {
+            ui.horizontal_wrapped(|ui| {
+                crate::theme::problem(ui, tr("lanes=0 isn't a count: a road without lane markings says lane_markings=no"));
+                if ui.button(tr("Use lane_markings=no")).clicked() {
+                    out.push(call("forward", "markings", None, Some("no".into())));
+                }
+            });
         }
     }
 

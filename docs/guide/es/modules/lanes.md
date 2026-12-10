@@ -14,25 +14,66 @@ calle aparecerá el panel **Carriles** en la barra lateral derecha.
 El esquema muestra la calle mirando en el sentido en que está dibujada
 (el que indican sus flechas en el mapa):
 
+- **Sentido único**: **Sí** o **No** (`oneway=yes`, `oneway=no`),
+  sin cambiar el número de carriles. Al volverla de sentido único, los
+  carriles que iban en contra y el carril central pasan a ir en su
+  sentido, sin marcas propias (las suyas eran para el otro sentido), y
+  se quita la línea central. Al volverla de doble sentido, cada carril
+  conserva su sentido y sus marcas; los del otro sentido se agregan con
+  su número. Una calle dibujada en contra de su tráfico (`oneway=-1`)
+  aparece como **Sí**: Invertir vía la deja en `oneway=yes`, con el
+  tráfico como estaba.
 - **Número de carriles**: haz clic en las flechas laterales, arrastra el
-  número horizontalmente o haz doble clic para escribirlo. Marca
+  número horizontalmente o haz doble clic para escribirlo. En una calle
+  de doble sentido los dos números van a los lados del panel, en el orden
+  del diagrama: la flecha hacia arriba es a favor de la vía y la flecha hacia
+  abajo en contra (a la izquierda donde se circula por la derecha). Una
+  calle de doble sentido con un solo carril (`lanes=1`) lo comparte
+  entre los dos sentidos, como lo entiende la wiki de OSM (una calle
+  estrecha donde los conductores se cruzan): el esquema muestra un
+  carril con flechas en ambos sentidos, y un carril más en cualquier
+  sentido deja uno por sentido. Al bajar a un solo carril, el que queda
+  también es compartido. Marca
   **Carril central de giro** para añadir un carril central compartido
   (`lanes:both_ways=1` con `turn:lanes:both_ways=left`, o `right` donde
   se circula por la izquierda). Las calles sin etiquetas de carriles
-  muestran **sin indicar** hasta que asignas un número (`0` escribe
-  `lanes=0` para una calle sin marcas de carril).
+  muestran **sin indicar** hasta que asignas un número; al bajar a `0`,
+  el número se quita de nuevo (Mapache nunca escribe `lanes=0`: una
+  calle sin marcas se indica con **Marcas de carril**).
 - **Atributos por carril**: **haz clic en un carril** para editar sus
   flechas de giro, marcarlo como carril bus, indicar qué otros vehículos
   pueden usarlo, fijar su anchura o permitir cambios de carril **A la
   izquierda** o **A la derecha**. Haz clic en **Toda la vía** (o de
   nuevo en el carril) para volver a los campos de la calle completa.
-- **Línea central y ubicación**: elige la **Línea central** en calles de
-  doble sentido y **La vía va por** (`placement`) para alinear la línea
-  central con los tramos contiguos.
-- **Carriles bici y estacionamiento**: para cada lado, elige ninguno,
-  carril bici pintado o carril bici segregado; configura el
-  estacionamiento (en carril, en apartadero, a medias en el bordillo o
-  sobre el bordillo), la orientación y las restricciones.
+- **Marcas de carril**: si los carriles están pintados, **Sí** o **No**
+  (No escribe `lane_markings=no`; Sí lo quita, porque lo habitual es que
+  estén pintados, así que una calle que no dice `lane_markings=no`
+  muestra Sí). Sin marcas, el número de carriles se mantiene, como
+  cuántos vehículos caben lado a lado, y ni el esquema ni el mapa
+  dibujan líneas entre carriles.
+- **Línea central**: la línea entre los dos sentidos (`divider`):
+  **Ninguna**, **Discontinua**, **Continua** o **Doble continua**. Solo
+  en calles de doble sentido con más de un carril: una de sentido único,
+  o un solo carril que comparten ambos sentidos, no tiene nada que
+  separar.
+- **Etiquetado incorrecto**: se muestra un aviso con sus correcciones,
+  para que elijas: una línea central pintada con `lane_markings=no`
+  (**Quitar la línea central** o **Los carriles están marcados**), un
+  `divider` en una calle de sentido único o de un solo carril
+  (**Quitar divider**) y `lanes=0` (la forma antigua de decir que no hay
+  marcas, que la wiki considera un error: **Usar lane_markings=no**).
+- **Ubicación**: **La vía va por** (`placement`), encima del esquema,
+  alinea la línea central con los tramos contiguos. Unos triángulos
+  sobre el esquema marcan los lugares por donde puede ir la vía (el
+  centro de la calle y los bordes y el centro de cada carril); el
+  relleno es por donde va, y al hacer clic en otro la vía pasa ahí.
+- **Carriles bici y estacionamiento**: una lista para cada lado,
+  izquierda y derecha a los lados del panel con el nombre en medio. El
+  carril bici puede ser ninguno, pintado o segregado, con el sentido en
+  que se circula debajo. El estacionamiento
+  puede ser ninguno, en carril, en apartadero, a medias en el bordillo o
+  sobre el bordillo, con debajo cómo se estacionan los coches, la
+  restricción, la tarifa, el tiempo máximo y quién puede estacionar.
 - **Cambiar carriles desde aquí**: divide la calle donde haces clic para
   que el tramo siguiente tenga sus propios carriles.
 - **Ajustar bordillos a los bordes de la calle**: alinea los nodos
@@ -92,6 +133,18 @@ El módulo de carriles comprueba:
   un clic para ajustarlos a los bordes de la calle).
 - Etiquetas antiguas `parking:lane` (con migración de un clic a
   `parking:*`) y orientación de estacionamiento sin estacionamiento.
+
+El pack Mapache (un pack por defecto, en **Ajustes > Packs**) revisa las
+etiquetas de carriles según la wiki de OSM, con o sin el módulo:
+
+- `lanes=0`, con corrección a `lane_markings=no`.
+- Un número de carriles que no es entero (`lanes=1.5`, `lanes=none`).
+- Una línea central pintada (`divider=dashed_line`, `solid_line`,
+  `double_solid_line`) junto con `lane_markings=no`.
+- `divider` en una calle de sentido único (glorietas y autopistas
+  incluidas) o de un solo carril, con corrección para quitarlo.
+- `oneway=-1`, como información: la wiki recomienda invertir la vía y
+  etiquetar `oneway=yes`, que es lo que hace su corrección (Invertir vía).
 
 ## Ajustes
 

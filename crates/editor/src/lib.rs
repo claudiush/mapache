@@ -795,8 +795,8 @@ impl Editor {
     pub fn merge_report(&mut self, source: Prim, target: Prim) -> Result<MergeReport, String> {
         let l = self.active.ok_or("no data open")?;
         let ds = &mut self.layers[l].ds;
-        let cmd = mapache_tools::merge::merge_into(ds, source, target)?;
-        let collisions = mapache_tools::merge::tag_collisions(ds, source, target);
+        let cmd = mapache_tools::edit::merge::merge_into(ds, source, target)?;
+        let collisions = mapache_tools::edit::merge::tag_collisions(ds, source, target);
         let kind = |ds: &DataSet| self.presets.match_prim(ds, target).map(|r| self.presets.get(r).name.clone());
         let around = |ds: &DataSet, also: Prim| {
             let mut v = vec![target];

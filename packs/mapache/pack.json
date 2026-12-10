@@ -6,10 +6,10 @@
     "es": "Mapache"
   },
   "description": {
-    "en": "Mapache's built-in tag checks (including color values on colour, building:colour, and roof:colour, and phone numbers not separated by ; or not being numbers) and clickable links for url and contact:email.",
-    "es": "Las comprobaciones de etiquetas propias de Mapache (incluidos los valores de color en colour, building:colour y roof:colour, y los teléfonos no separados por ; o que no son números) y enlaces para url y contact:email."
+    "en": "Mapache's built-in tag checks (including color values on colour, building:colour, and roof:colour, phone numbers not separated by ; or not being numbers, and lanes: lanes=0 or a count that isn't a number, a painted center line without lane markings, a divider on a one-way or one-lane road, oneway=-1) and clickable links for url and contact:email.",
+    "es": "Las comprobaciones de etiquetas propias de Mapache (incluidos los valores de color en colour, building:colour y roof:colour, los teléfonos no separados por ; o que no son números, y los carriles: lanes=0 o un número que no lo es, una línea central pintada sin marcas de carril, divider en una calle de sentido único o de un solo carril, oneway=-1) y enlaces para url y contact:email."
   },
-  "version": "4",
+  "version": "5",
   "licence": "CC0-1.0",
   "attribution": "Mapache contributors",
   "rules": [
@@ -126,6 +126,103 @@
         "es": "Los correos van en email y las webs en website"
       },
       "same_as": "phone_invalid"
+    },
+    {
+      "id": "lanes-zero",
+      "when": "highway lanes=0",
+      "say": {
+        "en": "lanes=0 for a road without lane markings",
+        "es": "lanes=0 para una calle sin marcas de carril"
+      },
+      "reason": {
+        "en": "The OSM wiki lists lanes=0 as a mistake: a road whose lanes aren't marked says lane_markings=no, and lanes, if given, how many vehicles fit side by side",
+        "es": "La wiki de OSM considera lanes=0 un error: una calle sin carriles marcados se indica con lane_markings=no, y lanes, si se da, cuántos vehículos caben lado a lado"
+      },
+      "fix": {
+        "tags": {
+          "lanes": null,
+          "lane_markings": "no"
+        }
+      }
+    },
+    {
+      "id": "lanes-not-a-count",
+      "when": "highway lanes lanes!~/^[0-9]+$/ | highway lanes:forward lanes:forward!~/^[0-9]+$/ | highway lanes:backward lanes:backward!~/^[0-9]+$/ | highway lanes:both_ways lanes:both_ways!~/^[0-9]+$/",
+      "say": {
+        "en": "{1.tag} isn't a number of lanes",
+        "es": "{1.tag} no es un número de carriles"
+      },
+      "reason": {
+        "en": "A lane count is a whole number. The OSM wiki calls values like 1.5 or none ambiguous: a road without lane markings says lane_markings=no, its size goes in width",
+        "es": "El número de carriles es un número entero. La wiki de OSM llama ambiguos a valores como 1.5 o none: una calle sin marcas de carril se indica con lane_markings=no, y su tamaño en width"
+      }
+    },
+    {
+      "id": "lane-markings-painted-line",
+      "when": "lane_markings=no divider~/^(dashed_line|solid_line|double_solid_line)$/",
+      "say": {
+        "en": "A painted center line ({1.tag}) on a road without lane markings",
+        "es": "Una línea central pintada ({1.tag}) en una calle sin marcas de carril"
+      },
+      "reason": {
+        "en": "A painted center line is a lane marking: either the road has markings or it has no painted line",
+        "es": "Una línea central pintada es una marca de carril: o la calle tiene marcas o no tiene línea pintada"
+      }
+    },
+    {
+      "id": "divider-one-way",
+      "when": "highway divider oneway~/^(yes|true|1|-1)$/ | highway divider junction~/^(roundabout|circular)$/ oneway!=no | highway=motorway divider oneway!=no",
+      "say": {
+        "en": "{1.tag} on a one-way road",
+        "es": "{1.tag} en una calle de sentido único"
+      },
+      "reason": {
+        "en": "divider is the line between a road's two directions, which a one-way road doesn't have",
+        "es": "divider es la línea entre los dos sentidos de una calle, y una de sentido único no los tiene"
+      },
+      "fix": {
+        "tags": {
+          "divider": null
+        }
+      }
+    },
+    {
+      "id": "divider-one-lane",
+      "when": "highway divider lanes=1 highway!=motorway oneway!~/^(yes|true|1|-1)$/ junction!~/^(roundabout|circular)$/",
+      "say": {
+        "en": "{1.tag} on a road with one lane",
+        "es": "{1.tag} en una calle de un solo carril"
+      },
+      "reason": {
+        "en": "divider is the line between a road's two directions, and with one lane both share it",
+        "es": "divider es la línea entre los dos sentidos de una calle, y con un solo carril ambos lo comparten"
+      },
+      "fix": {
+        "tags": {
+          "divider": null
+        }
+      }
+    },
+    {
+      "id": "oneway-reverse",
+      "when": "highway oneway=-1",
+      "severity": "info",
+      "say": {
+        "en": "One-way against the way's direction (oneway=-1)",
+        "es": "Sentido único en contra del sentido de la vía (oneway=-1)"
+      },
+      "reason": {
+        "en": "The OSM wiki recommends reversing the way and tagging oneway=yes; -1 is only for the rare case where the way can't be reversed",
+        "es": "La wiki de OSM recomienda invertir la vía y etiquetar oneway=yes; -1 queda para el caso raro en que la vía no se puede invertir"
+      },
+      "fix": {
+        "label": {
+          "en": "Reverse the way",
+          "es": "Invertir la vía"
+        },
+        "action": "tool.reverse_way",
+        "params": {}
+      }
     }
   ],
   "fields": [

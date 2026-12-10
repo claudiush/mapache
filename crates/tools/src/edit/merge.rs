@@ -122,7 +122,7 @@ pub fn merge_into(ds: &mut DataSet, source: Prim, target: Prim) -> Result<Comman
         }
         return Ok(cmd);
     }
-    let deleted = crate::delete::Delete.run(ds, &[source], &Value::Null)?.command;
+    let deleted = super::delete::Delete.run(ds, &[source], &Value::Null)?.command;
     for e in deleted.edits {
         match e {
             Edit::Members { rel, members: left } if lists.contains_key(&rel) => {

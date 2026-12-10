@@ -1,5 +1,5 @@
 use mapache_core::{DataSet, NodeIdx, Prim, RelIdx, WayIdx};
-use mapache_tools::split::is_restriction;
+use mapache_tools::topology::split::is_restriction;
 use mapache_validator::{Issue, Severity};
 
 use crate::junction::{self, Rule};

@@ -14,23 +14,58 @@ the module in **Settings → Modules**; selecting a road adds the
 The diagram shows the road looking along its drawn direction (matching
 its direction arrows on the map):
 
+- **One way**: **Yes** or **No** (`oneway=yes`, `oneway=no`), keeping
+  the number of lanes. Made one-way, the lanes that went against the way
+  and a center lane go along it, without markings of their own (theirs
+  were for the other direction), and the center line goes. Made two-way,
+  every lane keeps its direction and markings; add the other direction's
+  with its count. A road drawn against its traffic (`oneway=-1`) shows
+  **Yes**: Reverse way turns it into `oneway=yes`, its traffic as it was.
 - **Lane counts**: click the side arrows, drag the number sideways, or
-  double-click it to type a count. Check **Center turn lane** to add a
+  double-click it to type a count. On a two-way road the two counts are
+  at the panel's sides, in the order of the diagram: the arrow up is along the way, the
+  arrow down against it (on the left where traffic keeps right). A
+  two-way road with one lane (`lanes=1`) has it shared by both
+  directions, as the OSM wiki reads it (a narrow road where drivers pass
+  each other): the diagram shows one lane with arrows both ways, and a
+  lane more either way makes one each way. Down to one lane, the other
+  is shared too. Check **Center turn lane** to add a
   shared center lane (`lanes:both_ways=1` with
   `turn:lanes:both_ways=left`, or `right` in left-hand traffic). Roads
-  without lane tags show **not set** until you set a number (`0` writes
-  `lanes=0` for an unmarked road).
+  without lane tags show **not set** until you set a number; down to `0`,
+  the count is removed again (Mapache never writes `lanes=0`: an
+  unmarked road is said with **Lane markings**).
 - **Per-lane attributes**: **click a lane** to edit its turn arrows,
   mark it as a bus lane, set additional vehicle access, enter its width,
   or allow lane changes **To the left** or **To the right**. Click
   **Whole road** (or click the lane again) to return to road-level
   fields.
-- **Center line and placement**: set the **Center line** style on
-  two-way roads and **The way runs along** (`placement`) to align the
-  centerline with adjacent segments.
-- **Bike lanes and parking**: for each side, choose none, a painted bike
-  lane, or a separated bike track; configure parking (lane, bay, half on
-  curb, or on curb), orientation, and parking restrictions.
+- **Lane markings**: whether the lanes are painted, **Yes** or **No**
+  (No writes `lane_markings=no`; Yes removes it, as painted is the usual
+  case, so a road that doesn't say `lane_markings=no` shows Yes). Without markings the lane count stays, as how many vehicles fit
+  side by side, and neither the diagram nor the map draws lines between
+  the lanes.
+- **Center line**: the line between the two directions (`divider`):
+  **None**, **Dashed**, **Solid** or **Double solid**. Only on two-way
+  roads with more than one lane, as a one-way road or a single lane
+  shared by both directions has nothing to divide.
+- **Wrong tagging** shows a warning with its fixes, for you to choose:
+  a painted center line with `lane_markings=no` (**Remove the center
+  line** or **The lanes are marked**), a `divider` on a one-way or
+  single-lane road (**Remove divider**), and `lanes=0` (the old way of
+  saying no markings, which the wiki calls a mistake: **Use
+  lane_markings=no**).
+- **Placement**: **The way runs along** (`placement`), above the
+  diagram, aligns the centerline with adjacent segments. Triangles over
+  the diagram mark the places the way may run along (the middle of the
+  road, and each lane's edges and middle); the filled one is where it
+  runs, and clicking another puts it there.
+- **Bike lanes and parking**: a list for each side, left and right at
+  the panel's sides with the name between them. A bike lane is none, a
+  painted lane, or a separated track, with which way it is ridden below
+  it. Parking is none, lane, bay, half
+  on curb, or on curb, with below it how cars stand, the restriction,
+  the fee, the maximum stay, and who may park.
 - **Change lanes from here**: splits the road where you click so the
   next section can carry different lane tags.
 - **Snap curbs to the road's edges**: aligns `barrier=kerb` nodes on
@@ -87,6 +122,18 @@ The Lanes module checks for:
   one-click fix to snap curbs to the road's edges).
 - Legacy `parking:lane` tags (with a one-click migration to
   `parking:*`) and parking orientation tagged without parking.
+
+The Mapache pack (a default pack, in **Settings > Packs**) checks lane
+tags as the OSM wiki has them, with or without the module:
+
+- `lanes=0`, with a fix to `lane_markings=no`.
+- A lane count that isn't a whole number (`lanes=1.5`, `lanes=none`).
+- A painted center line (`divider=dashed_line`, `solid_line`,
+  `double_solid_line`) together with `lane_markings=no`.
+- `divider` on a one-way road (including roundabouts and motorways) or
+  on a road with one lane, with a fix to remove it.
+- `oneway=-1`, as information: the wiki recommends reversing the way and
+  tagging `oneway=yes`, which its fix does (Reverse way).
 
 ## Settings
 

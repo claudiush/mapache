@@ -218,7 +218,7 @@ impl Tool for SplitFacades {
         }
         let undo = ds.apply_all(put.clone());
         let mut split = Command::new("");
-        let mut sp = mapache_tools::split::Splitter::new();
+        let mut sp = mapache_tools::topology::split::Splitter::new();
         let pieces = sp.split(ds, &mut split, w, &at);
         sp.finish(ds, &mut split);
         ds.apply_all(undo);

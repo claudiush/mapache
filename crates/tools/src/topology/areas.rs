@@ -69,7 +69,7 @@ impl Tool for JoinAreas {
     fn run(&self, ds: &mut DataSet, sel: &[Prim], _: &Value) -> Result<Output, String> {
         let (ws, mp) = Self::areas(ds, sel)?;
         let prims: Vec<Prim> = ws.iter().map(|&w| Prim::Way(w)).collect();
-        let tags = crate::topology::merge_tags(ds, &prims)?;
+        let tags = super::ways::merge_tags(ds, &prims)?;
         let mut cmd = Command::new(format!("Join {} areas", ws.len()));
         let mut rings: Vec<Vec<NodeIdx>> = ws.iter().map(|&w| ds.way(w).ring().to_vec()).collect();
         let mut pos: FxHashMap<NodeIdx, EastNorth> = rings.iter().flatten().map(|&n| (n, en(ds, n))).collect();

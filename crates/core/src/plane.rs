@@ -261,6 +261,40 @@ pub fn bezier2(a: P, c: P, b: P, t: f64) -> P {
     add(add(mul(a, (1.0 - t) * (1.0 - t)), mul(c, 2.0 * t * (1.0 - t))), mul(b, t * t))
 }
 
+pub fn fillet_reach(a: P, b: P, c: P, r: f64) -> Option<f64> {
+    let (u, v) = (unit(sub(a, b))?, unit(sub(c, b))?);
+    let half = dot(u, v).clamp(-1.0, 1.0).acos() / 2.0;
+    let degree = 1f64.to_radians();
+    (half < std::f64::consts::FRAC_PI_2 - degree / 2.0 && half > degree / 2.0).then(|| r / half.tan())
+}
+
+pub fn fillet_radius(a: P, b: P, c: P, d: f64) -> Option<f64> {
+    fillet_reach(a, b, c, 1.0)?;
+    let (u, v) = (unit(sub(a, b))?, unit(sub(c, b))?);
+    let s = (dot(u, v).clamp(-1.0, 1.0).acos() / 2.0).sin();
+    Some(d * s / (1.0 - s))
+}
+
+pub fn fillet(a: P, b: P, c: P, r: f64, sag: f64) -> Option<Vec<P>> {
+    let (u, v) = (unit(sub(a, b))?, unit(sub(c, b))?);
+    let sweep = std::f64::consts::PI - dot(u, v).clamp(-1.0, 1.0).acos();
+    let step = 2.0 * (1.0 - (sag / r).min(1.0)).acos();
+    let n = ((sweep / step.max(1e-6)).ceil() as usize).max(2);
+    fillet_steps(a, b, c, r, n + n % 2)
+}
+
+pub fn fillet_steps(a: P, b: P, c: P, r: f64, n: usize) -> Option<Vec<P>> {
+    let t = fillet_reach(a, b, c, r)?;
+    let (u, v) = (unit(sub(a, b))?, unit(sub(c, b))?);
+    let (start, end) = (add(b, mul(u, t)), add(b, mul(v, t)));
+    let half = dot(u, v).clamp(-1.0, 1.0).acos() / 2.0;
+    let centre = add(b, mul(unit(add(u, v))?, r / half.sin()));
+    let sweep = std::f64::consts::PI - 2.0 * half;
+    let n = n.max(1);
+    let turn = if cross(sub(start, centre), sub(end, centre)) >= 0.0 { sweep } else { -sweep };
+    Some((0..=n).map(|k| if k == n { end } else { rotate(start, centre, turn * k as f64 / n as f64) }).collect())
+}
+
 pub fn centroid(pts: &[P]) -> P {
     let n = pts.len().max(1) as f64;
     [pts.iter().map(|p| p[0]).sum::<f64>() / n, pts.iter().map(|p| p[1]).sum::<f64>() / n]
@@ -435,5 +469,28 @@ mod tests {
         assert_eq!(o.len(), 4);
         assert!(near(o[0], [1.0, 1.0]) && near(o[2], [9.0, 9.0]), "{o:?}");
         assert_eq!(offset(&[[1.0, 2.0]], 1.0, false, 3.0), vec![[1.0, 2.0]]);
+    }
+    #[test]
+    fn fillets() {
+        let (a, b, c) = ([0.0, 20.0], [0.0, 0.0], [20.0, 0.0]);
+        assert!((fillet_reach(a, b, c, 5.0).unwrap() - 5.0).abs() < 1e-9);
+        let arc = fillet(a, b, c, 5.0, 0.1).unwrap();
+        assert!(near(arc[0], [0.0, 5.0]) && near(arc[arc.len() - 1], [5.0, 0.0]), "{arc:?}");
+        assert!(arc.len() % 2 == 1 && arc.len() >= 5, "an even number of steps: {}", arc.len());
+        let mid = arc[arc.len() / 2];
+        assert!((mid[0] - mid[1]).abs() < 1e-9, "{mid:?}");
+        assert!(arc.iter().all(|&p| (len(sub(p, [5.0, 5.0])) - 5.0).abs() < 1e-9));
+        assert!(arc.windows(2).all(|s| 5.0 - len(sub(mul(add(s[0], s[1]), 0.5), [5.0, 5.0])) <= 0.1));
+        let back = fillet(c, b, a, 5.0, 0.1).unwrap();
+        assert!(near(back[0], arc[arc.len() - 1]) && near(back[back.len() / 2], mid));
+        let six = fillet_steps(a, b, c, 5.0, 6).unwrap();
+        assert!(six.len() == 7 && near(six[0], arc[0]) && near(six[6], arc[arc.len() - 1]) && near(six[3], mid));
+        assert!(fillet_reach([0.0, 20.0], b, [20.0, 10.0], 5.0).unwrap() > 5.0);
+        let r = fillet_radius(a, b, c, 2.0).unwrap();
+        assert!((r * 2f64.sqrt() - r - 2.0).abs() < 1e-9, "{r}");
+        let mid = fillet(a, b, c, r, 0.1).unwrap();
+        assert!((len(mid[mid.len() / 2]) - 2.0).abs() < 1e-9);
+        assert_eq!(fillet_reach([-10.0, 0.0], b, c, 5.0), None);
+        assert_eq!(fillet_reach([10.0, 0.0], b, c, 5.0), None);
     }
 }

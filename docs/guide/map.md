@@ -55,8 +55,8 @@ the map:
   **Only changes**, or **Only fixme**.
 - **Levels**: hide specific building or underground levels (such as a
   subway network).
-- **Map overlays**: toggle **Icons on points**, one-way arrows, and the
-  shading of undownloaded areas.
+- **Map overlays**: toggle **Icons on points** (shown from zoom 17),
+  one-way arrows, and the shading of undownloaded areas.
 - **Way direction arrows**: a selected way displays arrows showing its
   drawn direction (the direction `forward` and `backward` refer to),
   even on two-way streets. One-way arrows indicate traffic direction.

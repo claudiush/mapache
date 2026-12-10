@@ -309,6 +309,7 @@ enabled modules.
 | Align in circle | `tool.align_circle` |  |  |
 | Create circle | `tool.create_circle` | [`nodes`] |  |
 | Orthogonalize | `tool.orthogonalize` |  |  |
+| Round corners | `tool.round_corners` | [`radius`] [`nodes`] |  |
 | Make perpendicular | `tool.perpendicular` |  |  |
 | Simplify way | `tool.simplify_way` | [`tolerance`] |  |
 | Reverse way | `tool.reverse_way` |  |  |

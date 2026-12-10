@@ -2541,7 +2541,7 @@ fn inspector(ui: &mut egui::Ui, section: &str, ins: &mapache_editor::module::Ins
 
 #[allow(clippy::too_many_arguments)]
 fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds: &mapache_core::DataSet, out: &mut Vec<ActionCall>, hover: &mut Vec<Prim>, focus: &mut Option<Vec<Prim>>, mode_on: &mut Option<usize>, preview: &mut Option<ActionCall>, marks: &mut Vec<mapache_editor::module::Mark>, onto: bool, scope: egui::Id) {
-    if !ins.summary.is_empty() {
+    if !ins.summary.is_empty() && ins.lanes.is_none() {
         ui.label(crate::theme::hint(tr_msg(&ins.summary)));
     }
     ui.scope(|ui| {
@@ -2578,7 +2578,8 @@ fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds
                 Item::Mode(i) => {
                     let m = &ins.map_modes[i];
                     let on = *mode_on == Some(i);
-                    if ui.add(fit(egui::Button::selectable(on, crate::icons::with(m.icon, tr(&m.label))))).on_hover_text(tr_msg(&m.hint)).clicked() {
+                    let b = egui::Button::selectable(on, crate::icons::with(m.icon, tr(&m.label))).frame_when_inactive(true);
+                    if ui.add(fit(b)).on_hover_text(tr_msg(&m.hint)).clicked() {
                         *mode_on = if on { None } else { Some(i) };
                     }
                 }
@@ -2640,7 +2641,7 @@ fn inspector_body(ui: &mut egui::Ui, ins: &mapache_editor::module::Inspector, ds
     }
     if let Some(l) = &ins.lanes {
         ui.add_space(crate::theme::space::S);
-        crate::lanes_ui::show(ui, l, ds, out);
+        crate::lanes_ui::show(ui, l, ds, &ins.summary, out);
     }
     if let Some(c) = &ins.connectivity {
         ui.add_space(crate::theme::space::S);

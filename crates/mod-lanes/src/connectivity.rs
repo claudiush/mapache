@@ -345,7 +345,7 @@ impl Tool for SplitAtJunction {
             return Err("No road goes through here".into());
         }
         let mut cmd = Command::new("Split the roads here");
-        let mut sp = mapache_tools::split::Splitter::new();
+        let mut sp = mapache_tools::topology::split::Splitter::new();
         let at = std::iter::once(n).collect();
         for w in through {
             sp.split(ds, &mut cmd, w, &at);
@@ -450,7 +450,7 @@ pub fn check(ds: &DataSet, p: Prim, out: &mut Vec<Issue>) {
         Ok(_) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", "connectivity is empty".into()).on_key("connectivity")),
         Err(e) => return out.push(issue("ln_conn_value", "Lane connectivity that can't be read", e).on_key("connectivity")),
     };
-    let via: Vec<NodeIdx> = mapache_tools::split::via_nodes(ds, r).into_iter().collect();
+    let via: Vec<NodeIdx> = mapache_tools::topology::split::via_nodes(ds, r).into_iter().collect();
     let (Some((n_in, bw_in)), Some((n_out, bw_out))) = (lanes_at(ds, from, &via, true), lanes_at(ds, to, &via, false)) else { return };
     let bad: Vec<String> = links
         .iter()

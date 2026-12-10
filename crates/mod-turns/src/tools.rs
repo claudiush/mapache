@@ -1,6 +1,6 @@
 use mapache_core::{Command, DataSet, Member, NodeIdx, Prim, RelIdx, WayIdx};
 use mapache_editor::module::TurnState;
-use mapache_tools::split::Splitter;
+use mapache_tools::topology::split::Splitter;
 use mapache_tools::{Category, Output, Tool, ToolInfo};
 use rustc_hash::FxHashSet;
 use serde_json::Value;

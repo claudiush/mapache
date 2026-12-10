@@ -1,21 +1,16 @@
 mod aim;
-mod areas;
-mod cad;
-mod delete;
+pub mod edit;
 mod geometry;
-mod topology;
-pub mod split;
-mod relations;
 pub mod members;
-pub mod merge;
-mod more;
+mod relations;
+pub mod topology;
 mod transform;
 mod util;
 
 use mapache_core::{Command, DataSet, Prim};
 use serde_json::Value;
 
-pub use more::offset_line;
+pub use geometry::{offset_line, RoundCorners};
 pub use relations::{connect_at, ways_in_order, SortMembers};
 pub use util::{bbox, bbox_param, bool_param, collect_nodes, insert_between, PendingWays, lat_lon_params, latlon, latlon_param, node_param, num_param, prim_param, prims_param, remove_nodes_from_way, str_param, u64_param, way_param};
 
@@ -47,6 +42,7 @@ impl Category {
 #[derive(Clone, Debug)]
 pub enum ParamKind {
     Number { default: f64, min: f64, max: f64, unit: &'static str },
+    Count { min: u32, max: u32, step: u32 },
     Bool { default: bool },
     Text { default: &'static str },
     Choice { default: &'static str, options: &'static [(&'static str, &'static str)] },
@@ -85,12 +81,25 @@ pub trait Tool: Send + Sync {
     fn info(&self) -> ToolInfo;
     fn check(&self, ds: &DataSet, sel: &[Prim]) -> Result<(), String>;
     fn run(&self, ds: &mut DataSet, sel: &[Prim], params: &Value) -> Result<Output, String>;
+    fn limits(&self, _ds: &DataSet, _sel: &[Prim], _params: &Value) -> Vec<(&'static str, f64)> {
+        Vec::new()
+    }
+    fn arrow_params(&self) -> [Option<&'static str>; 2] {
+        [None, None]
+    }
 }
 
 pub fn check_params(info: &ToolInfo, params: &Value) -> Result<(), String> {
     for p in &info.params {
-        let ParamKind::Number { min, max, unit, .. } = p.kind else { continue };
         let Some(v) = params.get(p.name).filter(|v| !v.is_null()) else { continue };
+        if let ParamKind::Count { min, max, step } = p.kind {
+            let n = v.as_u64().filter(|&n| (min as u64..=max as u64).contains(&n) && (n - min as u64).is_multiple_of(step as u64));
+            if n.is_none() {
+                return Err(format!("\"{}\" must be left out (automatic) or one of {min}, {}, … {max}", p.name, min + step));
+            }
+            continue;
+        }
+        let ParamKind::Number { min, max, unit, .. } = p.kind else { continue };
         let n = v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| format!("\"{}\" must be a number", p.name))?;
         if n < min || n > max {
             let unit = if unit.is_empty() { String::new() } else { format!(" {unit}") };
@@ -108,10 +117,24 @@ pub fn param_f64(info: &ToolInfo, params: &Value, name: &str) -> f64 {
         .map(|p| match p.kind {
             ParamKind::Number { default, .. } => default,
             ParamKind::Bool { default } => default as u8 as f64,
-            ParamKind::Text { .. } | ParamKind::Choice { .. } => 0.0,
+            ParamKind::Count { .. } | ParamKind::Text { .. } | ParamKind::Choice { .. } => 0.0,
         })
         .unwrap_or(0.0);
     params.get(name).and_then(Value::as_f64).unwrap_or(default)
+}
+
+pub fn step_count(kind: &ParamKind, now: Option<u32>, up: bool) -> Option<u32> {
+    let ParamKind::Count { min, max, step } = *kind else { return now };
+    match (now, up) {
+        (None, true) => Some(min),
+        (None, false) => None,
+        (Some(n), true) => Some((n + step).min(max)),
+        (Some(n), false) => n.checked_sub(step).filter(|&m| m >= min),
+    }
+}
+
+pub fn param_count(params: &Value, name: &str) -> Option<u32> {
+    params.get(name).and_then(Value::as_u64).map(|n| n as u32)
 }
 
 pub fn param_str(info: &ToolInfo, params: &Value, name: &str) -> String {
@@ -129,37 +152,38 @@ pub fn param_str(info: &ToolInfo, params: &Value, name: &str) -> String {
 
 pub fn builtin() -> Vec<Box<dyn Tool>> {
     vec![
-        Box::new(delete::Delete),
-        Box::new(delete::Purge),
-        Box::new(merge::MergeInto),
-        Box::new(more::Duplicate),
-        Box::new(more::ExtractPoint),
-        Box::new(geometry::Move),
-        Box::new(more::Rotate),
+        Box::new(edit::Delete),
+        Box::new(edit::Purge),
+        Box::new(edit::MergeInto),
+        Box::new(edit::Duplicate),
+        Box::new(edit::ExtractPoint),
+        Box::new(transform::Move),
+        Box::new(transform::Rotate),
         Box::new(transform::Scale),
         Box::new(transform::Mirror),
         Box::new(transform::MirrorVertical),
         Box::new(geometry::AlignLine),
-        Box::new(transform::Distribute),
+        Box::new(geometry::Distribute),
         Box::new(geometry::AlignCircle),
-        Box::new(transform::CreateCircle),
+        Box::new(geometry::CreateCircle),
         Box::new(geometry::Orthogonalize),
+        Box::new(geometry::RoundCorners),
         Box::new(geometry::Perpendicular),
         Box::new(geometry::Simplify),
         Box::new(geometry::Reverse),
-        Box::new(more::Parallel),
-        Box::new(transform::Extrude),
+        Box::new(geometry::Parallel),
+        Box::new(geometry::Extrude),
         Box::new(aim::AimDirection),
         Box::new(topology::Split),
         Box::new(topology::Combine),
         Box::new(topology::Merge),
-        Box::new(more::Unglue),
-        Box::new(areas::JoinAreas),
-        Box::new(areas::SplitArea),
-        Box::new(cad::JoinCrossings),
-        Box::new(cad::Extend),
-        Box::new(cad::Trim),
-        Box::new(cad::ConnectEnds),
+        Box::new(topology::Unglue),
+        Box::new(topology::JoinAreas),
+        Box::new(topology::SplitArea),
+        Box::new(topology::JoinCrossings),
+        Box::new(topology::Extend),
+        Box::new(topology::Trim),
+        Box::new(topology::ConnectEnds),
         Box::new(relations::CreateRelation),
         Box::new(relations::CreateMultipolygon),
         Box::new(relations::UpdateMultipolygon),

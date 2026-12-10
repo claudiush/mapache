@@ -153,7 +153,11 @@ ambos editores. Consulta la referencia completa en
   fusionarlos, o sobre una vía para unirlo a ella. Mantén **Alt / ⌥**
   para moverlo libremente sin enganche, o **Mayús** para deslizarlo a lo
   largo de su vía. Arrastra el punto intermedio de un tramo en una vía
-  seleccionada para insertar un nodo nuevo.
+  seleccionada para insertar un nodo nuevo. Cerca de una esquina de una
+  vía seleccionada aparece un punto sobre un pequeño arco: al arrastrarlo
+  redondeas la esquina (**Redondear esquinas**). El arco sigue al puntero
+  y muestra su radio, **Mayús** lo ajusta a medios metros y se detiene en
+  el mayor radio que cabe.
 - **Mejorar la forma de una vía** (como *Improve Way Accuracy* de JOSM,
   sin perder la selección): con la vía seleccionada, **Alt / ⌥ + clic**
   en uno de sus nodos lo elimina y **Ctrl / ⌘ + clic** en uno de sus
@@ -240,15 +244,33 @@ ambos editores. Consulta la referencia completa en
 - **Conectar**: Unir en los cruces (`⇧J`), Prolongar hasta la siguiente
   vía (`X`), Recortar sobrante (`⇧T`), Conectar extremos sueltos,
   Fusionar nodos (`M`), Desconectar (`G`).
-- **Formas**: Ortogonalizar (`Q`), Alinear en línea (`L`), Alinear en
-  círculo (`O`), Vía paralela, Simplificar vía (`⇧Y`), Rotar, Escalar,
-  Reflejar horizontal y verticalmente, Crear círculo, Extruir,
-  Distribuir nodos, Hacer perpendicular, Duplicar (`⇧D`).
+- **Formas**: Ortogonalizar (`Q`), Redondear esquinas, Alinear en línea
+  (`L`), Alinear en círculo (`O`), Vía paralela, Simplificar vía (`⇧Y`),
+  Rotar, Escalar, Reflejar horizontal y verticalmente, Crear círculo,
+  Extruir, Distribuir nodos, Hacer perpendicular, Duplicar (`⇧D`).
+- **Redondear esquinas** (o el punto de una esquina en el mapa, ver
+  arriba) convierte esquinas en arcos del radio que indiques en metros
+  (bordillos en los cruces, aceras, canchas, usos de suelo): los nodos
+  de esquina seleccionados, o todas las esquinas de las vías
+  seleccionadas. El nodo de la esquina pasa al centro de su arco, así que
+  conserva su historial. Las esquinas con etiquetas, en relaciones o
+  compartidas con otra vía quedan como están. Una esquina demasiado
+  cerrada para el radio recibe el mayor que cabe. Su ajuste **Nodos**
+  indica cuántos nodos van entre los extremos de cada arco (un número
+  impar, para que el nodo de la esquina quede en el centro); en
+  **Auto**, el arco lleva los necesarios para no alejarse más de 10 cm
+  del círculo real. Al arrastrar el punto de una esquina se usa el
+  último ajuste. Con su panel abierto, las flechas **arriba** y
+  **abajo** agregan o quitan nodos, y **izquierda** y **derecha**
+  cambian el radio (mientras tanto el mapa no se desplaza con ellas);
+  al arrastrar el punto de una esquina, **arriba** y **abajo** cambian
+  los nodos.
 - **Áreas**: Unir áreas, Dividir área, Crear multipolígono (`⇧M`),
   Actualizar multipolígono.
 - **Vías y puntos**: Dividir vía (`P`), Combinar vías (`C`), Invertir
-  sentido (`R`), Extraer punto (`E`), Purgar (quita objetos de la capa
-  sin borrarlos de OSM).
+  vía (`R`; se intercambian izquierda y derecha, adelante y atrás, y
+  `oneway=-1` pasa a `oneway=yes`, con el tráfico como estaba), Extraer
+  punto (`E`), Purgar (quita objetos de la capa sin borrarlos de OSM).
 - **Fusionar con…**: transfiere las etiquetas del objeto seleccionado y
   su pertenencia a relaciones a otro objeto sobre el que haces clic en
   el mapa (`Esc` cancela), eliminando el original —muy útil cuando

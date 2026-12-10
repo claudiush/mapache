@@ -60,9 +60,9 @@ controlas qué se muestra en el mapa:
   calles, **Solo cambios** o **Solo fixme**.
 - **Niveles**: permiten ocultar plantas o niveles subterráneos (como una
   red de metro).
-- **Superposiciones**: activan o desactivan **Iconos en los puntos**,
-  las flechas de sentido único y el sombreado de las zonas sin
-  descargar.
+- **Superposiciones**: activan o desactivan **Iconos en los puntos**
+  (visibles desde el zoom 17), las flechas de sentido único y el
+  sombreado de las zonas sin descargar.
 - **Sentido de las vías**: una vía seleccionada muestra flechas en el
   sentido en que está dibujada (al que se refieren `forward` y
   `backward`), incluso en calles de doble sentido. Las flechas de

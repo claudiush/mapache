@@ -973,6 +973,10 @@ impl App {
             Some(l) if tool.is_some() => l.ds.id_strings(l.selection().iter().copied()),
             _ => Vec::new(),
         };
+        let limits = match (&tool, self.editor.layer()) {
+            (Some(id), Some(l)) => self.editor.tool(id).map(|t| t.limits(&l.ds, l.selection(), &call.params)).unwrap_or_default(),
+            _ => Vec::new(),
+        };
         let is_open = call.action == "file.open";
         let is_goto = call.action == "selection.set" && call.params.get("ids").and_then(Value::as_array).is_some_and(|a| a.len() == 1);
         let preset_used = (call.action == "preset.apply").then(|| call.params["preset"].as_str().map(str::to_string)).flatten();
@@ -1003,12 +1007,21 @@ impl App {
                 }
                 if let (Some(id), Some(l), true) = (tool, self.editor.layer(), v["changed"] == json!(true)) {
                     let params = if call.params.is_null() { json!({}) } else { call.params.clone() };
-                    self.tool_params.insert(id.clone(), params.clone());
-                    self.last_tool = Some(LastTool { id, params, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None });
+                    let declared: Vec<&str> = self.editor.tool(&id).map(|t| t.info().params.iter().map(|p| p.name).collect()).unwrap_or_default();
+                    let remembered: serde_json::Map<String, Value> = params.as_object().into_iter().flatten().filter(|(k, _)| declared.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+                    if id == "round_corners" {
+                        self.map.round_nodes = mapache_tools::param_count(&Value::Object(remembered.clone()), "nodes");
+                    }
+                    self.tool_params.insert(id.clone(), Value::Object(remembered));
+                    self.last_tool = Some(LastTool { id, params, limits, selection: selection_before, layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None });
                 }
             }
             Err(e) => self.warn(e),
         }
+    }
+
+    fn adjusting(&self) -> Option<&str> {
+        self.last_tool.as_ref().filter(|last| self.editor.layer().is_some_and(|l| last.current(l))).map(|last| last.id.as_str())
     }
 
     fn adjust_panel(&mut self, ctx: &egui::Context) {
@@ -1020,10 +1033,40 @@ impl App {
         };
         let info = tool.info();
         let mut params = last.params.clone();
+        let limits = last.limits.clone();
         let mut changed = false;
         let mut close = false;
+        if !ctx.egui_wants_keyboard_input() {
+            let [vertical, horizontal] = tool.arrow_params();
+            for (name, less, more) in [(vertical, Key::ArrowDown, Key::ArrowUp), (horizontal, Key::ArrowLeft, Key::ArrowRight)] {
+                let Some(spec) = name.and_then(|n| info.params.iter().find(|p| p.name == n)) else { continue };
+                let (down, up) = ctx.input_mut(|i| (i.consume_key(Modifiers::NONE, less), i.consume_key(Modifiers::NONE, more)));
+                if down == up {
+                    continue;
+                }
+                let next = match spec.kind {
+                    mapache_tools::ParamKind::Number { default, min, max, .. } => {
+                        let top = number_top(spec.name, min, max, &limits);
+                        let now = params.get(spec.name).and_then(Value::as_f64).unwrap_or(default).min(top);
+                        let step = if up { number_step(min, top) } else { -number_step(min, top) };
+                        let v = ((now + step).clamp(min, top) * 1e6).round() / 1e6;
+                        (v != now).then(|| json!(v))
+                    }
+                    mapache_tools::ParamKind::Count { .. } => {
+                        let now = mapache_tools::param_count(&params, spec.name);
+                        let v = mapache_tools::step_count(&spec.kind, now, up);
+                        (v != now).then(|| json!(v))
+                    }
+                    _ => None,
+                };
+                if let Some(v) = next {
+                    params[spec.name] = v;
+                    changed = true;
+                }
+            }
+        }
         let top = self.map_top_left();
-        let at = self.tool_rects.iter().find(|(id, _)| *id == last.id).map(|(_, r)| r.top() - theme::MARGIN);
+        let at = self.tool_rects.iter().find(|(id, _)| *id == last.id).map(|(_, r)| r.top());
         let pos = last.at.unwrap_or(match self.tool_bar_rect {
             Some(r) => egui::pos2(r.right() + theme::space::S, at.unwrap_or(top.y).max(top.y)),
             None => top,
@@ -1041,11 +1084,28 @@ impl App {
                         ui.label(tr(spec.label));
                         match spec.kind {
                             mapache_tools::ParamKind::Number { default, min, max, unit } => {
-                                let mut v = params.get(spec.name).and_then(Value::as_f64).unwrap_or(default);
+                                let max = number_top(spec.name, min, max, &limits);
+                                let mut v = params.get(spec.name).and_then(Value::as_f64).unwrap_or(default).min(max);
                                 let speed = ((max - min) / 400.0).max(0.01);
-                                let step = 10f64.powf(((max - min) / 100.0).max(0.01).log10().floor());
-                                if ui.add(crate::theme::Number::new(&mut v).step(step).range(min..=max).speed(speed).suffix(format!(" {unit}"))).changed() {
+                                if ui.add(crate::theme::Number::new(&mut v).step(number_step(min, max)).range(min..=max).speed(speed).suffix(format!(" {unit}"))).changed() {
                                     params[spec.name] = json!(v);
+                                    changed = true;
+                                }
+                            }
+                            mapache_tools::ParamKind::Count { min, max, step } => {
+                                let (min, max, step) = (min as f64, max as f64, step as f64);
+                                let auto = min - step;
+                                let mut v = params.get(spec.name).and_then(Value::as_f64).unwrap_or(auto);
+                                let word = tr("Auto");
+                                let number = crate::theme::Number::new(&mut v)
+                                    .step(step)
+                                    .range(auto..=max)
+                                    .speed(0.05)
+                                    .formatter(move |x, _| if x < min { word.to_string() } else { format!("{x:.0}") })
+                                    .parser(move |t| if t.trim().eq_ignore_ascii_case(word) || t.trim().eq_ignore_ascii_case("auto") { Some(auto) } else { t.trim().parse().ok() });
+                                if ui.add(number).changed() {
+                                    let n = (min + ((v - min) / step).round() * step).min(max);
+                                    params[spec.name] = if v < min { Value::Null } else { json!(n as u64) };
                                     changed = true;
                                 }
                             }
@@ -1081,8 +1141,6 @@ impl App {
                         ui.end_row();
                     }
                 });
-                ui.add_space(theme::space::XS);
-                ui.label(theme::hint(tr("A change does it again with the new values; it stays as it is once you edit anything else or close this")));
             });
         });
         if close {
@@ -4440,6 +4498,7 @@ impl eframe::App for App {
                 self.map.highlight = self.outliner.hover.clone();
             }
             self.map.keys_elsewhere = self.palette.open;
+            self.map.arrows_taken = self.adjusting().and_then(|id| self.editor.tool(id)).map_or([false; 2], |t| t.arrow_params().map(|p| p.is_some()));
             self.map.mode_help = if self.settings.mode_help_off { None } else { self.mode_hint() };
             calls.extend(self.map.ui(ui, &mut self.editor, format, preview.as_ref(), &mut self.imagery));
             if std::mem::take(&mut self.map.click_used) && self.props.click_once {
@@ -4464,6 +4523,7 @@ impl eframe::App for App {
         self.tool_rects.clear();
         let mut column_hover = false;
         let mut radial_why = false;
+        let adjusting = self.adjusting().map(str::to_string);
         if !groups.is_empty() && !self.map.is_drawing() {
             let pos = self.map_top_left();
             let shown = egui::Area::new(egui::Id::unique("context_bar")).fixed_pos(pos).pivot(egui::Align2::LEFT_TOP).order(egui::Order::Background).show(&ctx, |ui| {
@@ -4481,7 +4541,7 @@ impl eframe::App for App {
                                 Some(((k, _, _), Err(e))) if self.hovered_tool.as_deref() == Some(id.as_str()) && k.split('|').next() == Some(id.as_str()) => Some(i18n::tr_msg(e)),
                                 _ => None,
                             };
-                            let b = egui::Button::new(RichText::new(icons::icon(icon)).size(theme::size::ICON + 3.0)).min_size(Vec2::new(32.0, 32.0));
+                            let b = egui::Button::new(RichText::new(icons::icon(icon)).size(theme::size::ICON + 3.0)).selected(adjusting.as_ref() == Some(id)).min_size(Vec2::new(32.0, 32.0));
                             let r = ui.add(b).on_hover_ui(|ui| {
                                 ui.set_max_width(260.0);
                                 ui.horizontal(|ui| {
@@ -5597,9 +5657,18 @@ fn status_shown(text: &str, said_for: u64, now: u64) -> bool {
     said_for == now || text.starts_with('⚠')
 }
 
+fn number_top(name: &str, min: f64, max: f64, limits: &[(&'static str, f64)]) -> f64 {
+    limits.iter().find(|(n, _)| *n == name).map_or(max, |&(_, most)| ((most * 10.0).floor() / 10.0).clamp(min, max))
+}
+
+fn number_step(min: f64, max: f64) -> f64 {
+    10f64.powf(((max - min) / 100.0).max(0.1).log10().floor())
+}
+
 struct LastTool {
     id: String,
     params: Value,
+    limits: Vec<(&'static str, f64)>,
     selection: Vec<String>,
     layer: u64,
     step: usize,
@@ -5667,7 +5736,7 @@ mod another_selection_tests {
         let c = Prim::Node(b.node(0.0, 0.001, &[]));
         let mut l = mapache_editor::Layer::new("data", b.done(), None);
         l.select(vec![a]);
-        let last = LastTool { id: "extend".into(), params: Value::Null, selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None };
+        let last = LastTool { id: "extend".into(), params: Value::Null, limits: Vec::new(), selection: Vec::new(), layer: l.uid, step: l.history.len_done(), version: l.selection_version(), at: None };
         assert!(last.current(&l));
         l.select(vec![a]);
         assert!(last.current(&l), "the same selection");

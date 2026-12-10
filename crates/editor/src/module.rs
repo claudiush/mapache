@@ -228,6 +228,8 @@ pub struct LanesPanel {
     pub lane_width: f32,
     pub placement: Option<(String, usize, i8)>,
     pub divider: Option<String>,
+    pub markings: Option<bool>,
+    pub lanes_zero: bool,
     pub action: String,
 }
 

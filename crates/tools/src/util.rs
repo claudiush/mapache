@@ -1,6 +1,6 @@
 use mapache_core::geodesy::Plane;
 use mapache_core::plane;
-use mapache_core::{DataSet, EastNorth, LatLon, NodeIdx, Prim, WayIdx};
+use mapache_core::{Command, DataSet, EastNorth, Edit, LatLon, NodeIdx, Prim, WayIdx};
 
 fn id_param(params: &serde_json::Value, key: &str, letter: char, kind: &str) -> Result<Option<(i64, String)>, String> {
     use serde_json::Value;
@@ -176,6 +176,29 @@ impl Local {
     pub fn ll(&self, p: EastNorth) -> LatLon {
         self.0.ll(p)
     }
+}
+
+pub(crate) fn move_edits(ds: &DataSet, l: &Local, moves: &[(NodeIdx, EastNorth)]) -> Vec<Edit> {
+    moves
+        .iter()
+        .map(|&(node, p)| Edit::Coord { node, coord: l.ll(p) })
+        .filter(|e| matches!(e, Edit::Coord { node, coord } if ds.coord(*node) != *coord))
+        .collect()
+}
+
+pub(crate) fn moved(ds: &DataSet, l: &Local, name: String, nodes: &[NodeIdx], f: impl Fn(EastNorth) -> EastNorth) -> Command {
+    let moves: Vec<_> = nodes.iter().map(|&n| (n, f(l.en(ds, n)))).collect();
+    let mut cmd = Command::new(name);
+    cmd.edits = move_edits(ds, l, &moves);
+    cmd
+}
+
+pub(crate) fn new_node(ds: &mut DataSet, cmd: &mut Command, p: LatLon, tags: Option<mapache_core::Tags>) -> NodeIdx {
+    let n = cmd.add_node(ds, p);
+    if let Some(t) = tags.filter(|t| !t.is_empty()) {
+        cmd.push(Edit::Tags { prim: Prim::Node(n), tags: t });
+    }
+    n
 }
 
 pub fn en(ds: &DataSet, n: NodeIdx) -> EastNorth {

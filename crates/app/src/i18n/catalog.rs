@@ -318,9 +318,7 @@ fn built_messages(c: &mut Collector) {
     let crates = root().join("crates");
     let mut files = Vec::new();
     for dir in ["editor/src", "tools/src", "core/src"] {
-        for e in std::fs::read_dir(crates.join(dir)).unwrap() {
-            files.push(e.unwrap().path());
-        }
+        collect_rs(&crates.join(dir), false, false, &mut files);
     }
     for f in ["validator/src/lib.rs", "io/src/api.rs", "io/src/upload.rs", "io/src/notes.rs", "io/src/history.rs", "io/src/changesets.rs", "io/src/geocode.rs"] {
         files.push(crates.join(f));

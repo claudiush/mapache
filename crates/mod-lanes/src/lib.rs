@@ -92,6 +92,10 @@ pub fn inspect(ds: &DataSet, w: WayIdx) -> Inspector {
     let label = mapache_core::highway::road_label(ds, w);
     let summary = if !l.tagged {
         "Lanes not mapped yet".to_string()
+    } else if l.shared() {
+        "One lane, shared by both ways".to_string()
+    } else if l.oneway != 0 && l.total() == 1 {
+        "One lane, one way".to_string()
     } else if l.oneway != 0 {
         format!("{} lanes, one way", l.total())
     } else if l.both_ways > 0 {
@@ -124,7 +128,7 @@ pub fn inspect(ds: &DataSet, w: WayIdx) -> Inspector {
             once: true,
             }]
         },
-        lanes: Some(LanesPanel { way: ds.osm_id(p).to_string(), label, oneway: l.oneway, forward: panel(&l.forward), backward: panel(&l.backward), both_ways: l.both_ways, tagged: l.tagged, cycle: l.cycle, cycle_oneway: l.cycle_oneway, parking: l.parking.clone().map(|p| mapache_editor::module::PanelParking { kind: p.kind, orientation: p.orientation, restriction: p.restriction, fee: p.fee, maxstay: p.maxstay, access: p.access }), left_hand: l.left_hand, lane_width, placement: l.placement.map(|p| (p.dir.to_string(), p.lane, p.at)), divider: l.divider.clone(), action: "tool.lanes_set".into() }),
+        lanes: Some(LanesPanel { way: ds.osm_id(p).to_string(), label, oneway: l.oneway, forward: panel(&l.forward), backward: panel(&l.backward), both_ways: l.both_ways, tagged: l.tagged, cycle: l.cycle, cycle_oneway: l.cycle_oneway, parking: l.parking.clone().map(|p| mapache_editor::module::PanelParking { kind: p.kind, orientation: p.orientation, restriction: p.restriction, fee: p.fee, maxstay: p.maxstay, access: p.access }), left_hand: l.left_hand, lane_width, placement: l.placement.map(|p| (p.dir.to_string(), p.lane, p.at)), divider: l.divider.clone(), markings: l.markings, lanes_zero: ds.tag(p, "lanes") == Some("0"), action: "tool.lanes_set".into() }),
         ..Default::default()
     }
 }
