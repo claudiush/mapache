@@ -2,6 +2,7 @@ pub mod borders;
 pub mod building;
 pub mod changes;
 pub mod colour;
+pub mod continuity;
 pub mod dataset;
 pub mod edit;
 pub mod excerpt;
@@ -18,6 +19,7 @@ pub mod merge;
 pub mod multipolygon;
 pub mod plane;
 pub mod query;
+pub mod route_roles;
 pub mod space;
 pub mod spatial;
 #[cfg(any(test, feature = "testkit"))]

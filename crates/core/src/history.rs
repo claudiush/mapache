@@ -127,6 +127,19 @@ pub struct Step<'a> {
 }
 
 #[derive(Default)]
+pub struct Originals<'a> {
+    pub way_nodes: rustc_hash::FxHashMap<crate::WayIdx, &'a [crate::NodeIdx]>,
+    pub members: rustc_hash::FxHashMap<crate::RelIdx, &'a [crate::Member]>,
+    pub flags: rustc_hash::FxHashMap<Prim, u8>,
+}
+
+impl Originals<'_> {
+    pub fn is_empty(&self) -> bool {
+        self.way_nodes.is_empty() && self.members.is_empty() && self.flags.is_empty()
+    }
+}
+
+#[derive(Default)]
 pub struct History {
     undo: Vec<Entry>,
     redo: Vec<Entry>,
@@ -194,6 +207,27 @@ impl History {
             Edit::WayNodes { way, nodes } if *way == w => Some(nodes.as_slice()),
             _ => None,
         })
+    }
+
+    pub fn originals(&self) -> Originals<'_> {
+        let mut o = Originals::default();
+        for e in &self.undo {
+            for x in e.edits.iter().rev() {
+                match x {
+                    Edit::WayNodes { way, nodes } => {
+                        o.way_nodes.entry(*way).or_insert(nodes.as_slice());
+                    }
+                    Edit::Members { rel, members } => {
+                        o.members.entry(*rel).or_insert(members.as_slice());
+                    }
+                    Edit::Flags { prim, flags } => {
+                        o.flags.entry(*prim).or_insert(*flags);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        o
     }
 
     fn original<'a, T>(&'a self, pick: impl Fn(&'a Edit) -> Option<T>) -> Option<T> {

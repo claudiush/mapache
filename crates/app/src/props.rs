@@ -50,6 +50,7 @@ pub struct Props {
     picked: Option<crate::members_list::Picked>,
     role_for: Option<String>,
     links: Option<((Prim, u64), Vec<crate::continuity::Link>)>,
+    sortable: Option<((Prim, u64), bool)>,
     pub members_list: Option<egui::Id>,
     pub picked_prims: Vec<Prim>,
     add_rel: (Vec<Prim>, String, String),
@@ -1898,7 +1899,17 @@ impl Props {
         let missing = ds.members_to_download(r).0.len();
         let alone = editor.selection() == [rp];
         let show_sort = alone && n >= 2;
-        let can_sort = show_sort && editor.check("tool.sort_members").is_ok();
+        let can_sort = show_sort && {
+            let key = (rp, ds.generation());
+            match self.sortable {
+                Some((k, can)) if k == key => can,
+                _ => {
+                    let can = editor.check("tool.sort_members").is_ok();
+                    self.sortable = Some((key, can));
+                    can
+                }
+            }
+        };
         let all_reversed = order_of::reversed(ds, members, &[]);
         let can_reverse = show_sort && changes(&all_reversed);
         let (mut sort, mut reverse, mut download) = (false, false, false);
@@ -1992,6 +2003,8 @@ impl Props {
             let branches = links.iter().filter(|l| l.branch_out.is_some()).count();
             let forks = links.iter().filter(|l| matches!(l.brk, Break::Fork { .. })).count();
             let midways = links.iter().filter(|l| matches!(l.brk, Break::Midway { .. })).count();
+            let against = links.iter().filter(|l| matches!(l.brk, Break::AgainstRole { .. })).count();
+            let inner = links.iter().filter(|l| l.inner > 0).count();
             let last = self.went.filter(|(p, _)| *p == rp).map(|(_, i)| i);
             let warn = |ui: &mut egui::Ui, text: String, kind: &dyn Fn(&crate::continuity::Link) -> bool| {
                 let rows: Vec<usize> = links.iter().enumerate().filter(|(_, l)| kind(l)).map(|(i, _)| i).collect();
@@ -2011,12 +2024,18 @@ impl Props {
             if midways > 0 {
                 go = go.or(warn(ui, crate::i18n::trn("⚠ {n} way to split where the route goes on along it (orange cut)", "⚠ {n} ways to split where the route goes on along them (orange cuts)", midways), &|l| matches!(l.brk, Break::Midway { .. })));
             }
-            if gaps + branches + forks + midways > 0 {
+            if against > 0 {
+                go = go.or(warn(ui, crate::i18n::trn("⚠ {n} way whose role says the other way (orange arrow)", "⚠ {n} ways whose roles say the other way (orange arrows)", against), &|l| matches!(l.brk, Break::AgainstRole { .. })));
+            }
+            if inner > 0 {
+                go = go.or(warn(ui, crate::i18n::trn("⚠ {n} route in it with breaks of its own (orange ring)", "⚠ {n} routes in it with breaks of their own (orange rings)", inner), &|l| l.inner > 0));
+            }
+            if gaps + branches + forks + midways + against + inner > 0 {
                 ui.label(crate::theme::hint(tr("Click a warning to go to its mark. Click a mark to see it on the map and fix it")));
             }
             if let Some(i) = go {
                 self.went = Some((rp, i));
-                self.focus = Some(crate::continuity::about(members, &links[i]));
+                self.focus = Some(crate::continuity::about_row(members, &links, i));
                 self.moved = Some((rp, i, i, std::time::Instant::now()));
             }
         }
@@ -2129,11 +2148,17 @@ impl Props {
                             out.push(ActionCall::new("tool.split_way", json!({})));
                             out.push(crate::map::select(ds, &[rp]));
                         }
+                        Some(crate::continuity::Fix::SetRole { member, role }) => {
+                            out.push(ActionCall::new("relation.set_role", json!({ "relation": rid, "index": member, "role": role })));
+                        }
                         Some(crate::continuity::Fix::MoveHere(from)) => {
                             out.push(ActionCall::new("relation.move_member", json!({ "relation": rid, "from": from, "to": i })));
                             self.moved = Some((rp, i, from, std::time::Instant::now()));
                         }
                         None => {}
+                    }
+                    if let Some(p) = c.open {
+                        out.push(crate::map::select(ds, &[p]));
                     }
                     if c.fill {
                         let g = fillable.iter().position(|&m| m == i).unwrap_or(0);

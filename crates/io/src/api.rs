@@ -148,21 +148,41 @@ pub fn download_objects(server: &Server, ids: &[mapache_core::OsmId], members: b
 }
 
 pub fn download_missing(server: &Server, ids: &[mapache_core::OsmId], then: &[mapache_core::OsmId]) -> Result<(DataSet, Vec<mapache_core::OsmId>), String> {
+    download_missing_within(server, ids, then, MAX_DOWN)?.ok_or_else(|| format!("More than {n} objects down these relations. Download their area instead", n = MAX_DOWN))
+}
+
+#[allow(clippy::type_complexity)]
+fn download_missing_within(server: &Server, ids: &[mapache_core::OsmId], then: &[mapache_core::OsmId], limit: usize) -> Result<Option<(DataSet, Vec<mapache_core::OsmId>)>, String> {
+    use mapache_core::Prim;
     let (mut ds, mut gone) = download_latest(server, ids)?;
-    let mut more: Vec<mapache_core::OsmId> = Vec::new();
-    for r in then.iter().filter_map(|id| ds.find_relation(id.id)) {
-        for id in ds.missing_members(r) {
-            if !more.contains(&id) {
-                more.push(id);
+    let mut fetched = ids.len();
+    let mut seen = std::collections::HashSet::new();
+    let mut then: Vec<mapache_core::OsmId> = then.to_vec();
+    while !then.is_empty() {
+        let (mut more, mut next): (Vec<mapache_core::OsmId>, Vec<mapache_core::OsmId>) = (Vec::new(), Vec::new());
+        let mut wanted = std::collections::HashSet::new();
+        for r in then.iter().filter(|id| seen.insert(**id)).filter_map(|id| ds.find_relation(id.id)) {
+            if !ds.is_live(Prim::Relation(r)) {
+                continue;
+            }
+            more.extend(ds.missing_members(r).into_iter().filter(|id| !gone.contains(id) && wanted.insert(*id)));
+            if ds.holds_routes(r) {
+                next.extend(ds.relation(r).members.iter().filter(|m| matches!(m.prim, Prim::Relation(_))).map(|m| ds.osm_id(m.prim)).filter(|id| id.id > 0));
             }
         }
-    }
-    if !more.is_empty() {
+        then = next;
+        if more.is_empty() {
+            continue;
+        }
+        fetched += more.len();
+        if fetched > limit {
+            return Ok(None);
+        }
         let (part, g) = download_latest(server, &more)?;
         ds.merge(&part);
         gone.extend(g);
     }
-    Ok((ds, gone))
+    Ok(Some((ds, gone)))
 }
 
 pub const MAX_DOWN: usize = 50_000;
@@ -200,37 +220,35 @@ pub const MAX_COMPLETE: usize = 10_000;
 
 pub fn complete_relations(server: &Server, ds: &mut DataSet, overpass: bool, progress: &Arc<Progress>) -> Result<(usize, usize), String> {
     use mapache_core::Prim;
-    type Wanted = (Vec<i64>, Vec<mapache_core::OsmId>, Vec<mapache_core::OsmId>);
+    type Wanted = (i64, bool, Vec<mapache_core::OsmId>, Vec<mapache_core::OsmId>);
     let mut wanted: Vec<Wanted> = ds
         .relation_indices()
         .filter(|&r| ds.is_live(Prim::Relation(r)) && ds.tag(Prim::Relation(r), "type") != Some("boundary"))
         .map(|r| {
             let p = Prim::Relation(r);
-            let (ids, then) = ds.members_to_download(r);
-            let mut whole = vec![ds.osm_id(p).id];
-            if ds.tag(p, "type") == Some("route_master") {
-                whole.extend(ds.relation(r).members.iter().filter(|m| matches!(m.prim, Prim::Relation(_))).map(|m| ds.osm_id(m.prim).id));
-            }
-            (whole, ids, then)
+            let (ids, then) = if ds.tag(p, "type") == Some("superroute") { (ds.missing_members(r), Vec::new()) } else { ds.members_to_download(r) };
+            (ds.osm_id(p).id, ds.tag(p, "type") == Some("route_master"), ids, then)
         })
-        .filter(|(_, ids, _)| !ids.is_empty())
+        .filter(|(.., ids, _)| !ids.is_empty())
         .collect();
-    wanted.sort_by_key(|(_, ids, _)| ids.len());
-    let (mut ids, mut then, mut rels): (Vec<mapache_core::OsmId>, Vec<mapache_core::OsmId>, Vec<i64>) = (Vec::new(), Vec::new(), Vec::new());
+    wanted.sort_by_key(|(.., ids, _)| ids.len());
+    let (mut ids, mut then, mut rels, mut deep): (Vec<mapache_core::OsmId>, Vec<mapache_core::OsmId>, Vec<i64>, Vec<i64>) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut seen = std::collections::HashSet::new();
     let (mut done, mut left) = (0, 0);
-    for (whole, want, routes) in wanted {
+    for (id, down, want, routes) in wanted {
         if ids.len() + want.len() > MAX_COMPLETE {
             left += 1;
             continue;
         }
         done += 1;
-        rels.extend(whole.into_iter().filter(|&id| id > 0));
+        if id > 0 {
+            if down { deep.push(id) } else { rels.push(id) }
+        }
         ids.extend(want.into_iter().filter(|id| seen.insert(*id)));
         then.extend(routes);
     }
-    if let (true, Some(endpoint), false) = (overpass, server.overpass(), rels.is_empty()) {
-        match crate::overpass::download_ql(&endpoint, &complete_ql(&rels), progress) {
+    if let (true, Some(endpoint), false) = (overpass, server.overpass(), rels.is_empty() && deep.is_empty()) {
+        match crate::overpass::download_ql(&endpoint, &complete_ql(&rels, &deep), progress) {
             Ok((part, _)) => {
                 ds.merge(&part);
                 return Ok((done, left));
@@ -241,18 +259,30 @@ pub fn complete_relations(server: &Server, ds: &mut DataSet, overpass: bool, pro
     }
     progress.check()?;
     if !ids.is_empty() {
-        let (part, _) = download_missing(server, &ids, &then)?;
+        let Some((part, _)) = download_missing_within(server, &ids, &then, MAX_DOWN)? else { return Ok((0, done + left)) };
         ds.merge(&part);
     }
     Ok((done, left))
 }
 
-fn complete_ql(rels: &[i64]) -> String {
-    let mut rels = rels.to_vec();
-    rels.sort_unstable();
-    rels.dedup();
-    let list: Vec<String> = rels.iter().map(i64::to_string).collect();
-    format!("[out:xml][timeout:120];rel(id:{})->.r;(.r;.r>;);out meta;", list.join(","))
+fn complete_ql(rels: &[i64], deep: &[i64]) -> String {
+    let list = |ids: &[i64]| {
+        let mut ids = ids.to_vec();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
+    };
+    let mut sets = String::new();
+    let mut out = String::new();
+    if !rels.is_empty() {
+        sets += &format!("rel(id:{})->.r;", list(rels));
+        out += ".r;.r>;";
+    }
+    if !deep.is_empty() {
+        sets += &format!("rel(id:{})->.d;", list(deep));
+        out += ".d;.d>>;";
+    }
+    format!("[out:xml][timeout:120];{sets}({out});out meta;")
 }
 
 pub fn download_latest(server: &Server, ids: &[mapache_core::OsmId]) -> Result<(DataSet, Vec<mapache_core::OsmId>), String> {
@@ -388,7 +418,8 @@ mod tests {
 
     #[test]
     fn whole_relations_in_one_overpass_query() {
-        assert_eq!(complete_ql(&[7, 3, 7]), "[out:xml][timeout:120];rel(id:3,7)->.r;(.r;.r>;);out meta;");
+        assert_eq!(complete_ql(&[7, 3, 7], &[]), "[out:xml][timeout:120];rel(id:3,7)->.r;(.r;.r>;);out meta;");
+        assert_eq!(complete_ql(&[3], &[9]), "[out:xml][timeout:120];rel(id:3)->.r;rel(id:9)->.d;(.r;.r>;.d;.d>>;);out meta;");
     }
 
     #[test]
@@ -418,6 +449,24 @@ mod tests {
     }
 
     #[test]
+    fn a_superroute_after_an_area_one_level_only() {
+        use mapache_core::{Member, Meta, Prim};
+        let xml = |body: &str| format!(r#"<osm version="0.6">{body}</osm>"#);
+        let (server, h) = crate::upload::tests::fake_api(vec![(200, xml(r#"<relation id="8" version="1"><member type="way" ref="10" role=""/></relation>"#))]);
+        let mut ds = DataSet::new();
+        let r8 = ds.load_relation_ref(8);
+        let sup = ds.make_tags([("type", "superroute")]);
+        let role = ds.intern("");
+        ds.load_relation(Meta { id: 7, version: 1, ..Default::default() }, sup, vec![Member { prim: Prim::Relation(r8), role }]);
+        ds.finish_load();
+        assert_eq!(complete_relations(&server, &mut ds, true, &Progress::new(0)).unwrap(), (1, 0));
+        let r8 = ds.find_relation(8).unwrap();
+        assert_eq!(ds.missing_members(r8).len(), 1, "the route came, not its ways");
+        let urls: Vec<String> = h.join().unwrap().iter().map(|r| r.lines().next().unwrap().to_string()).collect();
+        assert_eq!(urls, ["GET /api/0.6/relations?relations=8 HTTP/1.1"]);
+    }
+
+    #[test]
     fn a_route_masters_routes_then_their_members() {
         let xml = |body: &str| format!(r#"<osm version="0.6">{body}</osm>"#);
         let (server, h) = crate::upload::tests::fake_api(vec![
@@ -432,6 +481,29 @@ mod tests {
         assert!(ds.missing_members(r).is_empty(), "the route came whole");
         let urls: Vec<String> = h.join().unwrap().iter().map(|r| r.lines().next().unwrap().to_string()).collect();
         assert_eq!(urls, ["GET /api/0.6/relations?relations=21 HTTP/1.1", "GET /api/0.6/ways?ways=10 HTTP/1.1", "GET /api/0.6/nodes?nodes=3,1,2 HTTP/1.1"]);
+    }
+
+    #[test]
+    fn a_superroutes_routes_level_by_level() {
+        let xml = |body: &str| format!(r#"<osm version="0.6">{body}</osm>"#);
+        let sup = r#"<tag k="type" v="superroute"/>"#;
+        let (server, h) = crate::upload::tests::fake_api(vec![
+            (200, xml(&format!(r#"<relation id="1" version="1"><member type="relation" ref="2" role=""/><member type="relation" ref="3" role=""/>{sup}</relation>"#))),
+            (200, xml(&format!(r#"<relation id="2" version="1"><member type="way" ref="10" role=""/></relation><relation id="3" version="1"><member type="relation" ref="4" role=""/>{sup}</relation>"#))),
+            (200, xml(r#"<way id="10" version="1"><nd ref="1"/><nd ref="2"/></way>"#)),
+            (200, xml(r#"<relation id="4" version="1"><member type="way" ref="11" role=""/></relation>"#)),
+            (200, xml(r#"<node id="1" version="1" lat="1" lon="1"/><node id="2" version="1" lat="2" lon="2"/>"#)),
+            (200, xml(r#"<way id="11" version="1"><nd ref="2"/><nd ref="3"/></way>"#)),
+            (200, xml(r#"<node id="2" version="1" lat="2" lon="2"/><node id="3" version="1" lat="3" lon="3"/>"#)),
+        ]);
+        let r1: mapache_core::OsmId = "r1".parse().unwrap();
+        let (ds, gone) = download_missing(&server, &[r1], &[r1]).unwrap();
+        assert!(gone.is_empty());
+        for id in [1, 2, 3, 4] {
+            assert!(ds.missing_members(ds.find_relation(id).unwrap()).is_empty(), "r{id} came whole");
+        }
+        let urls: Vec<String> = h.join().unwrap().iter().map(|r| r.split_whitespace().nth(1).unwrap().to_string()).collect();
+        assert_eq!(urls, ["/api/0.6/relations?relations=1", "/api/0.6/relations?relations=2,3", "/api/0.6/ways?ways=10", "/api/0.6/relations?relations=4", "/api/0.6/nodes?nodes=1,2", "/api/0.6/ways?ways=11", "/api/0.6/nodes?nodes=2,3"]);
     }
 
     #[test]

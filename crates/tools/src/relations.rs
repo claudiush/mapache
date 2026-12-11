@@ -2,6 +2,7 @@ use mapache_core::multipolygon::{ends_pair_up, join, ring_inside, rings_only};
 use mapache_core::{Command, DataSet, Edit, Member, NodeIdx, Prim, RelIdx, Sym, WayIdx};
 use serde_json::Value;
 
+use mapache_core::route_roles::{walk, walk_on, Open, RoleWay, Walk};
 use crate::{Category, Output, Tool, ToolInfo};
 
 const KEEP_ON_WAY: &[&str] = mapache_core::edit::EDIT_NOTE_KEYS;
@@ -182,9 +183,7 @@ fn way_tags(ds: &DataSet, w: WayIdx) -> (Vec<(String, String)>, Vec<(String, Str
 
 pub struct SortMembers;
 
-pub(crate) fn stop_or_platform(role: &str) -> bool {
-    role.starts_with("stop") || role.starts_with("platform")
-}
+pub(crate) use mapache_core::route_roles::stop_or_platform;
 
 impl SortMembers {
     pub fn sorted(ds: &DataSet, r: mapache_core::RelIdx, from: usize) -> Vec<Member> {
@@ -192,12 +191,17 @@ impl SortMembers {
         let from = from.min(all.len());
         let (above, below) = all.split_at(from);
         let area = mapache_core::multipolygon::is_multipolygon(ds, r);
-        let after = chain_tip(ds, above, area);
+        let ring = above.iter().rev().find_map(|m| piece(ds, m, area)).and_then(|p| p.ring);
+        let up = match role_end(ds, above, area) {
+            RoleEnd::Tail(tip, open) => Above { tip, by_roles: true, open, pending: None, ring },
+            end => Above { tip: plain_tip(ds, above, area), by_roles: false, open: None, pending: if let RoleEnd::Pending(o) = end { Some(o) } else { None }, ring },
+        };
         let mut out: Vec<Member> = above.to_vec();
         out.extend(below.iter().filter(|m| stop_or_platform(ds.str(m.role))));
         let members: Vec<Member> = below.iter().filter(|m| !stop_or_platform(ds.str(m.role))).copied().collect();
         out.extend(members.iter().filter(|m| matches!(m.prim, Prim::Node(_))));
-        let ways: Vec<Member> = members.iter().filter(|m| matches!(m.prim, Prim::Way(_))).copied().collect();
+        let chained = |m: &Member| matches!(m.prim, Prim::Way(_)) || (!area && matches!(m.prim, Prim::Relation(_)));
+        let ways: Vec<Member> = members.iter().filter(|m| chained(m)).copied().collect();
         let groups: Vec<Vec<Member>> = if area {
             let (inner, outer): (Vec<Member>, Vec<Member>) = ways.into_iter().partition(|m| ds.str(m.role) == "inner");
             vec![outer, inner]
@@ -205,9 +209,9 @@ impl SortMembers {
             vec![ways]
         };
         for g in groups {
-            out.extend(chain_members(ds, g, &after, area));
+            out.extend(chain_members(ds, g, &up, area));
         }
-        out.extend(members.iter().filter(|m| matches!(m.prim, Prim::Relation(_))).copied());
+        out.extend(members.iter().filter(|m| !chained(m) && matches!(m.prim, Prim::Relation(_))).copied());
         out
     }
 
@@ -224,36 +228,149 @@ struct Piece<'a> {
     a: NodeIdx,
     b: NodeIdx,
     ring: Option<&'a [NodeIdx]>,
+    dir: Option<i8>,
 }
 
 impl Piece<'_> {
     fn touches(&self, n: NodeIdx) -> bool {
         self.a == n || self.b == n || self.ring.is_some_and(|r| r.contains(&n))
     }
+
+    fn start(&self) -> NodeIdx {
+        if self.dir == Some(-1) { self.b } else { self.a }
+    }
+
+    fn end(&self) -> NodeIdx {
+        if self.dir == Some(-1) { self.a } else { self.b }
+    }
+
+    fn enters(&self, n: NodeIdx) -> bool {
+        match self.dir {
+            Some(_) => self.start() == n,
+            None => self.touches(n),
+        }
+    }
 }
 
 fn piece<'a>(ds: &'a DataSet, m: &Member, area: bool) -> Option<Piece<'a>> {
-    let Prim::Way(w) = m.prim else { return None };
+    let w = match m.prim {
+        Prim::Way(w) => w,
+        Prim::Relation(r) if !area && ds.is_live(m.prim) => {
+            let s = mapache_core::continuity::route_span(ds, r)?;
+            return Some(Piece { m: *m, a: s.start, b: s.end, ring: None, dir: None });
+        }
+        _ => return None,
+    };
     let n = &ds.way(w).nodes;
     if !ds.is_live(m.prim) || n.len() < 2 {
         return None;
     }
     let (a, b) = (n[0], n[n.len() - 1]);
-    Some(Piece { m: *m, a, b, ring: (a == b && !area).then_some(&n[..]) })
+    let dir = match ds.str(m.role) {
+        "forward" if a != b && !area => Some(1),
+        "backward" if a != b && !area => Some(-1),
+        _ => None,
+    };
+    Some(Piece { m: *m, a, b, ring: (a == b && !area).then_some(&n[..]), dir })
 }
 
 fn exit(rest: &[Piece], p: &Piece, at: NodeIdx) -> NodeIdx {
     match p.ring {
-        Some(r) => rest.iter().find_map(|o| r.iter().copied().find(|&x| x != at && o.touches(x))).unwrap_or(at),
+        Some(r) => rest.iter().find_map(|o| r.iter().copied().find(|&x| x != at && o.enters(x))).unwrap_or(at),
         None if p.a == at => p.b,
         None => p.a,
     }
 }
 
+enum RoleEnd {
+    None,
+    Tail(Vec<NodeIdx>, Option<Open>),
+    Pending(Open),
+}
+
+fn role_end(ds: &DataSet, members: &[Member], area: bool) -> RoleEnd {
+    let pieces: Vec<Piece> = members.iter().filter_map(|m| piece(ds, m, area)).collect();
+    let Some((read, end)) = read_runs(&pieces) else { return RoleEnd::None };
+    if end < pieces.len() {
+        return match read.open.filter(|o| o.back_from.is_none()) {
+            Some(open) if end_of(&pieces[end..], open.on).is_some() => RoleEnd::Pending(open),
+            _ => RoleEnd::None,
+        };
+    }
+    let mut tips = read.tips;
+    for &n in read.passed.iter().rev() {
+        if !tips.contains(&n) {
+            tips.push(n);
+        }
+    }
+    RoleEnd::Tail(tips, read.open)
+}
+
+fn read_runs(pieces: &[Piece]) -> Option<(Walk, usize)> {
+    let mut last: Option<(Walk, usize)> = None;
+    let mut k = 0;
+    while k < pieces.len() {
+        if pieces[k].dir.is_none() {
+            k += 1;
+            continue;
+        }
+        let end = k + pieces[k..].iter().take_while(|p| p.dir.is_some()).count();
+        let next: Vec<NodeIdx> = pieces.get(end).map(|p| vec![p.a, p.b]).unwrap_or_default();
+        let run = role_ways(&pieces[k..end]);
+        let left = last.and_then(|(read, e)| {
+            let l = read.left?;
+            let at = l.at()?;
+            (e < k && end_of(&pieces[e..k], at)? == at).then_some(l)
+        });
+        let read = match &left {
+            Some(l) => walk_on(&run, l, &next),
+            None => walk(&run, &run_from(pieces, k), &next),
+        };
+        last = Some((read, end));
+        k = end;
+    }
+    last
+}
+
+fn end_of(ways: &[Piece], at: NodeIdx) -> Option<NodeIdx> {
+    ways.iter().try_fold(at, |t, p| match p.ring {
+        None if p.a == t => Some(p.b),
+        None if p.b == t => Some(p.a),
+        _ => None,
+    })
+}
+
+fn role_ways(pieces: &[Piece]) -> Vec<RoleWay> {
+    pieces.iter().map(|p| RoleWay { start: p.start(), end: p.end() }).collect()
+}
+
+fn run_from(pieces: &[Piece], k: usize) -> Vec<NodeIdx> {
+    let first = &pieces[k];
+    match k.checked_sub(1).map(|k| &pieces[k]) {
+        Some(Piece { ring: Some(r), .. }) => r.to_vec(),
+        Some(p) => [p.a, p.b].into_iter().filter(|&x| x == first.start() || x == first.end()).collect(),
+        None => Vec::new(),
+    }
+}
+
 fn chain_tip(ds: &DataSet, members: &[Member], area: bool) -> Vec<NodeIdx> {
+    match role_end(ds, members, area) {
+        RoleEnd::Tail(tips, _) => tips,
+        _ => plain_tip(ds, members, area),
+    }
+}
+
+fn plain_tip(ds: &DataSet, members: &[Member], area: bool) -> Vec<NodeIdx> {
     let mut ways = members.iter().rev().filter_map(|m| piece(ds, m, area));
     let Some(last) = ways.next() else { return Vec::new() };
     let before = ways.next();
+    if let Some(p) = before.as_ref().filter(|p| p.m.prim == last.m.prim && last.ring.is_none()) {
+        return match ways.next() {
+            Some(c) if c.touches(p.a) && !c.touches(p.b) => vec![p.a],
+            Some(c) if c.touches(p.b) && !c.touches(p.a) => vec![p.b],
+            _ => vec![p.a, p.b],
+        };
+    }
     if let Some(r) = last.ring {
         let out: Vec<NodeIdx> = r.iter().copied().filter(|&x| !before.as_ref().is_some_and(|p| p.touches(x))).collect();
         return if out.is_empty() { r.to_vec() } else { out };
@@ -265,15 +382,50 @@ fn chain_tip(ds: &DataSet, members: &[Member], area: bool) -> Vec<NodeIdx> {
     }
 }
 
-fn chain_members(ds: &DataSet, ways: Vec<Member>, after: &[NodeIdx], area: bool) -> Vec<Member> {
+#[derive(Default)]
+struct Above<'a> {
+    tip: Vec<NodeIdx>,
+    by_roles: bool,
+    open: Option<Open>,
+    pending: Option<Open>,
+    ring: Option<&'a [NodeIdx]>,
+}
+
+fn chain_members<'a>(ds: &'a DataSet, ways: Vec<Member>, above: &Above<'a>, area: bool) -> Vec<Member> {
     let mut rest: Vec<Piece> = ways.iter().filter_map(|m| piece(ds, m, area)).collect();
     let usable: Vec<Member> = rest.iter().map(|p| p.m).collect();
     let mut out = Vec::with_capacity(ways.len());
     let mut go_on = None;
-    if let Some(i) = rest.iter().position(|o| after.iter().any(|&n| o.touches(n))) {
+    let mut home: Option<Vec<NodeIdx>> = None;
+    let mut wait: Option<(Vec<NodeIdx>, usize)> = None;
+    let mut last_ring: Option<&[NodeIdx]> = None;
+    let mut passed: Vec<NodeIdx> = Vec::new();
+    let mut pending = above.pending.clone();
+    let enters = |rest: &[Piece], n: NodeIdx| rest.iter().position(|o| o.enters(n)).map(|i| (i, n));
+    let first_on = |rest: &[Piece]| match above.by_roles {
+        true => above.tip.iter().find_map(|&n| enters(rest, n)),
+        false => rest.iter().position(|o| above.tip.iter().any(|&n| o.enters(n))).map(|i| (i, *above.tip.iter().find(|&&n| rest[i].enters(n)).expect("enters at one"))),
+    };
+    let resume = above.open.clone().or_else(|| pending.take_if(|o| above.tip.first() == Some(&o.on)));
+    if let Some(o) = &resume {
+        go_on = Some(o.on);
+        match o.back_from {
+            Some(b) => {
+                if let Some(path) = back_path(&rest, b, &o.home) {
+                    place(&mut rest, &mut out, &path, false);
+                }
+            }
+            None => home = Some(o.home.clone()),
+        }
+        passed.clone_from(&o.passed);
+    } else if let Some((i, at)) = first_on(&rest) {
         let first = rest.remove(i);
-        let at = after.iter().copied().find(|&n| first.touches(n)).expect("touches one");
         go_on = Some(exit(&rest, &first, at));
+        if first.dir.is_some() {
+            home = Some(above.ring.map_or_else(|| vec![at], <[NodeIdx]>::to_vec));
+            passed = vec![at, first.end()];
+        }
+        last_ring = first.ring;
         out.push(first.m);
     }
     while !rest.is_empty() || go_on.is_some() {
@@ -289,21 +441,161 @@ fn chain_members(ds: &DataSet, ways: Vec<Member>, after: &[NodeIdx], area: bool)
                 let touched = |n| rest.iter().any(|o| o.touches(n));
                 let tip = match first.ring {
                     Some(_) => exit(&rest, &first, first.a),
+                    _ if first.dir.is_some() => first.end(),
                     None if touched(first.a) && !touched(first.b) => first.a,
                     None => first.b,
                 };
+                if first.dir.is_some() {
+                    home = Some(vec![first.start()]);
+                    passed = vec![first.start(), first.end()];
+                }
+                last_ring = first.ring;
                 out.push(first.m);
                 tip
             }
         };
-        while let Some(i) = rest.iter().position(|o| o.touches(tip)) {
+        if home.is_none()
+            && let Some(o) = pending.take_if(|o| o.on == tip)
+        {
+            home = Some(o.home);
+            passed = o.passed;
+        }
+        let pick = |rest: &[Piece], tip: NodeIdx, homes: &[&Vec<NodeIdx>]| rest.iter().position(|o| o.enters(tip) && !(o.dir.is_some() && homes.iter().any(|h| h.contains(&o.end()))));
+        loop {
+            if let Some(h) = home.clone()
+                && let Some(path) = back_path(&rest, tip, &h)
+            {
+                let other = rest.iter().enumerate().any(|(i, o)| !path.contains(&i) && o.enters(tip));
+                let later = wait.is_none() && h.len() == 1 && rest.iter().enumerate().any(|(i, o)| !path.contains(&i) && o.touches(h[0]));
+                if !other {
+                    let end = rest[*path.last().expect("a way back")].end();
+                    let inner: Vec<NodeIdx> = path[..path.len() - 1].iter().map(|&i| rest[i].end()).collect();
+                    let left: Vec<&Piece> = rest.iter().enumerate().filter(|(i, _)| !path.contains(i)).map(|(_, o)| o).collect();
+                    if (left.is_empty() || left.iter().any(|o| o.touches(end))) && !left.iter().any(|o| inner.iter().any(|&x| o.touches(x))) {
+                        home = None;
+                        tip = place(&mut rest, &mut out, &path, false);
+                        continue;
+                    }
+                } else if !later {
+                    home = None;
+                    place(&mut rest, &mut out, &path, true);
+                    continue;
+                } else {
+                    home = None;
+                    wait = Some((h, out.len()));
+                }
+            }
+            let waiting: Vec<&Vec<NodeIdx>> = wait.iter().map(|(h, _)| h).collect();
+            let homes: Vec<&Vec<NodeIdx>> = home.iter().chain(waiting.iter().copied()).collect();
+            let mut i = pick(&rest, tip, &homes);
+            if let Some(h) = home.clone()
+                && !i.is_some_and(|i| rest[i].dir.is_some())
+            {
+                let mut stop = vec![tip];
+                if let Some(r) = i.and_then(|i| rest[i].ring) {
+                    stop.extend_from_slice(r);
+                }
+                lane_back(&mut rest, &mut out, &h, &stop);
+                home = None;
+                i = pick(&rest, tip, &waiting);
+                if i.is_none()
+                    && let Some(&n) = passed.iter().rev().find(|&&n| n != tip && rest.iter().any(|o| o.enters(n)))
+                {
+                    tip = n;
+                    i = pick(&rest, tip, &waiting);
+                }
+            }
+            if i.is_none()
+                && let Some((h, at)) = wait.clone()
+            {
+                wait = None;
+                match back_path(&rest, tip, &h) {
+                    Some(path) => tip = place(&mut rest, &mut out, &path, false),
+                    None => {
+                        let mut lane = Vec::new();
+                        lane_back(&mut rest, &mut lane, &h, &[]);
+                        out.splice(at..at, lane);
+                    }
+                }
+                i = pick(&rest, tip, &[]);
+            }
+            let Some(i) = i else { break };
             let next = rest.remove(i);
+            if next.dir.is_some() && home.is_none() {
+                home = Some(match last_ring {
+                    Some(r) => r.to_vec(),
+                    None => vec![tip],
+                });
+                passed = vec![tip];
+            }
             tip = exit(&rest, &next, tip);
+            passed.push(tip);
+            last_ring = next.ring;
             out.push(next.m);
         }
     }
     out.extend(ways.into_iter().filter(|m| !usable.contains(m)));
     out
+}
+
+fn lane_back(rest: &mut Vec<Piece>, out: &mut Vec<Member>, home: &[NodeIdx], stop: &[NodeIdx]) {
+    let mut to: Option<NodeIdx> = None;
+    while !to.is_some_and(|t| stop.contains(&t))
+        && let Some(i) = rest.iter().position(|o| o.dir.is_some() && to.map_or(home.contains(&o.end()), |t| o.end() == t))
+    {
+        let p = rest.remove(i);
+        to = Some(p.start());
+        out.push(p.m);
+    }
+}
+
+fn back_path(rest: &[Piece], from: NodeIdx, home: &[NodeIdx]) -> Option<Vec<usize>> {
+    if !rest.iter().any(|o| o.dir.is_some() && home.contains(&o.end())) {
+        return None;
+    }
+    let mut by_start: rustc_hash::FxHashMap<NodeIdx, Vec<usize>> = Default::default();
+    for (i, o) in rest.iter().enumerate().filter(|(_, o)| o.dir.is_some()) {
+        by_start.entry(o.start()).or_default().push(i);
+    }
+    let mut came: rustc_hash::FxHashMap<NodeIdx, (NodeIdx, usize)> = Default::default();
+    let mut queue = std::collections::VecDeque::from([from]);
+    while let Some(at) = queue.pop_front() {
+        for &i in by_start.get(&at).into_iter().flatten() {
+            let end = rest[i].end();
+            if home.contains(&end) {
+                let mut path = vec![i];
+                let mut n = at;
+                while n != from {
+                    let (before, k) = came[&n];
+                    path.push(k);
+                    n = before;
+                }
+                path.reverse();
+                return Some(path);
+            }
+            if end != from && !came.contains_key(&end) {
+                came.insert(end, (at, i));
+                queue.push_back(end);
+            }
+        }
+    }
+    None
+}
+
+fn place(rest: &mut Vec<Piece>, out: &mut Vec<Member>, path: &[usize], from_home: bool) -> NodeIdx {
+    let pieces: Vec<(Member, NodeIdx)> = path.iter().map(|&i| (rest[i].m, rest[i].end())).collect();
+    let mut gone: Vec<usize> = path.to_vec();
+    gone.sort_unstable_by(|a, b| b.cmp(a));
+    for i in gone {
+        rest.remove(i);
+    }
+    let end = pieces.last().expect("a way back").1;
+    if from_home {
+        out.extend(pieces.iter().rev().map(|p| p.0));
+    } else {
+        out.extend(pieces.iter().map(|p| p.0));
+    }
+    end
 }
 
 impl Tool for SortMembers {
@@ -359,7 +651,7 @@ pub fn connect_at(ds: &DataSet, r: RelIdx, new: &[Prim]) -> (Option<usize>, Vec<
     if !members.iter().all(|m| piece(ds, m, false).is_some_and(|p| p.ring.is_none())) {
         return given;
     }
-    let chained = chain_members(ds, members, &[], false);
+    let chained = chain_members(ds, members, &Above::default(), false);
     let ps: Vec<Piece> = chained.iter().filter_map(|m| piece(ds, m, false)).collect();
     let (first, mut last) = match ps.get(1) {
         Some(next) if next.touches(ps[0].b) => (ps[0].a, ps[0].b),
@@ -541,6 +833,103 @@ mod tests {
         assert!(order == [into, ring, out] || order == [out, ring, into], "{order:?}");
         assert!(SortMembers.check(&ds, &[Prim::Relation(r2)]).unwrap_err().contains("already"));
         assert!(SortMembers.run(&mut ds, &[Prim::Relation(r2)], &serde_json::json!({ "from": 2 })).err().is_some_and(|e| e.contains("already")));
+    }
+
+    #[test]
+    fn a_superroutes_routes_sort_by_their_ends() {
+        let mut b = B::new();
+        let p: Vec<NodeIdx> = (0..6).map(|i| b.point(0.0, i as f64 * 0.001)).collect();
+        let route = |b: &mut B, ways: &[(usize, usize)]| {
+            let ws: Vec<(Prim, &str)> = ways.iter().map(|&(x, y)| (w(b.way(&[p[x], p[y]], &[])), "")).collect();
+            Prim::Relation(b.rel(&ws, &[("type", "route"), ("route", "hiking")]))
+        };
+        let a = route(&mut b, &[(0, 1), (1, 2)]);
+        let bb = route(&mut b, &[(4, 3), (3, 2)]);
+        let c = route(&mut b, &[(4, 5)]);
+        let site = Prim::Relation(b.rel(&[(c, "")], &[("type", "site")]));
+        let sup = [("type", "superroute"), ("route", "hiking")];
+        let r = b.rel(&[(c, ""), (site, ""), (a, ""), (bb, "")], &sup);
+        let r2 = b.rel(&[(a, ""), (c, ""), (bb, "")], &sup);
+        let mut ds = b.done();
+        let run = SortMembers.run(&mut ds, &[Prim::Relation(r)], &Value::Null).unwrap();
+        ds.apply_all(run.command.edits);
+        let order: Vec<Prim> = ds.relation(r).members.iter().map(|m| m.prim).collect();
+        assert!(order == [a, bb, c, site] || order == [c, bb, a, site], "{order:?}");
+        let run = SortMembers.run(&mut ds, &[Prim::Relation(r2)], &serde_json::json!({ "from": 1 })).unwrap();
+        ds.apply_all(run.command.edits);
+        assert_eq!(ds.relation(r2).members.iter().map(|m| m.prim).collect::<Vec<_>>(), [a, bb, c]);
+    }
+
+    #[test]
+    fn members_sort_keeps_split_sections() {
+        let mut b = B::new();
+        let [s0, n, r1, r2, r3, r4, sn, e] = [(0.004, 0.0), (0.003, 0.0), (0.002, 0.0), (0.002, 0.0005), (0.001, 0.0), (0.0015, -0.0005), (0.0, 0.0), (-0.001, 0.0)].map(|(lat, lon)| b.point(lat, lon));
+        let a = w(b.way(&[s0, n], &[]));
+        let down = w(b.way(&[n, r1], &[]));
+        let up = w(b.way(&[r2, n], &[]));
+        let ring = w(b.way(&[r1, r2, r3, r4, r1], &[("junction", "roundabout")]));
+        let to_s = w(b.way(&[r3, sn], &[]));
+        let from_s = w(b.way(&[sn, r4], &[]));
+        let on = w(b.way(&[sn, e], &[]));
+        let mapped = [(a, ""), (down, "forward"), (up, "forward"), (ring, ""), (to_s, "forward"), (from_s, "forward"), (on, "")];
+        let shuffled = [mapped[6], mapped[2], mapped[5], mapped[0], mapped[3], mapped[4], mapped[1]];
+        let r = b.rel(&shuffled, &[("type", "route"), ("route", "hiking")]);
+        let r2 = b.rel(&mapped, &[("type", "route"), ("route", "hiking")]);
+        let mut ds = b.done();
+        let run = SortMembers.run(&mut ds, &[Prim::Relation(r)], &Value::Null).unwrap();
+        ds.apply_all(run.command.edits);
+        let order: Vec<Prim> = ds.relation(r).members.iter().map(|m| m.prim).collect();
+        let reversed = [on, from_s, to_s, ring, up, down, a];
+        assert!(order == mapped.map(|(p, _)| p) || order == reversed, "{order:?}");
+        assert!(SortMembers.check(&ds, &[Prim::Relation(r2)]).unwrap_err().contains("already"));
+        let mut b = B::new();
+        let [p0, p1, p2, p3, p4] = [(0.0, 0.0), (0.0, 0.001), (0.0, 0.002), (0.0005, 0.0015), (0.0, 0.003)].map(|(lat, lon)| b.point(lat, lon));
+        let a = w(b.way(&[p0, p1], &[]));
+        let out = w(b.way(&[p2, p1], &[]));
+        let back = w(b.way(&[p1, p3, p2], &[]));
+        let on = w(b.way(&[p2, p4], &[]));
+        let r = b.rel(&[(on, ""), (back, "backward"), (a, ""), (out, "backward")], &[("type", "route"), ("route", "bicycle")]);
+        let ds = b.done();
+        let order: Vec<Prim> = SortMembers::sorted(&ds, r, 0).iter().map(|m| m.prim).collect();
+        assert!(order == [a, out, back, on] || order == [on, back, out, a], "{order:?}");
+    }
+
+    #[test]
+    fn members_sort_splits_in_order_already_as_they_are() {
+        let mut b = B::new();
+        let p: Vec<NodeIdx> = (0..10).map(|i| b.point(0.0, i as f64 * 0.001)).collect();
+        let wy = |b: &mut B, nodes: &[usize]| w(b.way(&nodes.iter().map(|&i| p[i]).collect::<Vec<_>>(), &[]));
+        let a = wy(&mut b, &[0, 1]);
+        let down = wy(&mut b, &[1, 2]);
+        let up = wy(&mut b, &[3, 1]);
+        let ring = wy(&mut b, &[2, 3, 4, 5, 2]);
+        let to_s = wy(&mut b, &[4, 6]);
+        let from_s = wy(&mut b, &[6, 5]);
+        let on = wy(&mut b, &[7, 6]);
+        let issue = b.rel(&[(a, ""), (down, "forward"), (up, "forward"), (ring, ""), (to_s, "forward"), (from_s, "forward"), (on, "")], &[("type", "route")]);
+        let w0 = wy(&mut b, &[0, 1]);
+        let f = wy(&mut b, &[1, 2]);
+        let w2 = wy(&mut b, &[2, 3]);
+        let f_back = wy(&mut b, &[2, 8, 1]);
+        let out_and_back = b.rel(&[(w0, ""), (f, "forward"), (w2, ""), (w2, ""), (f_back, "forward"), (w0, "")], &[("type", "route")]);
+        let o1 = wy(&mut b, &[1, 2]);
+        let b1 = wy(&mut b, &[2, 8, 1]);
+        let o2 = wy(&mut b, &[2, 3]);
+        let b2 = wy(&mut b, &[3, 9, 2]);
+        let on3 = wy(&mut b, &[3, 4]);
+        let two = b.rel(&[(a, ""), (o1, "forward"), (b1, "forward"), (o2, "forward"), (b2, "forward"), (on3, "")], &[("type", "route")]);
+        let c = wy(&mut b, &[4, 6]);
+        let on2 = wy(&mut b, &[2, 4]);
+        let late = b.rel(&[(a, ""), (o1, "forward"), (b1, "forward"), (c, ""), (on2, "")], &[("type", "route")]);
+        let ds = b.done();
+        for r in [issue, out_and_back, two] {
+            let members = &ds.relation(r).members;
+            for from in 0..members.len() {
+                assert_eq!(&SortMembers::sorted(&ds, r, from), members, "relation {r:?}, sorted from {from}");
+            }
+        }
+        let order: Vec<Prim> = SortMembers::sorted(&ds, late, 3).iter().map(|m| m.prim).collect();
+        assert_eq!(order, [a, o1, b1, on2, c]);
     }
 
     #[test]

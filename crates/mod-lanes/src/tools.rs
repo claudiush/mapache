@@ -14,7 +14,7 @@ impl Tool for SetLanes {
             id: "lanes_set",
             icon: "arrow-up-down",
             name: "Set a road's lanes",
-            description: "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)",
+            description: "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)",
             category: Category::Panel,
             shortcut: None,
             params: vec![],
@@ -40,6 +40,28 @@ impl Tool for SetLanes {
             (_, d) => return Err(format!("direction must be forward, backward or both_ways, not {d}")),
         };
         match key {
+            "total" => {
+                if l.tagged {
+                    return Err("The road's lanes are mapped: set them each way".into());
+                }
+                let n: usize = value.ok_or("missing \"value\"")?.parse().map_err(|_| "the count must be a number".to_string())?;
+                if n == 0 || n > MAX {
+                    return Err(format!("from 1 to {MAX} lanes"));
+                }
+                l.forward.clear();
+                l.backward.clear();
+                l.both_ways = 0;
+                if l.oneway != 0 {
+                    l.dir_mut(dir).resize(n, tags::Lane::default());
+                } else if n == 1 {
+                    l.both_ways = 1;
+                } else {
+                    l.forward.resize(n.div_ceil(2), tags::Lane::default());
+                    l.backward.resize(n / 2, tags::Lane::default());
+                    l.split_guessed = n % 2 == 1;
+                }
+                l.tagged = true;
+            }
             "count" => {
                 let n: usize = value.ok_or("missing \"value\"")?.parse().map_err(|_| "the count must be a number".to_string())?;
                 if dir == "both_ways" {
@@ -716,6 +738,23 @@ mod tests {
         set(&mut ds, json!({ "way": "w100", "direction": "forward", "key": "turns", "lane": 0, "value": null })).unwrap();
         assert!(!lane_tags(&ds, w).iter().any(|t| t.starts_with("turn:lanes:forward")));
         assert!(lane_tags(&ds, w).contains(&"turn:lanes:both_ways=left".to_string()));
+    }
+
+    #[test]
+    fn total_for_a_road_not_mapped() {
+        let (mut ds, w) = road(&[("highway", "residential")]);
+        set(&mut ds, json!({ "way": "w100", "key": "total", "value": "2" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=2"]);
+        let l = tags::read(&ds, w);
+        assert_eq!((l.forward.len(), l.backward.len()), (1, 1));
+        assert!(set(&mut ds, json!({ "way": "w100", "key": "total", "value": "3" })).is_err());
+        let (mut ds, w) = road(&[("highway", "residential"), ("oneway", "yes")]);
+        set(&mut ds, json!({ "way": "w100", "key": "total", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=1"]);
+        let (mut ds, w) = road(&[("highway", "residential")]);
+        set(&mut ds, json!({ "way": "w100", "key": "total", "value": "1" })).unwrap();
+        assert_eq!(lane_tags(&ds, w), ["lanes=1"]);
+        assert!(tags::read(&ds, w).shared());
     }
 
     #[test]

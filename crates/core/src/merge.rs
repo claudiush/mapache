@@ -439,24 +439,34 @@ impl DataSet {
         out
     }
 
+    pub fn holds_routes(&self, r: RelIdx) -> bool {
+        matches!(self.tag(Prim::Relation(r), "type"), Some("route_master" | "superroute"))
+    }
+
     pub fn members_to_download(&self, r: RelIdx) -> (Vec<OsmId>, Vec<OsmId>) {
         let mut ids = self.missing_members(r);
         let mut seen: rustc_hash::FxHashSet<OsmId> = ids.iter().copied().collect();
         let mut then = Vec::new();
-        if self.tag(Prim::Relation(r), "type") == Some("route_master") {
-            for m in &self.relation(r).members {
+        let mut looked = rustc_hash::FxHashSet::from_iter([r]);
+        let mut todo = vec![r];
+        while let Some(q) = todo.pop() {
+            if !self.holds_routes(q) {
+                continue;
+            }
+            for m in &self.relation(q).members {
                 let Prim::Relation(route) = m.prim else { continue };
                 if self.meta(m.prim).is_incomplete() {
                     let id = self.osm_id(m.prim);
                     if id.id > 0 && !then.contains(&id) {
                         then.push(id);
                     }
-                } else if self.meta(m.prim).is_live() {
+                } else if self.meta(m.prim).is_live() && looked.insert(route) {
                     for id in self.missing_members(route) {
                         if seen.insert(id) {
                             ids.push(id);
                         }
                     }
+                    todo.push(route);
                 }
             }
         }
@@ -667,6 +677,25 @@ mod tests {
         assert_eq!((ids(now), ids(then)), (vec!["r21".to_string(), "w10".into()], vec!["r21".to_string()]));
         let (now, then) = ds.members_to_download(other);
         assert_eq!((ids(now), then.len()), (vec!["r21".to_string()], 0));
+    }
+
+    #[test]
+    fn a_superroutes_routes_come_whole_all_the_way_down() {
+        let mut ds = DataSet::new();
+        let m = |id| Meta { id, version: 1, ..Default::default() };
+        let role = ds.intern("");
+        let half = ds.load_way_ref(10);
+        let route = ds.make_tags([("type", "route")]);
+        let loaded = ds.load_relation(m(20), route, vec![Member { prim: Prim::Way(half), role }]);
+        let unloaded = ds.load_relation_ref(21);
+        let sup = ds.make_tags([("type", "superroute")]);
+        let inner = ds.load_relation(m(30), sup.clone(), vec![Member { prim: Prim::Relation(loaded), role }, Member { prim: Prim::Relation(unloaded), role }]);
+        let top = ds.load_relation_ref(40);
+        ds.load_relation(m(40), sup, vec![Member { prim: Prim::Relation(inner), role }, Member { prim: Prim::Relation(top), role }]);
+        ds.finish_load();
+        let ids = |v: Vec<OsmId>| v.iter().map(|i| i.to_string()).collect::<Vec<_>>();
+        let (now, then) = ds.members_to_download(top);
+        assert_eq!((ids(now), ids(then)), (vec!["r21".to_string(), "w10".into()], vec!["r21".to_string()]));
     }
 
     #[test]

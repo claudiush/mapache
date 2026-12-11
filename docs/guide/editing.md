@@ -182,7 +182,8 @@ See [Keyboard shortcuts](shortcuts.md) for the complete reference.
   each with its type. Before downloading, Mapache shows what it parsed
   and lets you include:
   - Relation members, plus **Sublevels of member relations** (`∞` fetches
-    every nested level of a relation of relations).
+    every nested level of a relation of relations). A superroute's or a
+    route master's routes come whole even without sublevels.
   - Parent ways and relations that reference those objects.
   - Putting the result in a new layer.
 
@@ -283,13 +284,22 @@ Selecting a relation lists its members in the right panel:
   a route continues onto an unsplit way, with a button to split it
   there). Hovering either side of a gap draws a dashed red line on the
   map; clicking a warning above the list jumps to the next issue.
+  Where a route splits into ways with the `forward` or `backward` role,
+  going one way along some and coming back along others, the bar shows
+  two lanes that part and meet again; a way the route goes along against
+  its role gets an orange arrow and a button to change the role.
+  In a superroute, each downloaded route is a row of the bar, joined to
+  its neighbors by where it starts and ends; one with breaks of its own
+  gets an orange ring, and clicking it offers to open that route.
 - **Sort and reverse**: the **Sort** icon in the Members header orders
   the whole relation, or right-click a member for **Sort from here**
   (keeps earlier members fixed and orders the rest — useful when a route
-  crosses itself). The **Reverse** icon beside it flips the member order
-  while keeping route stops at the front and preserving roles. When
-  members aren't downloaded, a yellow download icon with their number
-  fetches them.
+  crosses itself). In a superroute, its downloaded routes are ordered
+  the same way, each after the one it starts from. The **Reverse** icon
+  beside it flips the member order while keeping route stops at the
+  front and preserving roles. When members aren't downloaded, a yellow
+  download icon with their number fetches them; for a superroute or a
+  route master, its routes come whole, with their ways.
 - **Multi-member editing**: click members with `⇧` (range) or
   `Ctrl` / `⌘` (toggle); selected members highlight in amber on the map.
   The toolbar above the list moves them up/down or to the top/bottom,

@@ -16,6 +16,28 @@ likely typos, duplicate nodes, unclosed areas, untagged objects, and
 values that don't fit their field (such as an invalid Panoramax photo
 ID).
 
+A route you touch (hiking, cycling, bus…) is compared with how it was
+before your edits. When a way you moved, shortened or split, or a member
+you removed or moved, leaves two of its ways apart where they joined
+before, the tab warns *Route broken by your edits* and says where: the
+gap in meters between the two ways, a way that now starts or ends in the
+middle of another, ways that now lead nowhere. Gaps the route already
+had are not reported, nor its members that aren't downloaded: routes are
+often mapped or downloaded incomplete. Undoing the edit takes the
+warning away. The relation's members list shows every break, old or
+new, in its continuity column. A superroute (a long route made of
+routes) is checked the same way, between its routes: one that no longer
+starts where the one before it ends is a gap. A route tagged
+`roundtrip=yes` whose way back doesn't reach where it started gets the
+warning *Round trip that doesn't close*, with the distance between its
+two ends; only when the route is all downloaded and has no gaps, since
+a gap already explains it. A route along a way closed to it gets *Route
+along a way closed to it*: a bicycle route on a way with `bicycle=no`,
+or with `access=no` and nothing more specific for bicycles; the same for
+walking, horse and bus routes. Only `no` counts (`bicycle=dismount`
+or `private` don't), and not where access changes with the time
+(`:conditional`).
+
 Click any issue to frame it on the map. **Fix** repairs it as an
 undoable edit. Click the eye icon to ignore a warning (right-click to
 ignore all warnings of that type, or disable the underlying check or

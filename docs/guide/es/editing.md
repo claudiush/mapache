@@ -199,7 +199,8 @@ ambos editores. Consulta la referencia completa en
   interpretado y te permite incluir:
   - Los miembros de las relaciones, junto con **Subniveles de las
     relaciones miembro** (`∞` descarga todos los niveles de una relación
-    de relaciones).
+    de relaciones). Las rutas de una superruta o de una ruta maestra
+    llegan completas aunque no elijas subniveles.
   - Las vías y relaciones padre que usan esos objetos.
   - Guardar el resultado en una capa nueva.
 
@@ -307,14 +308,24 @@ Al seleccionar una relación, sus miembros aparecen en el panel derecho:
   continúa por una vía sin dividir ahí, con un botón para dividirla). Al
   pasar el puntero por cualquier extremo de un hueco se dibuja una línea
   roja discontinua en el mapa; al hacer clic en un aviso sobre la lista
-  saltas al siguiente problema.
+  saltas al siguiente problema. Donde una ruta se divide en vías con el
+  rol `forward` o `backward`, de ida por unas y de vuelta por otras, la
+  línea muestra dos carriles que se separan y vuelven a juntarse; una vía
+  que la ruta recorre en contra de su rol lleva una flecha naranja y un
+  botón para cambiar el rol. En una superruta, cada ruta descargada es
+  una fila de la línea, unida a las de al lado por donde empieza y
+  termina; si tiene cortes propios lleva un anillo naranja, y al hacer
+  clic en él puedes abrir esa ruta.
 - **Ordenar e invertir**: el icono **Ordenar** de la cabecera de
   Miembros ordena toda la relación, o haz clic derecho en un miembro
   para **Ordenar desde aquí** (mantiene fijos los anteriores y ordena el
-  resto, útil cuando una ruta se cruza consigo misma). El icono
-  **Invertir**, a su lado, da la vuelta al orden manteniendo las paradas
-  delante y conservando los roles. Si faltan miembros por descargar, un
-  icono de descarga amarillo con su número los descarga.
+  resto, útil cuando una ruta se cruza consigo misma). En una superruta,
+  sus rutas descargadas se ordenan igual, cada una después de aquella
+  desde la que sale. El icono **Invertir**, a su lado, da la vuelta al
+  orden manteniendo las paradas delante y conservando los roles. Si
+  faltan miembros por descargar, un icono de descarga amarillo con su
+  número los descarga; en una superruta o una ruta maestra (route
+  master), sus rutas llegan completas, con sus vías.
 - **Editar varios miembros**: selecciona varios en la lista con `Mayús`
   (rango) o `Ctrl` / `⌘` (añadir o quitar); se resaltan en ámbar sobre
   el mapa. La barra superior permite subirlos o bajarlos, llevarlos al

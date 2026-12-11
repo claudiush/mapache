@@ -32,7 +32,10 @@ its direction arrows on the map):
   is shared too. Check **Center turn lane** to add a
   shared center lane (`lanes:both_ways=1` with
   `turn:lanes:both_ways=left`, or `right` in left-hand traffic). Roads
-  without lane tags show **not set** until you set a number; down to `0`,
+  without lane tags have a hatched diagram with **Add lanes** in it,
+  which sets the usual count (two on a two-way road, one each way; one
+  on a one-way road), and their counts show **not set** until you set a
+  number; down to `0`,
   the count is removed again (Mapache never writes `lanes=0`: an
   unmarked road is said with **Lane markings**).
 - **Per-lane attributes**: **click a lane** to edit its turn arrows,

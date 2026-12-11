@@ -2223,7 +2223,7 @@ impl Editor {
                 let l = self.layer().ok_or("no layer")?;
                 let changes = l.ds.changes();
                 let r = crate::review::review(&l.ds, &self.presets, &changes);
-                let issues = mapache_validator::validate(&l.ds, mapache_validator::Scope::Changes);
+                let issues = mapache_validator::validate_since(&l.ds, mapache_validator::Scope::Changes, Some(&l.history));
                 let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
                 v["issues"] = mapache_validator::to_json(&l.ds, &issues);
                 if let Some((task, outside)) = self.task_check() {

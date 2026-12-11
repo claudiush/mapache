@@ -350,9 +350,6 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
     let shared = p.tagged && p.oneway == 0 && nf + nb == 0 && nc == 1;
     let park = [0, 1].map(|i| park_code(p.parking[i].kind.as_deref(), p.parking[i].orientation.as_deref()));
     let strips = strips(p.oneway, nf, nb, nc, &p.cycle, park, p.left_hand);
-    if !p.tagged {
-        ui.label(crate::theme::hint(tr("Not mapped yet: set how many lanes it has below.")));
-    }
     if p.left_hand {
         ui.label(crate::theme::hint(tr("Traffic drives on the left here.")));
     }
@@ -472,6 +469,15 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, crate::ui::diagram::asphalt(ui));
+    if !p.tagged {
+        let hatch = egui::Stroke::new(1.0, crate::ui::diagram::marking_white().gamma_multiply(0.15));
+        let step = 10.0;
+        let mut x = rect.left() - rect.height();
+        while x < rect.right() {
+            painter.line_segment([egui::pos2(x, rect.bottom()), egui::pos2(x + rect.height(), rect.top())], hatch);
+            x += step;
+        }
+    }
     let unit = rect.width() / strips.iter().map(|s| s.width(&metres_of, p.lane_width)).sum::<f32>().max(1.0);
     let white = crate::ui::diagram::marking_white();
     let yellow = crate::ui::diagram::marking_yellow();
@@ -578,6 +584,15 @@ pub fn show(ui: &mut egui::Ui, p: &LanesPanel, ds: &mapache_core::DataSet, summa
         };
         if resp.on_hover_text(tip).clicked() && dir != "both_ways" {
             pick = if picked { None } else { Some((dir.to_string(), index)) };
+        }
+    }
+    if !p.tagged {
+        let size = Vec2::new((rect.width() * 0.5).max(ui.spacing().combo_width), ui.spacing().interact_size.y);
+        let mut over = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_center_size(rect.center(), size)).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
+        let add = over.add(egui::Button::new(icons::with("plus", tr("Add lanes"))));
+        if add.clicked() {
+            let total = if p.oneway == 0 { "2" } else { "1" };
+            out.push(ActionCall::new(&p.action, json!({ "way": p.way, "key": "total", "value": total })));
         }
     }
 

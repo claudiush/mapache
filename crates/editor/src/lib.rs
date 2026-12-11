@@ -834,7 +834,7 @@ impl Editor {
     pub fn validate(&mut self, scope: mapache_validator::Scope) -> &[mapache_validator::Issue] {
         let (issues, hidden, key) = match self.layer() {
             Some(l) => {
-                let mut found = mapache_validator::validate(&l.ds, scope);
+                let mut found = mapache_validator::validate_since(&l.ds, scope, Some(&l.history));
                 let before = found.len();
                 found.retain(|i| i.severity == mapache_validator::Severity::Error || !is_ignored(&l.ds, &self.ignored, i));
                 let hidden = before - found.len();

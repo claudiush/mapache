@@ -113,6 +113,9 @@ pub const BUILTIN: &[(&str, &str)] = &[
     ("multipolygon_unclosed", "Multipolygon ring not closed"),
     ("multipolygon_inner_outside", "Inner ring outside the area"),
     ("multipolygon_untagged", "Multipolygon without area tags"),
+    ("route_broken", "Route broken by your edits"),
+    ("roundtrip_open", "Round trip that doesn't close"),
+    ("route_access_no", "Route along a way closed to it"),
 ];
 
 pub fn module_catalog() -> Vec<(&'static str, &'static str)> {
@@ -217,6 +220,11 @@ fn delete_fix() -> Option<Fix> {
 }
 
 pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
+    validate_since(ds, scope, None)
+}
+
+pub fn validate_since(ds: &DataSet, scope: Scope, before: Option<&mapache_core::History>) -> Vec<Issue> {
+    let originals = before.filter(|h| h.can_undo()).map(mapache_core::History::originals).filter(|o| !o.is_empty());
     let objects: Vec<Prim> = match scope {
         Scope::Changes => {
             let c = ds.changes();
@@ -228,6 +236,14 @@ pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
                 if let Prim::Node(n) = p {
                     for w in ds.parent_ways(n) {
                         add(Prim::Way(w));
+                    }
+                }
+            }
+            let mut up: Vec<Prim> = parents.iter().copied().chain(v.iter().copied().filter(|p| matches!(p, Prim::Relation(_)))).collect();
+            while let Some(q) = up.pop() {
+                for &r in ds.relations_of(q) {
+                    if parents.insert(Prim::Relation(r)) {
+                        up.push(Prim::Relation(r));
                     }
                 }
             }
@@ -243,21 +259,21 @@ pub fn validate(ds: &DataSet, scope: Scope) -> Vec<Issue> {
             .filter(|&p| ds.is_live(p))
             .collect(),
     };
-    run(ds, objects, scope, false)
+    run(ds, objects, scope, false, originals.as_ref())
 }
 
 pub fn validate_objects(ds: &DataSet, objects: &[Prim]) -> Vec<Issue> {
-    run(ds, objects.iter().copied().filter(|&p| ds.is_live(p)).collect(), Scope::All, false)
+    run(ds, objects.iter().copied().filter(|&p| ds.is_live(p)).collect(), Scope::All, false, None)
 }
 
 pub fn validate_selected(ds: &DataSet, p: Prim) -> Vec<Issue> {
     if !ds.is_live(p) {
         return Vec::new();
     }
-    run(ds, vec![p], Scope::All, true)
+    run(ds, vec![p], Scope::All, true, None)
 }
 
-fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope, all_packs: bool) -> Vec<Issue> {
+fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope, all_packs: bool, before: Option<&mapache_core::history::Originals>) -> Vec<Issue> {
     let timing = std::env::var_os("MAPACHE_TIMING").is_some();
     let t0 = std::time::Instant::now();
     let lap = |what: &str| {
@@ -301,7 +317,12 @@ fn run(ds: &DataSet, objects: Vec<Prim>, scope: Scope, all_packs: bool) -> Vec<I
                     connection_checks(ds, w, &mut out);
                 }
                 Prim::Node(n) => node_checks(ds, n, &mut out),
-                Prim::Relation(r) => relation_checks(ds, r, &mut out),
+                Prim::Relation(r) => {
+                    relation_checks(ds, r, &mut out);
+                    if let Some(o) = before {
+                        route_broken(ds, r, o, &mut out);
+                    }
+                }
             }
             out
         })
@@ -777,6 +798,132 @@ fn relation_checks(ds: &DataSet, r: mapache_core::RelIdx, issues: &mut Vec<Issue
             issues.push(issue(Severity::Warning, "multipolygon_untagged", "Multipolygon without area tags", "the tags belong on the relation, not on its outer way".into(), vec![p], None));
         }
     }
+    route_access(ds, r, issues);
+    if matches!(ds.tag(p, "type"), Some("route" | "superroute"))
+        && ds.tag(p, "roundtrip") == Some("yes")
+        && let Some(mapache_core::continuity::Span { start, end, breaks: 0, closes: false }) = mapache_core::continuity::route_span(ds, r)
+    {
+        let meters = mapache_core::measure::distance(ds.coord(end), ds.coord(start));
+        issues.push(issue(Severity::Warning, "roundtrip_open", "Round trip that doesn't close", format!("{meters:.0} m between where it ends and where it starts"), vec![p, Prim::Node(end), Prim::Node(start)], None).on_key("roundtrip"));
+    }
+}
+
+fn route_access(ds: &DataSet, r: mapache_core::RelIdx, issues: &mut Vec<Issue>) {
+    let p = Prim::Relation(r);
+    if ds.tag(p, "type") != Some("route") {
+        return;
+    }
+    let keys: &[&str] = match ds.tag(p, "route") {
+        Some("hiking" | "foot" | "running") => &["foot", "access"],
+        Some("bicycle" | "mtb") => &["bicycle", "vehicle", "access"],
+        Some("horse") => &["horse", "access"],
+        Some("bus" | "trolleybus" | "share_taxi") => &["bus", "psv", "motor_vehicle", "vehicle", "access"],
+        _ => return,
+    };
+    let mut seen = FxHashSet::default();
+    for m in &ds.relation(r).members {
+        let Prim::Way(_) = m.prim else { continue };
+        if !ds.is_live(m.prim) || ds.meta(m.prim).is_incomplete() || mapache_core::route_roles::stop_or_platform(ds.str(m.role)) || !seen.insert(m.prim) {
+            continue;
+        }
+        let Some(at) = keys.iter().position(|k| ds.tag(m.prim, k).is_some()) else { continue };
+        let key = keys[at];
+        if ds.tag(m.prim, key) != Some("no") || keys[..=at].iter().any(|k| ds.tag(m.prim, &format!("{k}:conditional")).is_some()) {
+            continue;
+        }
+        let way = ds.osm_id(m.prim);
+        issues.push(issue(Severity::Warning, "route_access_no", "Route along a way closed to it", format!("{key}=no on {way}"), vec![m.prim, p], None).on_key(key));
+    }
+}
+
+fn route_broken(ds: &DataSet, r: mapache_core::RelIdx, before: &mapache_core::history::Originals, issues: &mut Vec<Issue>) {
+    use mapache_core::continuity::{about, continuity, continuity_as, Break, Link, Look};
+    use mapache_core::{flags, Member};
+    let p = Prim::Relation(r);
+    if !matches!(ds.tag(p, "type"), Some("route" | "superroute")) || ds.meta(p).is_new() {
+        return;
+    }
+    let mut seen = vec![r];
+    let mut todo = vec![r];
+    let mut changed = false;
+    while let Some(q) = todo.pop() {
+        changed = before.members.contains_key(&q)
+            || ds.relation(q).members.iter().any(|m| match m.prim {
+                Prim::Way(w) => ds.meta(m.prim).is_new() || before.way_nodes.contains_key(&w) || before.flags.contains_key(&m.prim),
+                Prim::Relation(sub) => {
+                    if !seen.contains(&sub) && ds.is_live(m.prim) {
+                        seen.push(sub);
+                        todo.push(sub);
+                    }
+                    ds.meta(m.prim).is_new() || before.flags.contains_key(&m.prim)
+                }
+                Prim::Node(_) => false,
+            });
+        if changed {
+            break;
+        }
+    }
+    if !changed {
+        return;
+    }
+    let members = &ds.relation(r).members;
+    let was_members = before.members.get(&r).copied().unwrap_or(members);
+    let gone = |q: Prim| ds.meta(q).is_new() || before.flags.get(&q).copied().unwrap_or(ds.meta(q).flags) & (flags::DELETED | flags::INCOMPLETE) != 0;
+    let was = Look {
+        way: Box::new(|w| (!gone(Prim::Way(w))).then(|| before.way_nodes.get(&w).copied().unwrap_or(&ds.way(w).nodes))),
+        relation: Box::new(|q| (!gone(Prim::Relation(q))).then(|| before.members.get(&q).copied().unwrap_or(&ds.relation(q).members))),
+    };
+    type Kind = Option<std::mem::Discriminant<Break>>;
+    struct Mark {
+        at: Prim,
+        kind: Kind,
+        above: Option<Prim>,
+        nodes: (NodeIdx, NodeIdx),
+    }
+    let breaks = |members: &[Member], links: &[Link]| -> Vec<(usize, Mark)> {
+        let mut out = Vec::new();
+        let mut above: Option<Prim> = None;
+        for (i, l) in links.iter().enumerate() {
+            let d = Some(std::mem::discriminant(&l.brk));
+            let mark = match (l.branch_out, &l.brk) {
+                (Some(n), _) => Some((None, (n, n))),
+                (_, Break::Gap { from, to, .. }) => Some((d, (*from.min(to), *from.max(to)))),
+                (_, Break::Fork { at } | Break::Midway { at, .. } | Break::AgainstRole { at }) => Some((d, (*at, *at))),
+                (_, Break::None | Break::UTurn { .. }) => None,
+            };
+            if let Some((kind, nodes)) = mark {
+                out.push((i, Mark { at: members[i].prim, kind, above, nodes }));
+            }
+            if l.way {
+                above = Some(members[i].prim);
+            }
+        }
+        out
+    };
+    let now = continuity(ds, members);
+    let then = breaks(was_members, &continuity_as(ds, was_members, &was));
+    for (i, m) in breaks(members, &now) {
+        let gap = matches!(now[i].brk, Break::Gap { .. }) && m.kind.is_some();
+        if then.iter().any(|(_, k)| k.kind == m.kind && (k.nodes == m.nodes || (k.at == m.at && (!gap || k.above == m.above)))) {
+            continue;
+        }
+        let (l, above, at) = (&now[i], m.above, m.at);
+        let mut prims = vec![p];
+        for q in above.into_iter().chain([at]).chain(about(members, l)) {
+            if !prims.contains(&q) {
+                prims.push(q);
+            }
+        }
+        let (one, two) = (above.map_or_else(String::new, |a| ds.osm_id(a).to_string()), ds.osm_id(at));
+        let w = Severity::Warning;
+        issues.push(match (m.kind, &l.brk) {
+            (None, _) => issue(w, "route_broken", "Route broken by your edits", format!("from {two} on, its ways lead nowhere"), prims, None),
+            (_, Break::Gap { meters, .. }) => issue(w, "route_broken", "Route broken by your edits", format!("{meters:.0} m between {one} and {two}, which joined before"), prims, None),
+            (_, Break::Fork { .. }) => issue(w, "route_broken", "Route broken by your edits", format!("{two} starts in the middle of a way above it"), prims, None),
+            (_, Break::Midway { .. }) => issue(w, "route_broken", "Route broken by your edits", format!("{one} or {two} ends in the middle of another of its ways"), prims, None),
+            _ => issue(w, "route_broken", "Route broken by your edits", format!("the route goes along {two} against its role"), prims, None),
+        });
+    }
 }
 
 fn deleted_references(ds: &DataSet, p: Prim, issues: &mut Vec<Issue>) {
@@ -1129,6 +1276,191 @@ mod tests {
         assert_eq!(found[0].detail, "objects deleted but still listed: n2");
         assert_eq!(found[1].prims, [Prim::Relation(r), Prim::Node(bench)]);
         assert_eq!(codes(&ds).iter().filter(|&&c| c == "deleted_reference").count(), 2);
+    }
+
+    #[test]
+    fn a_route_broken_by_the_edits_but_not_its_old_gaps() {
+        use mapache_core::{Command, Edit, History, Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..7).map(|i| b.node(0.0, i as f64 * 0.001, &[])).collect();
+        let w1 = b.way(&[ns[0], ns[1]], &[("highway", "path")]);
+        let w2 = b.way(&[ns[1], ns[2]], &[("highway", "path")]);
+        let w3 = b.way(&[ns[4], ns[5]], &[("highway", "path")]);
+        let mut ds = b.ds;
+        let member = |w| Member { prim: Prim::Way(w), role: Sym::EMPTY };
+        let t = ds.make_tags([("type", "route"), ("route", "hiking")]);
+        let r = ds.load_relation(Meta { id: 100, ..Default::default() }, t, vec![member(w1), member(w2), member(w3)]);
+        ds.finish_load();
+        let mut h = History::default();
+        let broken = |ds: &DataSet, h: &History| validate_since(ds, Scope::Changes, Some(h)).into_iter().filter(|i| i.code == "route_broken").collect::<Vec<_>>();
+        assert!(broken(&ds, &h).is_empty(), "its old gap isn't the edits'");
+        let mut cmd = Command::new("Move its end");
+        cmd.push(Edit::WayNodes { way: w2, nodes: vec![ns[6], ns[2]] });
+        h.commit(&mut ds, cmd);
+        let found = broken(&ds, &h);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].prims[..3], [Prim::Relation(r), Prim::Way(w1), Prim::Way(w2)]);
+        let ids = format!("m between {} and {}, which joined before", ds.osm_id(Prim::Way(w1)), ds.osm_id(Prim::Way(w2)));
+        assert!(found[0].detail.ends_with(&ids), "{}", found[0].detail);
+        assert_eq!(found[0].severity, Severity::Warning);
+        assert!(validate(&ds, Scope::Changes).iter().all(|i| i.code != "route_broken"));
+        h.undo(&mut ds);
+        assert!(broken(&ds, &h).is_empty());
+        let mut cmd = Command::new("Move a member");
+        cmd.push(Edit::Members { rel: r, members: vec![member(w1), member(w3), member(w2)] });
+        h.commit(&mut ds, cmd);
+        assert!(!broken(&ds, &h).is_empty());
+        h.undo(&mut ds);
+        let mut cmd = Command::new("Delete");
+        cmd.push(ds.delete_edit(Prim::Way(w3)));
+        h.commit(&mut ds, cmd);
+        assert!(broken(&ds, &h).is_empty());
+    }
+
+    #[test]
+    fn a_route_along_ways_closed_to_it() {
+        use mapache_core::{Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..2).map(|i| b.node(0.0, i as f64 * 0.001, &[])).collect();
+        let mut way = |tags: &[(&str, &str)]| b.way(&[ns[0], ns[1]], &[&[("highway", "path")], tags].concat());
+        let foot_no = way(&[("foot", "no")]);
+        let access_no = way(&[("access", "no")]);
+        let foot_yes = way(&[("access", "no"), ("foot", "yes")]);
+        let dismount = way(&[("access", "no"), ("bicycle", "dismount")]);
+        let private = way(&[("foot", "private")]);
+        let seasonal = way(&[("access", "no"), ("access:conditional", "yes @ (May-Oct)")]);
+        let vehicle_no = way(&[("vehicle", "no")]);
+        let platform = way(&[("access", "no")]);
+        let mut ds = b.ds;
+        let role = ds.intern("platform");
+        let member = |w: WayIdx| Member { prim: Prim::Way(w), role: Sym::EMPTY };
+        let mut id = 100;
+        let mut route = |ds: &mut DataSet, mode: &str, ws: &[WayIdx]| {
+            id += 1;
+            let t = ds.make_tags([("type", "route"), ("route", mode)]);
+            let mut members: Vec<Member> = ws.iter().map(|&w| member(w)).collect();
+            members.push(Member { prim: Prim::Way(platform), role });
+            Prim::Relation(ds.load_relation(Meta { id, ..Default::default() }, t, members))
+        };
+        let hiking = route(&mut ds, "hiking", &[foot_no, access_no, foot_yes, private, seasonal, vehicle_no, foot_no]);
+        let bicycle = route(&mut ds, "bicycle", &[foot_no, dismount, vehicle_no]);
+        ds.finish_load();
+        let found: Vec<(Prim, Prim, String)> = validate(&ds, Scope::All).into_iter().filter(|i| i.code == "route_access_no").map(|i| (i.prims[0], i.prims[1], i.key.unwrap_or_default())).collect();
+        let w = |w: WayIdx| Prim::Way(w);
+        assert_eq!(found, [(w(foot_no), hiking, "foot".to_string()), (w(access_no), hiking, "access".into()), (w(vehicle_no), bicycle, "vehicle".into())]);
+    }
+
+    #[test]
+    fn a_round_trip_that_doesnt_close() {
+        use mapache_core::{Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..5).map(|i| b.node((i % 2) as f64 * 0.001, i as f64 * 0.001, &[])).collect();
+        let path = |b: &mut B, x: usize, y: usize| b.way(&[ns[x], ns[y]], &[("highway", "path")]);
+        let (w01, w12, w20, w23, w34) = (path(&mut b, 0, 1), path(&mut b, 1, 2), path(&mut b, 2, 0), path(&mut b, 2, 3), path(&mut b, 3, 4));
+        let k: Vec<NodeIdx> = [(0.01, 0.0), (0.01, 0.001), (0.011, 0.0005), (0.012, 0.001)].iter().map(|&(lat, lon)| b.node(lat, lon, &[])).collect();
+        let ring = b.way(&[k[0], k[1], k[2], k[0]], &[("highway", "primary"), ("junction", "roundabout")]);
+        let (leave, back_to) = (b.way(&[k[1], k[3]], &[("highway", "path")]), b.way(&[k[3], k[2]], &[("highway", "path")]));
+        let mut ds = b.ds;
+        let member = |p| Member { prim: p, role: Sym::EMPTY };
+        let ways = |ws: &[WayIdx]| ws.iter().map(|&w| member(Prim::Way(w))).collect::<Vec<_>>();
+        let mut id = 100;
+        let mut rel = |ds: &mut DataSet, kind: &str, round: &str, members: Vec<Member>| {
+            id += 1;
+            let t = ds.make_tags([("type", kind), ("route", "hiking"), ("roundtrip", round)]);
+            Prim::Relation(ds.load_relation(Meta { id, ..Default::default() }, t, members))
+        };
+        let closed = rel(&mut ds, "route", "yes", ways(&[w01, w12, w20]));
+        let open = rel(&mut ds, "route", "yes", ways(&[w01, w12, w23]));
+        let gap = rel(&mut ds, "route", "yes", ways(&[w01, w34]));
+        let missing = ds.load_way_ref(99);
+        let partial = rel(&mut ds, "route", "yes", ways(&[w01, w12, missing]));
+        let not_round = rel(&mut ds, "route", "no", ways(&[w01, w12, w23]));
+        let (out, back) = (rel(&mut ds, "route", "no", ways(&[w01, w12])), rel(&mut ds, "route", "no", ways(&[w20])));
+        let there_and_back = rel(&mut ds, "superroute", "yes", vec![member(out), member(back)]);
+        let one_way = rel(&mut ds, "superroute", "yes", vec![member(out)]);
+        let from_ring = rel(&mut ds, "route", "yes", ways(&[ring, leave, back_to]));
+        let to_ring = rel(&mut ds, "route", "yes", ways(&[leave, back_to, ring]));
+        ds.finish_load();
+        let found: Vec<Issue> = validate(&ds, Scope::All).into_iter().filter(|i| i.code == "roundtrip_open").collect();
+        let on: Vec<Prim> = found.iter().map(|i| i.prims[0]).collect();
+        assert_eq!(on, [open, one_way], "{found:?}");
+        assert_eq!(found[0].prims[1..], [Prim::Node(ns[3]), Prim::Node(ns[0])]);
+        assert!(found[0].detail.starts_with("352 m between"), "{}", found[0].detail);
+        let _ = (closed, gap, partial, not_round, back, there_and_back, from_ring, to_ring);
+    }
+
+    #[test]
+    fn a_superroute_broken_between_its_routes() {
+        use mapache_core::{Command, Edit, History, Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..4).map(|i| b.node(0.0, i as f64 * 0.001, &[])).collect();
+        let w1 = b.way(&[ns[0], ns[1]], &[("highway", "path")]);
+        let w2 = b.way(&[ns[1], ns[2]], &[("highway", "path")]);
+        let mut ds = b.ds;
+        let member = |p| Member { prim: p, role: Sym::EMPTY };
+        let route = |ds: &mut DataSet, id, w| {
+            let t = ds.make_tags([("type", "route"), ("route", "hiking")]);
+            Prim::Relation(ds.load_relation(Meta { id, ..Default::default() }, t, vec![member(Prim::Way(w))]))
+        };
+        let (a, c) = (route(&mut ds, 100, w1), route(&mut ds, 101, w2));
+        let t = ds.make_tags([("type", "superroute"), ("route", "hiking")]);
+        let top = ds.load_relation(Meta { id: 102, ..Default::default() }, t, vec![member(a), member(c)]);
+        ds.finish_load();
+        let mut h = History::default();
+        let broken = |ds: &DataSet, h: &History| validate_since(ds, Scope::Changes, Some(h)).into_iter().filter(|i| i.code == "route_broken").collect::<Vec<_>>();
+        let mut cmd = Command::new("Move its end");
+        cmd.push(Edit::WayNodes { way: w2, nodes: vec![ns[3], ns[2]] });
+        h.commit(&mut ds, cmd);
+        let found = broken(&ds, &h);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].prims[..3], [Prim::Relation(top), a, c]);
+        h.undo(&mut ds);
+        assert!(broken(&ds, &h).is_empty());
+    }
+
+    #[test]
+    fn a_route_broken_old_breaks_after_a_split_and_all_the_data() {
+        use mapache_core::{continuity::Break, Command, Edit, History, Member, Sym};
+        let mut b = B::new();
+        let ns: Vec<NodeIdx> = (0..6).map(|i| b.node(0.0, i as f64 * 0.001, &[])).collect();
+        let path = |b: &mut B, x: usize, y: usize| b.way(&[ns[x], ns[y]], &[("highway", "path")]);
+        let a = path(&mut b, 0, 1);
+        let out = path(&mut b, 1, 2);
+        let (out1, out2) = (path(&mut b, 1, 5), path(&mut b, 5, 2));
+        let against = path(&mut b, 3, 2);
+        let good = path(&mut b, 2, 3);
+        let on = path(&mut b, 3, 4);
+        let mut ds = b.ds;
+        let forward = ds.intern("forward");
+        let backward = ds.intern("backward");
+        let m = |w, role| Member { prim: Prim::Way(w), role };
+        let route = |ds: &mut DataSet, id, members| {
+            let t = ds.make_tags([("type", "route"), ("route", "bicycle")]);
+            ds.load_relation(Meta { id, ..Default::default() }, t, members)
+        };
+        let r = route(&mut ds, 100, vec![m(a, Sym::EMPTY), m(out, forward), m(against, forward), m(on, Sym::EMPTY)]);
+        let r2 = route(&mut ds, 101, vec![m(a, Sym::EMPTY), m(out, forward), m(good, forward), m(on, Sym::EMPTY)]);
+        ds.finish_load();
+        assert!(matches!(mapache_core::continuity::continuity(&ds, &ds.relation(r).members)[2].brk, Break::AgainstRole { .. }));
+        let mut h = History::default();
+        let broken = |ds: &DataSet, h: &History, scope| validate_since(ds, scope, Some(h)).into_iter().filter(|i| i.code == "route_broken").collect::<Vec<_>>();
+        let mut cmd = Command::new("Split");
+        cmd.push(Edit::Members { rel: r, members: vec![m(a, Sym::EMPTY), m(out1, forward), m(out2, forward), m(against, forward), m(on, Sym::EMPTY)] });
+        h.commit(&mut ds, cmd);
+        assert!(broken(&ds, &h, Scope::Changes).is_empty());
+        h.undo(&mut ds);
+        let mut cmd = Command::new("Role");
+        cmd.push(Edit::Members { rel: r2, members: vec![m(a, Sym::EMPTY), m(out, forward), m(good, backward), m(on, Sym::EMPTY)] });
+        h.commit(&mut ds, cmd);
+        for scope in [Scope::Changes, Scope::All] {
+            let found = broken(&ds, &h, scope);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].detail.contains("against its role"), "{}", found[0].detail);
+            let mut prims = found[0].prims.clone();
+            prims.sort_unstable();
+            prims.dedup();
+            assert_eq!(prims.len(), found[0].prims.len(), "{:?}", found[0].prims);
+        }
     }
 
     #[test]

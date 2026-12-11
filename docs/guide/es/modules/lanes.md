@@ -37,7 +37,10 @@ El esquema muestra la calle mirando en el sentido en que está dibujada
   **Carril central de giro** para añadir un carril central compartido
   (`lanes:both_ways=1` con `turn:lanes:both_ways=left`, o `right` donde
   se circula por la izquierda). Las calles sin etiquetas de carriles
-  muestran **sin indicar** hasta que asignas un número; al bajar a `0`,
+  tienen el diagrama rayado con **Agregar carriles** encima, que asigna
+  lo habitual (dos en una calle de doble sentido, uno por sentido; uno
+  en una de sentido único), y sus números muestran **sin indicar** hasta
+  que asignas uno; al bajar a `0`,
   el número se quita de nuevo (Mapache nunca escribe `lanes=0`: una
   calle sin marcas se indica con **Marcas de carril**).
 - **Atributos por carril**: **haz clic en un carril** para editar sus

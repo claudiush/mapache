@@ -527,6 +527,10 @@ msgstr "Daten hinzufügen"
 msgid "Add imagery"
 msgstr "Hintergrund hinzufügen"
 
+#: crates/app/src/lanes_ui.rs
+msgid "Add lanes"
+msgstr ""
+
 #: crates/app/src/palette.rs
 msgid "Add layer: Mapillary photos"
 msgstr "Ebene hinzufügen: Mapillary-Fotos"
@@ -699,6 +703,10 @@ msgstr ""
 
 #: crates/app/src/tips.rs
 msgid "After a tool that takes values (Rotate, Scale, Parallel way…), change them in the card that opens beside the tools to do it again with the new ones."
+msgstr ""
+
+#: crates/app/src/continuity.rs
+msgid "Against its role: the route goes along this way the other way from what its role says"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
@@ -1256,6 +1264,12 @@ msgid "Both ways"
 msgstr "Beide Wege"
 
 #: crates/app/src/continuity.rs
+msgid "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} member)"
+msgid_plural "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} members)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/continuity.rs
 msgid "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} way)"
 msgid_plural "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} ways)"
 msgstr[0] ""
@@ -1457,6 +1471,10 @@ msgstr "Ändern"
 
 #: crates/editor/src/actions.rs
 msgid "Change each one's tags"
+msgstr ""
+
+#: crates/app/src/continuity.rs
+msgid "Change its role to {role}"
 msgstr ""
 
 #: crates/app/src/lanes_ui.rs
@@ -3512,6 +3530,10 @@ msgid "Gap"
 msgstr ""
 
 #: crates/app/src/continuity.rs
+msgid "Gap: {m} m between the member above and this one"
+msgstr ""
+
+#: crates/app/src/continuity.rs
 msgid "Gap: {m} m between the way above and this one"
 msgstr ""
 
@@ -3776,7 +3798,7 @@ msgid "How good the loaded data is, from the issues counted, how complete object
 msgstr ""
 
 #: crates/mod-lanes/src/tools.rs
-msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
+msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
 msgstr ""
 
 #: crates/app/src/download_object_ui.rs
@@ -5781,10 +5803,6 @@ msgstr ""
 msgid "Not listening: {error}. Is JOSM open? Close it and turn this off and on."
 msgstr ""
 
-#: crates/app/src/lanes_ui.rs
-msgid "Not mapped yet: set how many lanes it has below."
-msgstr ""
-
 #: crates/mod-transit/src/lib.rs
 msgid "Not marked public_transport:version=2"
 msgstr ""
@@ -6322,6 +6340,10 @@ msgstr ""
 
 #: crates/app/src/settings_ui.rs
 msgid "Open the packs folder"
+msgstr ""
+
+#: crates/app/src/continuity.rs
+msgid "Open {name}"
 msgstr ""
 
 #: crates/app/src/props.rs
@@ -7293,6 +7315,12 @@ msgstr ""
 msgid "Remove these hours"
 msgstr "Diese Öffnungszeiten entfernen"
 
+#: crates/app/src/continuity.rs
+msgid "Remove this member from the relation"
+msgid_plural "Remove these {n} members from the relation"
+msgstr[0] ""
+msgstr[1] ""
+
 #: crates/app/src/settings_ui.rs
 msgid "Remove this pack"
 msgstr ""
@@ -7668,6 +7696,10 @@ msgstr ""
 msgid "Round the selected corners, or every corner of the selected ways, into arcs of a radius. Corners with tags, in relations or shared with another way stay sharp"
 msgstr ""
 
+#: crates/validator/src/lib.rs
+msgid "Round trip that doesn't close"
+msgstr ""
+
 #: crates/tools/src/geometry/shape.rs
 msgid "Round {n} corner"
 msgid_plural "Round {n} corners"
@@ -7683,6 +7715,14 @@ msgstr[1] ""
 #: crates/mod-transit/src/lib.rs
 msgid "Route"
 msgstr "Route"
+
+#: crates/validator/src/lib.rs
+msgid "Route along a way closed to it"
+msgstr ""
+
+#: crates/validator/src/lib.rs
+msgid "Route broken by your edits"
+msgstr ""
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route goes against a one-way street"
@@ -9665,6 +9705,10 @@ msgstr ""
 #: crates/app/src/building_ui.rs
 msgid "The ridge along the building's long side, or across it"
 msgstr "Ausrichtung des Dachfirsts entlang der Längsrichtung oder quer dazu"
+
+#: crates/mod-lanes/src/tools.rs
+msgid "The road's lanes are mapped: set them each way"
+msgstr ""
 
 #: crates/mod-transit/src/tools.rs
 msgid "The roles are already right"
@@ -11670,6 +11714,10 @@ msgstr "von"
 msgid "from 0 to {MAX} lanes each way"
 msgstr ""
 
+#: crates/mod-lanes/src/tools.rs
+msgid "from 1 to {MAX} lanes"
+msgstr ""
+
 #: crates/mod-lanes/src/connectivity.rs
 msgid "from {0}, via {1}, to {2}"
 msgstr "von {0}, über {1}, bis {2}"
@@ -11689,6 +11737,10 @@ msgstr "von {m} m"
 #: crates/app/src/palette.rs
 msgid "from {server}"
 msgstr "von {server}"
+
+#: crates/validator/src/lib.rs
+msgid "from {two} on, its ways lead nowhere"
+msgstr ""
 
 #: crates/packs/src/checks.rs
 msgid "goes on: {goes_on}"
@@ -12608,6 +12660,10 @@ msgstr ""
 msgid "the query prints nothing, so end it with out meta;"
 msgstr ""
 
+#: crates/validator/src/lib.rs
+msgid "the route goes along {two} against its role"
+msgstr ""
+
 #: crates/editor/src/download.rs
 msgid "the selected feature has no line"
 msgstr ""
@@ -13246,6 +13302,10 @@ msgstr ""
 msgid "{key}: {what}"
 msgstr "{key}: {what}"
 
+#: crates/validator/src/lib.rs
+msgid "{key}=no on {way}"
+msgstr ""
+
 #: crates/mod-buildings/src/checks.rs
 msgid "{key}={v}; height is a number of meters, without units"
 msgstr ""
@@ -13329,6 +13389,14 @@ msgstr ""
 
 #: crates/app/src/main.rs
 msgid "{map} mode"
+msgstr ""
+
+#: crates/validator/src/lib.rs
+msgid "{meters} m between where it ends and where it starts"
+msgstr ""
+
+#: crates/validator/src/lib.rs
+msgid "{meters} m between {one} and {two}, which joined before"
 msgstr ""
 
 #: crates/app/src/main.rs
@@ -13420,6 +13488,12 @@ msgstr[1] "{n} Aktionen"
 #: crates/tools/src/geometry/shape.rs
 msgid "{n} at the largest radius that fits"
 msgid_plural "{n} at the largest radius that fits"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/continuity.rs
+msgid "{n} break inside this route: open it to see it"
+msgid_plural "{n} breaks inside this route: open it to see them"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -14063,6 +14137,10 @@ msgstr[1] "{n} Jahren"
 msgid "{n}: doesn't look like a valid one"
 msgstr ""
 
+#: crates/validator/src/lib.rs
+msgid "{one} or {two} ends in the middle of another of its ways"
+msgstr ""
+
 #: crates/app/src/settings_ui.rs
 msgid "{on} of {n} on"
 msgid_plural "{on} of {n} on"
@@ -14231,6 +14309,10 @@ msgstr "{s} s"
 
 #: crates/app/src/query_ui.rs
 msgid "{total} objects ({nodes} nodes, {ways} ways, {relations} relations)"
+msgstr ""
+
+#: crates/validator/src/lib.rs
+msgid "{two} starts in the middle of a way above it"
 msgstr ""
 
 #: crates/app/src/tips.rs
@@ -14434,6 +14516,12 @@ msgid "⚠ {n} gaps between ways (red cuts)"
 msgstr ""
 
 #: crates/app/src/props.rs
+msgid "⚠ {n} route in it with breaks of its own (orange ring)"
+msgid_plural "⚠ {n} routes in it with breaks of their own (orange rings)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/props.rs
 msgid "⚠ {n} way doesn't close into a ring"
 msgid_plural "⚠ {n} ways don't close into rings"
 msgstr[0] ""
@@ -14448,6 +14536,12 @@ msgstr[1] ""
 #: crates/app/src/props.rs
 msgid "⚠ {n} way to split where the route goes on along it (orange cut)"
 msgid_plural "⚠ {n} ways to split where the route goes on along them (orange cuts)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/app/src/props.rs
+msgid "⚠ {n} way whose role says the other way (orange arrow)"
+msgid_plural "⚠ {n} ways whose roles say the other way (orange arrows)"
 msgstr[0] ""
 msgstr[1] ""
 

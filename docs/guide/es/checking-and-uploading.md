@@ -17,6 +17,29 @@ que se cruzan sin compartir nodo, etiquetas obsoletas, posibles erratas,
 nodos duplicados, áreas sin cerrar, objetos sin etiquetas o valores que
 no encajan con su campo (como un ID de foto de Panoramax no válido).
 
+Las rutas que tocas (de senderismo, bici, autobús…) se comparan con
+cómo estaban antes de tus ediciones. Si al mover, acortar o dividir una
+vía, o al quitar o mover un miembro, dos de sus vías quedan separadas
+donde antes se unían, la pestaña avisa con *Ruta cortada por tus
+ediciones* e indica dónde: los metros de hueco entre las dos vías, una
+vía que ahora empieza o termina a mitad de otra, o vías que ya no llevan
+a ninguna parte. No se avisa de los huecos que la ruta ya tenía ni de
+los miembros que no están descargados, porque es habitual que las rutas
+estén mapeadas o descargadas a medias. Al deshacer la edición, el aviso
+desaparece. La lista de miembros de la relación muestra todos los
+cortes, viejos y nuevos, en su columna de continuidad. Una superruta
+(una ruta larga hecha de rutas) se revisa igual, entre sus rutas: si una
+ya no empieza donde termina la anterior, es un hueco. Una ruta con
+`roundtrip=yes` cuyo regreso no llega al punto de partida recibe el
+aviso *Ruta circular que no se cierra*, con la distancia entre sus dos
+extremos; solo si la ruta está toda descargada y no tiene huecos, porque
+un hueco ya lo explica. Si una ruta pasa por una vía cerrada para ella,
+recibe el aviso *Ruta por una vía cerrada para ella*: una ruta ciclista
+por una vía con `bicycle=no`, o con `access=no` y nada más concreto para
+bicis; lo mismo para rutas a pie, a caballo o de autobús. Solo cuenta
+`no` (`bicycle=dismount` o `private` no), y no donde el acceso cambia
+según la hora o la época (`:conditional`).
+
 Haz clic en un problema para encuadrarlo en el mapa. **Corregir** lo
 repara mediante una edición que puedes deshacer. El icono del ojo ignora
 un aviso (con clic derecho puedes ignorar todos los de ese tipo o

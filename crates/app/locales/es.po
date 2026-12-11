@@ -520,6 +520,10 @@ msgstr "Añadir datos"
 msgid "Add imagery"
 msgstr "Añadir imágenes"
 
+#: crates/app/src/lanes_ui.rs
+msgid "Add lanes"
+msgstr "Agregar carriles"
+
 #: crates/app/src/palette.rs
 msgid "Add layer: Mapillary photos"
 msgstr "Añadir capa: fotos de Mapillary"
@@ -693,6 +697,10 @@ msgstr "Fotos aéreas y mapas del editor-layer-index"
 #: crates/app/src/tips.rs
 msgid "After a tool that takes values (Rotate, Scale, Parallel way…), change them in the card that opens beside the tools to do it again with the new ones."
 msgstr "Tras usar una herramienta con valores (Rotar, Escalar, Vía paralela…), cámbialos en la tarjeta que se abre junto a las herramientas para volver a aplicarla con los nuevos."
+
+#: crates/app/src/continuity.rs
+msgid "Against its role: the route goes along this way the other way from what its role says"
+msgstr "En contra de su rol: la ruta recorre esta vía en el sentido contrario al que indica su rol"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Against the way"
@@ -1249,6 +1257,12 @@ msgid "Both ways"
 msgstr "En ambos sentidos"
 
 #: crates/app/src/continuity.rs
+msgid "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} member)"
+msgid_plural "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} members)"
+msgstr[0] "Ramal sin salida, porque la ruta sigue desde donde se separa y no desde su final ({n} miembro)"
+msgstr[1] "Ramal sin salida, porque la ruta sigue desde donde se separa y no desde su final ({n} miembros)"
+
+#: crates/app/src/continuity.rs
 msgid "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} way)"
 msgid_plural "Branch that leads nowhere, since the route goes on from where it leaves, not from its end ({n} ways)"
 msgstr[0] "Ramal sin salida, porque la ruta sigue desde donde se separa y no desde su final ({n} vía)"
@@ -1451,6 +1465,10 @@ msgstr "Cambiar"
 #: crates/editor/src/actions.rs
 msgid "Change each one's tags"
 msgstr "Cambiar las etiquetas de cada uno"
+
+#: crates/app/src/continuity.rs
+msgid "Change its role to {role}"
+msgstr "Cambiar su rol a {role}"
 
 #: crates/app/src/lanes_ui.rs
 msgid "Change lanes"
@@ -3505,6 +3523,10 @@ msgid "Gap"
 msgstr "Hueco"
 
 #: crates/app/src/continuity.rs
+msgid "Gap: {m} m between the member above and this one"
+msgstr "Hueco: {m} m entre el miembro anterior y este"
+
+#: crates/app/src/continuity.rs
 msgid "Gap: {m} m between the way above and this one"
 msgstr "Hueco: {m} m entre la vía anterior y esta"
 
@@ -3769,8 +3791,8 @@ msgid "How good the loaded data is, from the issues counted, how complete object
 msgstr "Mide la calidad de los datos cargados según los problemas detectados, la completitud de los objetos respecto a las clases de los packs de ontología, su antigüedad y cuántos editores los modificaron. Solo lectura; la completitud necesita el módulo de ontologías"
 
 #: crates/mod-lanes/src/tools.rs
-msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
-msgstr "Cuántos carriles tiene una calle en cada sentido, las flechas de giro, carriles bus y acceso de cada carril, sus carriles bici y estacionamiento (parámetros: way, direction: forward, backward o both_ways, key: count, turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy o tidy, lane: índice desde la izquierda según se conduce, mode: para access, side: left o right (both para parking), value)"
+msgid "How many lanes a road has each way, each lane's turn arrows, bus lanes and access, its bike lanes and parking (params: way, direction: forward, backward or both_ways, key: count, total (a road not mapped yet), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy or tidy, lane: index from the left as driven, mode: for access, side: left or right (both for parking), value)"
+msgstr "Cuántos carriles tiene una calle en cada sentido, las flechas de giro, carriles bus y acceso de cada carril, sus carriles bici y estacionamiento (parámetros: way, direction: forward, backward o both_ways, key: count, total (una calle aún sin mapear), turns, bus, access, width, change, placement, divider, markings, oneway, cycle, cycle_oneway, parking, parking_orientation, parking_tidy o tidy, lane: índice desde la izquierda según se conduce, mode: para access, side: left o right (both para parking), value)"
 
 #: crates/app/src/download_object_ui.rs
 msgid ""
@@ -5785,10 +5807,6 @@ msgstr "No está en una ruta maestra"
 msgid "Not listening: {error}. Is JOSM open? Close it and turn this off and on."
 msgstr "No está escuchando: {error}. ¿Está JOSM abierto? Ciérralo y desactiva y activa de nuevo esta opción."
 
-#: crates/app/src/lanes_ui.rs
-msgid "Not mapped yet: set how many lanes it has below."
-msgstr "Aún sin mapear: indica abajo cuántos carriles tiene."
-
 #: crates/mod-transit/src/lib.rs
 msgid "Not marked public_transport:version=2"
 msgstr "Sin public_transport:version=2"
@@ -6327,6 +6345,10 @@ msgstr "Vuelve a abrir los archivos y a descargar las mismas zonas (con datos ac
 #: crates/app/src/settings_ui.rs
 msgid "Open the packs folder"
 msgstr "Abrir la carpeta de packs"
+
+#: crates/app/src/continuity.rs
+msgid "Open {name}"
+msgstr "Abrir {name}"
 
 #: crates/app/src/props.rs
 msgid "Open {n} ↗"
@@ -7297,6 +7319,12 @@ msgstr "Quitarlos de la ruta maestra"
 msgid "Remove these hours"
 msgstr "Quitar este horario"
 
+#: crates/app/src/continuity.rs
+msgid "Remove this member from the relation"
+msgid_plural "Remove these {n} members from the relation"
+msgstr[0] "Quitar este miembro de la relación"
+msgstr[1] "Quitar estos {n} miembros de la relación"
+
 #: crates/app/src/settings_ui.rs
 msgid "Remove this pack"
 msgstr "Quitar este pack"
@@ -7672,6 +7700,10 @@ msgstr "Redondear esquinas"
 msgid "Round the selected corners, or every corner of the selected ways, into arcs of a radius. Corners with tags, in relations or shared with another way stay sharp"
 msgstr "Redondea las esquinas seleccionadas, o todas las de las vías seleccionadas, con arcos de un radio dado. Las esquinas con etiquetas, en relaciones o compartidas con otra vía quedan como están"
 
+#: crates/validator/src/lib.rs
+msgid "Round trip that doesn't close"
+msgstr "Ruta circular que no se cierra"
+
 #: crates/tools/src/geometry/shape.rs
 msgid "Round {n} corner"
 msgid_plural "Round {n} corners"
@@ -7687,6 +7719,14 @@ msgstr[1] "Redondear {n} esquinas ({smaller})"
 #: crates/mod-transit/src/lib.rs
 msgid "Route"
 msgstr "Ruta"
+
+#: crates/validator/src/lib.rs
+msgid "Route along a way closed to it"
+msgstr "Ruta por una vía cerrada para ella"
+
+#: crates/validator/src/lib.rs
+msgid "Route broken by your edits"
+msgstr "Ruta cortada por tus ediciones"
 
 #: crates/mod-transit/src/checks.rs crates/mod-transit/src/lib.rs
 msgid "Route goes against a one-way street"
@@ -9669,6 +9709,10 @@ msgstr "La relación no es un multipolígono"
 #: crates/app/src/building_ui.rs
 msgid "The ridge along the building's long side, or across it"
 msgstr "La cumbrera paralela al lado mayor del edificio, o perpendicular a él"
+
+#: crates/mod-lanes/src/tools.rs
+msgid "The road's lanes are mapped: set them each way"
+msgstr "Los carriles de la calle ya están mapeados: asígnalos por sentido"
 
 #: crates/mod-transit/src/tools.rs
 msgid "The roles are already right"
@@ -11674,6 +11718,10 @@ msgstr "desde"
 msgid "from 0 to {MAX} lanes each way"
 msgstr "de 0 a {MAX} carriles por sentido"
 
+#: crates/mod-lanes/src/tools.rs
+msgid "from 1 to {MAX} lanes"
+msgstr "de 1 a {MAX} carriles"
+
 #: crates/mod-lanes/src/connectivity.rs
 msgid "from {0}, via {1}, to {2}"
 msgstr "from {0}, via {1}, to {2}"
@@ -11693,6 +11741,10 @@ msgstr "desde {m} m"
 #: crates/app/src/palette.rs
 msgid "from {server}"
 msgstr "desde {server}"
+
+#: crates/validator/src/lib.rs
+msgid "from {two} on, its ways lead nowhere"
+msgstr "a partir de {two}, sus vías no llevan a ninguna parte"
 
 #: crates/packs/src/checks.rs
 msgid "goes on: {goes_on}"
@@ -12614,6 +12666,10 @@ msgstr "el único giro posible"
 msgid "the query prints nothing, so end it with out meta;"
 msgstr "la consulta no devuelve nada, así que termínala con out meta;"
 
+#: crates/validator/src/lib.rs
+msgid "the route goes along {two} against its role"
+msgstr "la ruta recorre {two} en contra de su rol"
+
 #: crates/editor/src/download.rs
 msgid "the selected feature has no line"
 msgstr "el elemento seleccionado no tiene líneas"
@@ -13252,6 +13308,10 @@ msgstr "{key} lo usaba «{other}», que ahora no tiene atajo"
 msgid "{key}: {what}"
 msgstr "{key}: {what}"
 
+#: crates/validator/src/lib.rs
+msgid "{key}=no on {way}"
+msgstr "{key}=no en {way}"
+
 #: crates/mod-buildings/src/checks.rs
 msgid "{key}={v}; height is a number of meters, without units"
 msgstr "{key}={v}; la altura es un número de metros, sin unidades"
@@ -13336,6 +13396,14 @@ msgstr "{level} o peor: {profile}"
 #: crates/app/src/main.rs
 msgid "{map} mode"
 msgstr "Modo {map}"
+
+#: crates/validator/src/lib.rs
+msgid "{meters} m between where it ends and where it starts"
+msgstr "{meters} m entre donde termina y donde empieza"
+
+#: crates/validator/src/lib.rs
+msgid "{meters} m between {one} and {two}, which joined before"
+msgstr "{meters} m entre {one} y {two}, que antes se unían"
 
 #: crates/app/src/main.rs
 msgid "{msg} · from {source} in {secs} s"
@@ -13428,6 +13496,12 @@ msgid "{n} at the largest radius that fits"
 msgid_plural "{n} at the largest radius that fits"
 msgstr[0] "{n} con el mayor radio que cabe"
 msgstr[1] "{n} con el mayor radio que cabe"
+
+#: crates/app/src/continuity.rs
+msgid "{n} break inside this route: open it to see it"
+msgid_plural "{n} breaks inside this route: open it to see them"
+msgstr[0] "{n} corte dentro de esta ruta: ábrela para verlo"
+msgstr[1] "{n} cortes dentro de esta ruta: ábrela para verlos"
 
 #: crates/mod-buildings/src/lib.rs
 msgid "{n} building parts"
@@ -14069,6 +14143,10 @@ msgstr[1] "{n} años"
 msgid "{n}: doesn't look like a valid one"
 msgstr "{n}: no parece válido"
 
+#: crates/validator/src/lib.rs
+msgid "{one} or {two} ends in the middle of another of its ways"
+msgstr "{one} o {two} termina a mitad de otra de sus vías"
+
 #: crates/app/src/settings_ui.rs
 msgid "{on} of {n} on"
 msgid_plural "{on} of {n} on"
@@ -14238,6 +14316,10 @@ msgstr "{s} s"
 #: crates/app/src/query_ui.rs
 msgid "{total} objects ({nodes} nodes, {ways} ways, {relations} relations)"
 msgstr "{total} objetos ({nodes} nodos, {ways} vías, {relations} relaciones)"
+
+#: crates/validator/src/lib.rs
+msgid "{two} starts in the middle of a way above it"
+msgstr "{two} empieza a mitad de una vía de más arriba"
 
 #: crates/app/src/tips.rs
 msgid "{undo} undoes the last step; the History tab of the left panel goes back to any step of this session."
@@ -14440,6 +14522,12 @@ msgid "⚠ {n} gaps between ways (red cuts)"
 msgstr "⚠ {n} huecos entre vías (cortes rojos)"
 
 #: crates/app/src/props.rs
+msgid "⚠ {n} route in it with breaks of its own (orange ring)"
+msgid_plural "⚠ {n} routes in it with breaks of their own (orange rings)"
+msgstr[0] "⚠ {n} ruta de la relación con cortes propios (anillo naranja)"
+msgstr[1] "⚠ {n} rutas de la relación con cortes propios (anillos naranjas)"
+
+#: crates/app/src/props.rs
 msgid "⚠ {n} way doesn't close into a ring"
 msgid_plural "⚠ {n} ways don't close into rings"
 msgstr[0] "⚠ {n} vía no cierra un anillo"
@@ -14456,6 +14544,12 @@ msgid "⚠ {n} way to split where the route goes on along it (orange cut)"
 msgid_plural "⚠ {n} ways to split where the route goes on along them (orange cuts)"
 msgstr[0] "⚠ {n} vía que dividir donde la ruta sigue por ella (corte naranja)"
 msgstr[1] "⚠ {n} vías que dividir donde la ruta sigue por ellas (cortes naranjas)"
+
+#: crates/app/src/props.rs
+msgid "⚠ {n} way whose role says the other way (orange arrow)"
+msgid_plural "⚠ {n} ways whose roles say the other way (orange arrows)"
+msgstr[0] "⚠ {n} vía cuyo rol indica el sentido contrario (flecha naranja)"
+msgstr[1] "⚠ {n} vías cuyos roles indican el sentido contrario (flechas naranjas)"
 
 #: crates/app/src/props.rs
 msgid "⚠ {n} ways don't close into rings"
